@@ -277,6 +277,35 @@ export class FadersView {
       h.dataset.mfEqUp = '1';
       new InsertRack(h, [{ ...f, rackBreak: false, after: undefined }], 'CEQ', { seen: this.el }).build();
     });
+    this.eqFit();
+  }
+  /** The strips' height, seen: each EQ in a strip's place is fitted to it (below). */
+  private eqSeen: ResizeObserver | null = null;
+  /**
+   * Gives each EQ standing in a strip's place the strips' zoom, so it is their height and one strip wide.
+   *
+   * Why: the CONSOLE EQ module drawn at its own size stood taller than its row in every look (user, 2026-12-19: "weird
+   * eq height"); a module's top and bottom are always seen (modules fit the height).
+   */
+  private eqFit(): void {
+    const fit = (): void => {
+      const eqs = Array.from(this.el.querySelectorAll<HTMLElement>('.mf-eq-slot .ir-slot > .wbs-mod'));
+      if (!eqs.length) return;
+      // the zoom the bucket gives its strips (src/app/rack-ratio.ts sets it on each .ir-slot strip, not on the EQ inside
+      // its own slot): a strip that is seen
+      const strip = Array.from(this.el.querySelectorAll<HTMLElement>('.mf-mod')).find((x) => x.offsetHeight > 0);
+      const z = strip ? getComputedStyle(strip).zoom : '';
+      eqs.forEach((m) => { if (m.style.zoom !== z) m.style.zoom = z && z !== '1' ? z : ''; });
+    };
+    fit();
+    if (!this.eqSeen) {
+      // the module comes a moment later (its face loads lazily), and the strips change height with the window
+      let owed = false;
+      const soon = (): void => { if (owed) return; owed = true; requestAnimationFrame(() => { owed = false; fit(); }); };
+      this.eqSeen = new ResizeObserver(soon);
+      this.eqSeen.observe(this.el);
+      new MutationObserver(soon).observe(this.el, { childList: true, subtree: true });
+    }
   }
   private render(): void {
     installPgDefs();
