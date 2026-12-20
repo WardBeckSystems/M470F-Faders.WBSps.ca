@@ -21,7 +21,7 @@ import { faders, CHANNELS, SUBS, faderDecibels, faderPosition, FADER_OFF } from 
 
 import { pushRot } from '../../src/modules/elma-knob';
 import { announce } from '../../src/app/announce';
-import { m470fHtml, NO_TAP_WHY, setAuxPage, auxRot, sensRot, names, levelOf, pgPos, depthOf, panOf, pushOf, pullOf, placed, placedLive, tapeStack, setTapeStack, stackSource } from './M470F';
+import { m470fHtml, NO_TAP_WHY, setAuxiliaryPage, auxiliaryRotation, sensitivityRotation, names, levelOf, faderCapPosition, depthOf, panOf, pushOf, pullOf, placed, placedLive, tapeStack, setTapeStack, stackSource } from './M470F';
 import { placement, placementLive, onPlacement, type PlaceLink } from '../../src/modules/venue/current';
 import { onState } from '../../src/state/statebase';
 import { installPgDefs } from '../../src/modules/pg-fader';
@@ -157,7 +157,7 @@ export class FadersView {
       if (back) { e.stopPropagation(); if (faders.online) faders.set({ ch: +back.dataset.mfBack!, flow: back.dataset.mfBackFlow ?? '' }); return; }
       // AUX 1-4 / 5-8 on every strip
       const ap = (e.target as HTMLElement).closest<HTMLElement>('[data-mf-auxpage]');
-      if (ap) { e.stopPropagation(); setAuxPage(+ap.dataset.mfAuxpage!); this.render(); return; }
+      if (ap) { e.stopPropagation(); setAuxiliaryPage(+ap.dataset.mfAuxpage!); this.render(); return; }
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-mf-key]');
       const mod = b?.closest<HTMLElement>('[data-mf-mod]');
       if (!b || !mod) return;
@@ -219,7 +219,7 @@ export class FadersView {
     if (k === 'lvl') r.closest<HTMLElement>('.pgf')?.style.setProperty('--pos', r.value);
     else if (k === 'push' || k === 'pull') r.closest<HTMLElement>('.wr-pan')?.style.setProperty('--rot', `${pushRot(v)}deg`);
     else if (k === 'pan') r.closest<HTMLElement>('.wr-pan')?.style.setProperty('--rot', `${v * 135}deg`);
-    else r.closest<HTMLElement>('.wr-pan')?.style.setProperty('--rot', `${k === 'sens' ? sensRot(v) : auxRot(v)}deg`);
+    else r.closest<HTMLElement>('.wr-pan')?.style.setProperty('--rot', `${k === 'sens' ? sensitivityRotation(v) : auxiliaryRotation(v)}deg`);
     const id = `${n}:${k}`, t = performance.now();
     if (!now && t - (this.last.get(id) ?? 0) < 66) return;
     this.last.set(id, t);
@@ -414,12 +414,12 @@ export class FadersView {
         const v = k === 'pull' ? pullOf(c) : k === 'sens' ? c.sens_db ?? 0 : aux ? c.aux[+aux[1] - 1]?.level_db : undefined;
         if (v === undefined || +r.value === v) return;
         r.value = String(v);
-        r.closest<HTMLElement>('.wr-pan')?.style.setProperty('--rot', `${k === 'pull' ? pushRot(v) : k === 'sens' ? sensRot(v) : auxRot(v)}deg`);
+        r.closest<HTMLElement>('.wr-pan')?.style.setProperty('--rot', `${k === 'pull' ? pushRot(v) : k === 'sens' ? sensitivityRotation(v) : auxiliaryRotation(v)}deg`);
       });
     }
     if (!this.held) {
       this.el.querySelectorAll<HTMLElement>('[data-mf-mod] .pgf.mf-pg').forEach((g) => {
-        const n = +g.closest<HTMLElement>('[data-mf-mod]')!.dataset.mfMod!, at = pgPos(levelOf(faders.ch(n))).toFixed(3);
+        const n = +g.closest<HTMLElement>('[data-mf-mod]')!.dataset.mfMod!, at = faderCapPosition(levelOf(faders.ch(n))).toFixed(3);
         if (g.style.getPropertyValue('--pos') !== at) {
           g.style.setProperty('--pos', at);
           const r = g.querySelector<HTMLInputElement>('input[data-mf="lvl"]');

@@ -18,7 +18,7 @@ import { shownFrames } from '../../src/modules/visible-loop';
 import { maskingTape, tapeStore, editTape, tapeBusy } from '../../src/modules/masking-tape';
 import { onState } from '../../src/state/statebase';
 import { faders, faderDecibels, faderPosition, faderMark } from './faders';
-import { esc, pgPos, MF_SCALE, dB, chName } from './M470F';
+import { esc, faderCapPosition, FADER_SCALE, dB, chName } from './M470F';
 
 /** The number of GCA masters (the TAP's group control amplifiers). */
 export const GROUP_CONTROL_AMPLIFIERS = 8;
@@ -41,8 +41,8 @@ export function m470gHtml(amplifierNumber: number): string {
       </div>
       <div class="gca-chs" title="The strips on this GCA (the GCA key of each M470F / M470R)">${strips}</div>
       <div class="mf-fm gca-fm">
-        <div class="pgf mf-pg"${pgCapAttr(gcaNames.col[String(amplifierNumber)])} style="--pos:${pgPos(amplifier.level_db)}">${MF_SCALE}<i class="pgf-slot" aria-hidden="true"></i>${PG_CAP}
-          <input type="range" class="pgf-range" data-gca="lvl" min="0" max="1" step="0.001" value="${pgPos(amplifier.level_db).toFixed(3)}" aria-label="${esc(`GCA ${amplifierNumber} level`)}" title="${esc(`GCA ${amplifierNumber} ${faderMark(amplifier.level_db)} (bottom = off; Ctrl + click or double-click: −15, unity)`)}"${faders.online ? '' : ' disabled'}></div>
+        <div class="pgf mf-pg"${pgCapAttr(gcaNames.col[String(amplifierNumber)])} style="--pos:${faderCapPosition(amplifier.level_db)}">${FADER_SCALE}<i class="pgf-slot" aria-hidden="true"></i>${PG_CAP}
+          <input type="range" class="pgf-range" data-gca="lvl" min="0" max="1" step="0.001" value="${faderCapPosition(amplifier.level_db).toFixed(3)}" aria-label="${esc(`GCA ${amplifierNumber} level`)}" title="${esc(`GCA ${amplifierNumber} ${faderMark(amplifier.level_db)} (bottom = off; Ctrl + click or double-click: −15, unity)`)}"${faders.online ? '' : ' disabled'}></div>
       </div>
     </div>
     ${maskingTape(gcaNames, String(amplifierNumber), `GCA ${amplifierNumber}`, { cls: 'mf-name', attrs: ` data-gca-name="${amplifierNumber}"` })}

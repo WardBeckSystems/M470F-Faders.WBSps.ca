@@ -1,6 +1,6 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * The SUMMING tab (MIX): eight M473 sub-group modules and the M479 AUX masters.
+ * The SUMMING tab (MIX): eight M473 sub-group modules and the M479 auxiliary masters.
  *
  * Why: the user asked for it (user, 2026-12-09: "there is also a need for a summing tab. this means there is M473
  * module needed", "this is a sub group module summing point", "busses can be however big into a sub group", "it can
@@ -9,11 +9,11 @@
  * Each M473 n takes SUB n of the console directly, in the mix of the TAP (user, 2026-12-09: "the M473 should be
  * getting their inputs from the console busses", "as direct as possible": never out to the network and back). From the
  * top to the foot:
- * - INSERT and ON (the INPUTS router patches the return, INS SG n).
+ * - INSERT and ON (the INPUTS router patches the return, `INS SG n`).
  * - The red selector: SUB n only, or a flow of any width added beside it (the mix of the placement, a PRE-MIX bus …;
  *   never an output of the rack).
- * - M1 · M2 onto the masters (folded to stereo: 4.0 and 5.1 by the ITU fold).
- * - The four AUX sends, as on the M470R (ON, PRE / PST, level; from its mono sum).
+ * - M1 · M2 onto the masters (folded to stereo: 4.0 and 5.1 by the ITU (International Telecommunication Union) fold).
+ * - The four auxiliary sends, as on the M470R (ON, PRE / PST, level; from its mono sum).
  * - The P&G fader with one meter bar for each channel.
  * - Its masking tape.
  *
@@ -33,40 +33,40 @@ import { placement } from '../../src/modules/venue/current';
 import { onState } from '../../src/state/statebase';
 import { faders, GROUPS, FADER_OFF, AUXILIARY_OFF, AUXILIARY_MAXIMUM, faderDecibels, faderPosition, faderMark, type Group } from './faders';
 import { lostSource } from './lost-source';
-import { esc, pgPos, auxRot, MF_SCALE, key, wink, winkKey, winkRow, dB, insKey, insRx, auxSilk, NO_TAP_WHY } from './M470F';
+import { esc, faderCapPosition, auxiliaryRotation, FADER_SCALE, key, wink, winkKey, winkRow, dB, insKey, insRx, auxiliarySilk, NO_TAP_WHY } from './M470F';
 import { announce } from '../../src/app/announce';
 
 /** The names of the sub-groups on their tapes, kept in this browser. */
 const names = tapeStore('xtm.summing');
-/** The AUX tapes of the M479 (user, 2026-12-10: "masking tape below the aux silk"). */
-const auxNames = tapeStore('xtm.summing.aux');
+/** The auxiliary tapes of the M479 (user, 2026-12-10: `"masking tape below the aux silk"`). */
+const auxiliaryNames = tapeStore('xtm.summing.aux');
 
 /** Tells if `id` is an output of the rack. Why: the selector never offers one (a loop; SUB n is already wired in directly). */
 
 /** Gives the red input selector of sub-group `g`: SUB n only, or a flow added beside it. */
-function pick(g: Group): string {
-  const { attr, opts } = flowOptions('summing', () => false, g.flow); // every flow: the POOL MANAGER bars feedback
-  const lost = lostSource(g.flow, g.label, 4);
-  return `<select class="ir-rx-pick mf-pick"${attr} data-sg-group="${g.group}" data-dm-cols="4" data-dm-rows="2" aria-label="${esc(`SUB GROUP ${g.group}: SUB ${g.group} direct, plus a flow`)}" title="${esc(!faders.online ? 'Start the Ward-Beck Audio Tap: it does the summing' : lost.title || `SUB ${g.group} comes in directly; pick a flow to sum in beside it`)}"${faders.online ? '' : ' disabled'}><option value="">${faders.online ? `SUB ${g.group}` : 'no TAP'}</option>${lost.option}${opts}</select>`;
+function pick(group: Group): string {
+  const { attr: attribute, opts: options } = flowOptions('summing', () => false, group.flow); // every flow: the POOL MANAGER bars feedback
+  const lost = lostSource(group.flow, group.label, 4);
+  return `<select class="ir-rx-pick mf-pick"${attribute} data-sg-group="${group.group}" data-dm-cols="4" data-dm-rows="2" aria-label="${esc(`SUB GROUP ${group.group}: SUB ${group.group} direct, plus a flow`)}" title="${esc(!faders.online ? 'Start the Ward-Beck Audio Tap: it does the summing' : lost.title || `SUB ${group.group} comes in directly; pick a flow to sum in beside it`)}"${faders.online ? '' : ' disabled'}><option value="">${faders.online ? `SUB ${group.group}` : 'no TAP'}</option>${lost.option}${options}</select>`;
 }
 
 /** Gives the meter of the bus beside the fader (user, 2026-12-09: "these meter should be the ams81 ones"): one micro
- *  POD-22 bar for each channel, or the vertical VU in the .ca themes (strip-meter.ts). */
-const meterOf = (g: Group, title: string) => stripBars(g.channels, 'mf-bars sg-bars sg-p22', title) + stripVu();
+ *  POD-22 bar for each channel, or the vertical VU (Volume Unit) in the .ca themes (strip-meter.ts). */
+const meterOf = (group: Group, title: string) => stripBars(group.channels, 'mf-bars sg-bars sg-p22', title) + stripVu();
 
-/** Gives the HTML of the M473 of sub-group n. Why: SummingView draws the rack from these modules. */
-export function m473Html(n: number): string {
-  const g = faders.group(n);
-  const aux = g.aux.map((a, i) => `<div class="mf-aux">
-      ${winkKey(`data-mf-key="aon${i + 1}"`, a.on !== false, 'green', 'ON', `AUX ${i + 1} ON`)}
-      ${winkKey(`data-mf-key="pre${i + 1}"`, a.pre, 'amber', a.pre ? 'PRE' : 'PST', `AUX ${i + 1}: PRE (lit) before the fader, PST after it`)}
-      <div class="wr-pan mf-auxknob" style="--rot:${auxRot(a.level_db)}deg">${ELMA_GAIN}
-        <input type="range" class="wr-mix-pan" data-mf="aux${i + 1}" min="${AUXILIARY_OFF}" max="${AUXILIARY_MAXIMUM}" step="0.5" value="${a.level_db}" aria-label="${esc(`AUX ${i + 1} send`)}" title="${esc(`AUX ${i + 1} ${dB(a.level_db, AUXILIARY_OFF)}`)}"${faders.online ? '' : ' disabled'}></div>
-      <span class="mf-lbl">${i + 1}</span>
+/** Gives the HTML (HyperText Markup Language) of the M473 of sub-group n. Why: SummingView draws the rack from these modules. */
+export function m473Html(groupNumber: number): string {
+  const group = faders.group(groupNumber);
+  const auxiliaryHtml = group.aux.map((send, sendIndex) => `<div class="mf-aux">
+      ${winkKey(`data-mf-key="aon${sendIndex + 1}"`, send.on !== false, 'green', 'ON', `AUX ${sendIndex + 1} ON`)}
+      ${winkKey(`data-mf-key="pre${sendIndex + 1}"`, send.pre, 'amber', send.pre ? 'PRE' : 'PST', `AUX ${sendIndex + 1}: PRE (lit) before the fader, PST after it`)}
+      <div class="wr-pan mf-auxknob" style="--rot:${auxiliaryRotation(send.level_db)}deg">${ELMA_GAIN}
+        <input type="range" class="wr-mix-pan" data-mf="aux${sendIndex + 1}" min="${AUXILIARY_OFF}" max="${AUXILIARY_MAXIMUM}" step="0.5" value="${send.level_db}" aria-label="${esc(`AUX ${sendIndex + 1} send`)}" title="${esc(`AUX ${sendIndex + 1} ${dB(send.level_db, AUXILIARY_OFF)}`)}"${faders.online ? '' : ' disabled'}></div>
+      <span class="mf-lbl">${sendIndex + 1}</span>
     </div>`).reverse().join('');
-  const width = g.channels ? `${g.channels} CH` : '';
-  const rx = insRx('sg', n, g); // Its INSERT return in the bottom screw.
-  return `<section class="wbs-mod mf-mod sg-mod${faders.online ? '' : ' ir-idle'}${rx.className}" data-mf-mod="${n}" aria-label="${esc(`M473 sub group ${n}`)}">
+  const width = group.channels ? `${group.channels} CH` : '';
+  const insertReturn = insRx('sg', groupNumber, group); // Its INSERT return in the bottom screw.
+  return `<section class="wbs-mod mf-mod sg-mod${faders.online ? '' : ' ir-idle'}${insertReturn.className}" data-mf-mod="${groupNumber}" aria-label="${esc(`M473 sub group ${groupNumber}`)}">
     <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M473</span></div>
     <div class="mf-page sg-page">
       <!-- INSERT and CH ON above the screen, the AUXes on the right above the meter, the fader the full height, the meter
@@ -74,44 +74,44 @@ export function m473Html(n: number): string {
            meter. meter and masking downward... ch on and insert above the dot matrix screen") -->
       <!-- 2026-12-14: the screen 4 wide so the AUXes move up beside it, CH ON just above the fader (user: "this could be
            compacted to 4 wide as well so the aux knobs cab more up", "the CH on button should be above the fader") -->
-      <div class="mf-auxes sg-auxes"><span class="sg-aux-hd">AUX</span>${aux}</div>
+      <div class="mf-auxes sg-auxes"><span class="sg-aux-hd">AUX</span>${auxiliaryHtml}</div>
       <!-- 2026-12-19: CH ON top left, INSERT beside it (user: "the ch on button needs to be top left and insert moves over") -->
       <div class="mf-foot-keys sg-top">
-        <div class="sg-on"><button type="button" class="wr-chon mf-on${g.on ? ' lit' : ''}" data-mf-key="on" aria-pressed="${g.on}" aria-label="ON, group ${n}" title="${faders.online ? `ON: group ${n} on or off` : NO_TAP_WHY}"${faders.online ? '' : ' aria-disabled="true"'}><span>ON</span></button></div>
-        ${insKey(g, `INS SG ${n}`)}
+        <div class="sg-on"><button type="button" class="wr-chon mf-on${group.on ? ' lit' : ''}" data-mf-key="on" aria-pressed="${group.on}" aria-label="ON, group ${groupNumber}" title="${faders.online ? `ON: group ${groupNumber} on or off` : NO_TAP_WHY}"${faders.online ? '' : ' aria-disabled="true"'}><span>ON</span></button></div>
+        ${insKey(group, `INS SG ${groupNumber}`)}
       </div>
-      ${pick(g)}
-      <div class="mf-winks">${winkRow('M1', wink('data-mf-key="m1"', g.m1, 'MASTER 1 (left)', true), wink('data-mf-key="m2"', g.m2, 'MASTER 2 (right)', 'green'), 'M2')}</div>
-      <div class="mf-fm sg-fm" data-strip-meter="${n}">
-        <div class="pgf mf-pg"${pgCapAttr(names.col[String(n)])} style="--pos:${pgPos(g.level_db)}">${MF_SCALE}<i class="pgf-slot" aria-hidden="true"></i>${PG_CAP}
-          <input type="range" class="pgf-range" data-mf="lvl" min="0" max="1" step="0.001" value="${pgPos(g.level_db).toFixed(3)}" aria-label="${esc(`group ${n} level`)}" title="${esc(`Level ${faderMark(g.level_db)} (bottom = off; Ctrl + click or double-click: −15, unity)`)}"${faders.online ? '' : ' disabled'}></div>
-        ${meterOf(g, esc(width))}
+      ${pick(group)}
+      <div class="mf-winks">${winkRow('M1', wink('data-mf-key="m1"', group.m1, 'MASTER 1 (left)', true), wink('data-mf-key="m2"', group.m2, 'MASTER 2 (right)', 'green'), 'M2')}</div>
+      <div class="mf-fm sg-fm" data-strip-meter="${groupNumber}">
+        <div class="pgf mf-pg"${pgCapAttr(names.col[String(groupNumber)])} style="--pos:${faderCapPosition(group.level_db)}">${FADER_SCALE}<i class="pgf-slot" aria-hidden="true"></i>${PG_CAP}
+          <input type="range" class="pgf-range" data-mf="lvl" min="0" max="1" step="0.001" value="${faderCapPosition(group.level_db).toFixed(3)}" aria-label="${esc(`group ${groupNumber} level`)}" title="${esc(`Level ${faderMark(group.level_db)} (bottom = off; Ctrl + click or double-click: −15, unity)`)}"${faders.online ? '' : ' disabled'}></div>
+        ${meterOf(group, esc(width))}
       </div>
     </div>
-    ${maskingTape(names, String(n), g.label ? g.label.toUpperCase().slice(0, 12) : `GROUP ${n}`, { cls: 'mf-name', attrs: ` data-sg-name="${n}"` })}
+    ${maskingTape(names, String(groupNumber), group.label ? group.label.toUpperCase().slice(0, 12) : `GROUP ${groupNumber}`, { cls: 'mf-name', attrs: ` data-sg-name="${groupNumber}"` })}
     <div class="wbs-mod-does">SUB GROUP</div>
-    ${rx.html}
+    ${insertReturn.html}
   </section>`;
 }
 
 /**
- * Gives the HTML of the M479 (user, 2026-12-09: "aux 1234 need an M479 aux summing module"): AUX 4 … 1, each with a
+ * Gives the HTML of the M479 (user, 2026-12-09: `"aux 1234 need an M479 aux summing module"`): auxiliary 4 … 1, each with a
  * square VU above its ON and LEVEL, the printed name, then a masking tape for its name (user, 2026-12-10: "above the
- * channel knobs should be square vu meters. and masking tape below the aux silk").
+ * `channel knobs should be square vu meters. and masking tape below the aux silk"`).
  *
- * Why: the AUX masters are after the sum (TAP: Faders.WBSps.ca/rust, /api/faders {aux_master}).
+ * Why: the auxiliary masters are after the sum (TAP: Faders.WBSps.ca/rust, /api/faders {aux_master}).
  */
-/** `top`: the highest AUX of the module, AUX top … top − 3 from the top down: two M479s hold the eight (user, 2026-12-17: "8 auxiliaries"). */
+/** `top`: the highest auxiliary of the module, auxiliary top … top − 3 from the top down: two M479s hold the eight (user, 2026-12-17: "8 auxiliaries"). */
 export function m479Html(top = 4): string {
-  const rows = [top, top - 1, top - 2, top - 3].map((n) => {
-    const a = faders.s.aux_masters[n - 1] ?? { level_db: 0, on: true };
+  const rows = [top, top - 1, top - 2, top - 3].map((masterNumber) => {
+    const master = faders.s.aux_masters[masterNumber - 1] ?? { level_db: 0, on: true };
     return `<div class="sg-auxm">
-      <div class="sg-auxvu" data-am-vu="${n - 1}">${squareVuSvg(undefined, 'crop')}</div>
-      ${winkKey(`data-mf-key="am${n}"`, a.on, 'green', 'ON', `AUX ${n} ON`)}
-      <div class="wr-pan mf-auxknob" style="--rot:${auxRot(a.level_db)}deg">${auxSilk(true)}${ELMA_GAIN}
-        <input type="range" class="wr-mix-pan" data-mf="am${n}" min="${AUXILIARY_OFF}" max="${AUXILIARY_MAXIMUM}" step="0.5" value="${a.level_db}" aria-label="${esc(`AUX ${n} master`)}" title="${esc(`AUX ${n} ${dB(a.level_db, AUXILIARY_OFF)} (double-click: 0 dB)`)}"${faders.online ? '' : ' disabled'}></div>
-      <span class="mf-lbl">AUX ${n}</span>
-      ${maskingTape(auxNames, String(n), '', { cls: 'mf-name sg-auxtape', attrs: ` data-am-name="${n}"` })}
+      <div class="sg-auxvu" data-am-vu="${masterNumber - 1}">${squareVuSvg(undefined, 'crop')}</div>
+      ${winkKey(`data-mf-key="am${masterNumber}"`, master.on, 'green', 'ON', `AUX ${masterNumber} ON`)}
+      <div class="wr-pan mf-auxknob" style="--rot:${auxiliaryRotation(master.level_db)}deg">${auxiliarySilk(true)}${ELMA_GAIN}
+        <input type="range" class="wr-mix-pan" data-mf="am${masterNumber}" min="${AUXILIARY_OFF}" max="${AUXILIARY_MAXIMUM}" step="0.5" value="${master.level_db}" aria-label="${esc(`AUX ${masterNumber} master`)}" title="${esc(`AUX ${masterNumber} ${dB(master.level_db, AUXILIARY_OFF)} (double-click: 0 dB)`)}"${faders.online ? '' : ' disabled'}></div>
+      <span class="mf-lbl">AUX ${masterNumber}</span>
+      ${maskingTape(auxiliaryNames, String(masterNumber), '', { cls: 'mf-name sg-auxtape', attrs: ` data-am-name="${masterNumber}"` })}
     </div>`;
   }).join('');
   return `<section class="wbs-mod mf-mod sg-mod sg-m479${faders.online ? '' : ' ir-idle'}" data-mf-mod="m479${top > 4 ? '.2' : ''}" aria-label="M479 aux summing ${top - 3}-${top}">
@@ -121,67 +121,67 @@ export function m479Html(top = 4): string {
   </section>`;
 }
 
-/** The SUMMING rack view. Why: the XTM mounts one view for each rack. */
+/** The SUMMING rack view. Why: the XTM (Ward-Beck XTM console) mounts one view for each rack. */
 export class SummingView {
   /** True while a fader or knob is held: the rack is not drawn again. */
   private held = false;
   /** The client stamp of the last paint. */
   private stamp = -1;
-  /** The time of the last POST of each control, ms. */
+  /** The time of the last POST of each control, milliseconds. */
   private last = new Map<string, number>();
   /** True after the first sub-group was set to the mix of the placement. */
   private seeded = false;
 
-  constructor(private el: HTMLElement) {}
+  constructor(private element: HTMLElement) {}
 
   /** Connects the view to the TAP and the racks, and sets the event handlers. Why: the XTM calls it once. */
   build(): this {
     faders.onChange(() => this.render());
-    faders.watch(this.el);
-    racks.onChange(drawWhenShown(this.el, () => this.render()));
-    racks.watch(this.el);
-    onState((k) => /^xtm\.(faders|summing|placement)|names/.test(k), () => this.render()); // Only its own keys.
+    faders.watch(this.element);
+    racks.onChange(drawWhenShown(this.element, () => this.render()));
+    racks.watch(this.element);
+    onState((storageKey) => /^xtm\.(faders|summing|placement)|names/.test(storageKey), () => this.render()); // Only its own keys.
     this.render();
-    this.el.addEventListener('change', (e) => {
-      const t = (e.target as HTMLElement).closest<HTMLSelectElement>('select[data-sg-group]');
-      if (t) faders.set({ group: +t.dataset.sgGroup!, flow: t.value });
-      const r = (e.target as HTMLElement).closest<HTMLInputElement>('input[data-mf]');
-      if (r) this.send(r, true);
+    this.element.addEventListener('change', (changeEvent) => {
+      const select = (changeEvent.target as HTMLElement).closest<HTMLSelectElement>('select[data-sg-group]');
+      if (select) faders.set({ group: +select.dataset.sgGroup!, flow: select.value });
+      const slider = (changeEvent.target as HTMLElement).closest<HTMLInputElement>('input[data-mf]');
+      if (slider) this.send(slider, true);
     });
-    this.el.addEventListener('input', (e) => {
-      const r = (e.target as HTMLElement).closest<HTMLInputElement>('input[data-mf]');
-      if (r) this.send(r, false);
+    this.element.addEventListener('input', (inputEvent) => {
+      const slider = (inputEvent.target as HTMLElement).closest<HTMLInputElement>('input[data-mf]');
+      if (slider) this.send(slider, false);
     });
-    this.el.addEventListener('pointerdown', (e) => { if ((e.target as HTMLElement).closest('input[data-mf]')) this.held = true; });
-    for (const ev of ['pointerup', 'pointercancel'] as const) window.addEventListener(ev, () => { if (this.held) { this.held = false; if (this.owed) this.render(); } }); // On release: build again only if a build was held back.
-    this.el.addEventListener('dblclick', (e) => {
-      const r = (e.target as HTMLElement).closest<HTMLInputElement>('input[data-mf]');
-      if (!r) return;
-      // An AUX send: off, or unity (0 dB) on CTRL + click (src/modules/ctrl-reset.ts).
-      r.value = r.dataset.mf!.startsWith('aux') ? ((e as MouseEvent & { unity?: boolean }).unity ? '0' : '-60') : r.dataset.mf!.startsWith('am') ? '0' : String(faderPosition(0));
-      this.send(r, true);
+    this.element.addEventListener('pointerdown', (pointerEvent) => { if ((pointerEvent.target as HTMLElement).closest('input[data-mf]')) this.held = true; });
+    for (const eventName of ['pointerup', 'pointercancel'] as const) window.addEventListener(eventName, () => { if (this.held) { this.held = false; if (this.owed) this.render(); } }); // On release: build again only if a build was held back.
+    this.element.addEventListener('dblclick', (doubleClick) => {
+      const slider = (doubleClick.target as HTMLElement).closest<HTMLInputElement>('input[data-mf]');
+      if (!slider) return;
+      // An auxiliary send: off, or unity (0 decibels) on control + click (src/modules/ctrl-reset.ts).
+      slider.value = slider.dataset.mf!.startsWith('aux') ? ((doubleClick as MouseEvent & { unity?: boolean }).unity ? '0' : '-60') : slider.dataset.mf!.startsWith('am') ? '0' : String(faderPosition(0));
+      this.send(slider, true);
     });
-    this.el.addEventListener('click', (e) => {
-      const nm = (e.target as HTMLElement).closest<HTMLElement>('.mf-name[data-mtape]');
-      if (nm) { e.stopPropagation(); editTape(nm, nm.dataset.amName ? auxNames : names, () => this.render(), 16); return; }
-      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-mf-key]');
-      const mod = b?.closest<HTMLElement>('[data-mf-mod]');
-      if (!b || !mod) return;
-      if (!faders.online) { if (b.dataset.mfKey === 'on') announce(`Group ${mod.dataset.mfMod}: no change. ${NO_TAP_WHY}`); return; }
-      const am = /^am(\d)$/.exec(b.dataset.mfKey!);
-      if (am) { const a = faders.s.aux_masters[+am[1] - 1]; faders.set({ aux_master: +am[1], on: !(a?.on ?? true) }); this.render(); return; }
-      const n = +mod.dataset.mfMod!, k = b.dataset.mfKey!, g = faders.group(n);
-      const pre = /^pre(\d)$/.exec(k), aon = /^aon(\d)$/.exec(k);
-      if (k === 'on' || k === 'm1' || k === 'm2') {
-        const now = !g[k]; // set() changes g at once
-        faders.set({ group: n, [k]: now });
-        if (k === 'on') announce(`Group ${n} ${now ? 'on' : 'off'}`); // XTM#176: heard, not only seen
-      } else if (k === 'ins') faders.set({ group: n, ins: !g.ins });
-      else if (aon) faders.set({ group: n, aux: +aon[1], on: g.aux[+aon[1] - 1].on === false });
-      else if (pre) faders.set({ group: n, aux: +pre[1], pre: !g.aux[+pre[1] - 1].pre });
+    this.element.addEventListener('click', (clickEvent) => {
+      const nameTape = (clickEvent.target as HTMLElement).closest<HTMLElement>('.mf-name[data-mtape]');
+      if (nameTape) { clickEvent.stopPropagation(); editTape(nameTape, nameTape.dataset.amName ? auxiliaryNames : names, () => this.render(), 16); return; }
+      const key = (clickEvent.target as HTMLElement).closest<HTMLElement>('[data-mf-key]');
+      const module = key?.closest<HTMLElement>('[data-mf-mod]');
+      if (!key || !module) return;
+      if (!faders.online) { if (key.dataset.mfKey === 'on') announce(`Group ${module.dataset.mfMod}: no change. ${NO_TAP_WHY}`); return; }
+      const am = /^am(\d)$/.exec(key.dataset.mfKey!);
+      if (am) { const master = faders.s.aux_masters[+am[1] - 1]; faders.set({ aux_master: +am[1], on: !(master?.on ?? true) }); this.render(); return; }
+      const groupNumber = +module.dataset.mfMod!, keyName = key.dataset.mfKey!, group = faders.group(groupNumber);
+      const beforeFader = /^pre(\d)$/.exec(keyName), auxiliaryOn = /^aon(\d)$/.exec(keyName);
+      if (keyName === 'on' || keyName === 'm1' || keyName === 'm2') {
+        const now = !group[keyName]; // set() changes g at once
+        faders.set({ group: groupNumber, [keyName]: now });
+        if (keyName === 'on') announce(`Group ${groupNumber} ${now ? 'on' : 'off'}`); // XTM#176: heard, not only seen
+      } else if (keyName === 'ins') faders.set({ group: groupNumber, ins: !group.ins });
+      else if (auxiliaryOn) faders.set({ group: groupNumber, aux: +auxiliaryOn[1], on: group.aux[+auxiliaryOn[1] - 1].on === false });
+      else if (beforeFader) faders.set({ group: groupNumber, aux: +beforeFader[1], pre: !group.aux[+beforeFader[1] - 1].pre });
       this.render();
     });
-    shownFrames(this.el, () => { this.paint(); this.paintMeters(); });
+    shownFrames(this.element, () => { this.paint(); this.paintMeters(); });
     return this;
   }
 
@@ -189,36 +189,36 @@ export class SummingView {
   private owed = false;
 
   /**
-   * Moves the drawing of a fader or a knob at once, and sends the value approx. 15 times a second (and on release).
+   * Moves the drawing of a fader or a knob at once, and sends the value about 15 times a second (and on release).
    *
    * Why: the control must move without delay, but the TAP must not get a POST for each pixel.
    */
-  private send(r: HTMLInputElement, now: boolean): void {
-    const n = +r.closest<HTMLElement>('[data-mf-mod]')!.dataset.mfMod!, k = r.dataset.mf!, v = k === 'lvl' ? faderDecibels(+r.value) : +r.value;
-    const am = /^am(\d)$/.exec(k);
+  private send(slider: HTMLInputElement, now: boolean): void {
+    const groupNumber = +slider.closest<HTMLElement>('[data-mf-mod]')!.dataset.mfMod!, keyName = slider.dataset.mf!, value = keyName === 'lvl' ? faderDecibels(+slider.value) : +slider.value;
+    const am = /^am(\d)$/.exec(keyName);
     if (am) {
-      r.closest<HTMLElement>('.wr-pan')?.style.setProperty('--rot', `${auxRot(v)}deg`);
-      const id = `m479:${k}`, t = performance.now();
-      if (!now && t - (this.last.get(id) ?? 0) < 66) return;
-      this.last.set(id, t);
-      faders.set({ aux_master: +am[1], level_db: v });
+      slider.closest<HTMLElement>('.wr-pan')?.style.setProperty('--rot', `${auxiliaryRotation(value)}deg`);
+      const id = `m479:${keyName}`, time = performance.now();
+      if (!now && time - (this.last.get(id) ?? 0) < 66) return;
+      this.last.set(id, time);
+      faders.set({ aux_master: +am[1], level_db: value });
       return;
     }
-    if (k === 'lvl') r.closest<HTMLElement>('.pgf')?.style.setProperty('--pos', r.value);
-    else r.closest<HTMLElement>('.wr-pan')?.style.setProperty('--rot', `${auxRot(v)}deg`);
-    const id = `${n}:${k}`, t = performance.now();
-    if (!now && t - (this.last.get(id) ?? 0) < 66) return;
-    this.last.set(id, t);
-    const aux = /^aux(\d)$/.exec(k);
-    if (k === 'lvl') faders.set({ group: n, level_db: v });
-    else if (aux) faders.set({ group: n, aux: +aux[1], level_db: v });
+    if (keyName === 'lvl') slider.closest<HTMLElement>('.pgf')?.style.setProperty('--pos', slider.value);
+    else slider.closest<HTMLElement>('.wr-pan')?.style.setProperty('--rot', `${auxiliaryRotation(value)}deg`);
+    const id = `${groupNumber}:${keyName}`, time = performance.now();
+    if (!now && time - (this.last.get(id) ?? 0) < 66) return;
+    this.last.set(id, time);
+    const auxiliaryMatch = /^aux(\d)$/.exec(keyName);
+    if (keyName === 'lvl') faders.set({ group: groupNumber, level_db: value });
+    else if (auxiliaryMatch) faders.set({ group: groupNumber, aux: +auxiliaryMatch[1], level_db: value });
   }
 
   /** Draws the rack again, except while a control is held or a tape is edited. Why: a change of shape needs new modules. */
   private render(): void {
     installPgDefs();
     if (!document.getElementById('sqvu-defs')) document.body.insertAdjacentHTML('beforeend', SQVU_DEFS);
-    if (this.held || tapeBusy(this.el)) { this.owed = true; return; }
+    if (this.held || tapeBusy(this.element)) { this.owed = true; return; }
     this.owed = false;
     // Sub-group 1 starts on the mix of the placement (once, in this browser).
     if (!this.seeded && faders.online && faders.s.groups.length) {
@@ -229,9 +229,9 @@ export class SummingView {
       if (!done && mix && !faders.group(1).flow) faders.set({ group: 1, flow: mix });
     }
     // Only the modules that changed are drawn again (src/modules/rack-patch.ts).
-    patchRack(this.el, `<div class="wbs-bay mf-bay sg-bay">${Array.from({ length: GROUPS }, (_, i) => m473Html(i + 1)).join('')}${m479Html(4)}${m479Html(8)}</div>`);
+    patchRack(this.element, `<div class="wbs-bay mf-bay sg-bay">${Array.from({ length: GROUPS }, (_, groupIndex) => m473Html(groupIndex + 1)).join('')}${m479Html(4)}${m479Html(8)}</div>`);
     this.stamp = -1;
-    this.meters.bind(this.el);
+    this.meters.bind(this.element);
   }
 
   /** Records the stamp of the last state. The meters move in paintMeters. */
@@ -244,11 +244,11 @@ export class SummingView {
   private meters = new StripMeters();
   /** Moves the meters of the sub-groups and the square VUs of the M479 in each frame. */
   private paintMeters(): void {
-    this.meters.paint((k) => (faders.online ? faders.s.groups.find((x) => x.group === +k)?.dbfs ?? [] : null));
-    // The square VUs of the M479, from the aux bus of the TAP (−20 dBFS = 0 VU).
-    this.el.querySelectorAll<HTMLElement>('[data-am-vu]').forEach((v) => {
-      const d = faders.online ? faders.s.buses.aux.dbfs[+v.dataset.amVu!] ?? -120 : -120, n = v.querySelector('.ir-vusq-needle');
-      if (n) moveDial(n, d + 20);
+    this.meters.paint((groupKey) => (faders.online ? faders.s.groups.find((group) => group.group === +groupKey)?.dbfs ?? [] : null));
+    // The square VUs of the M479, from the auxiliary bus of the TAP (−20 dBFS = 0 VU).
+    this.element.querySelectorAll<HTMLElement>('[data-am-vu]').forEach((meter) => {
+      const level = faders.online ? faders.s.buses.aux.dbfs[+meter.dataset.amVu!] ?? -120 : -120, needle = meter.querySelector('.ir-vusq-needle');
+      if (needle) moveDial(needle, level + 20);
     });
   }
 }
