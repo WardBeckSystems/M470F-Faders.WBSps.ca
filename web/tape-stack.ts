@@ -7,7 +7,7 @@
  */
 
 import { maskingTape, tapeStore } from '../../src/modules/masking-tape';
-import { micTape } from './mic-panel';
+import { microphoneTape } from './mic-panel';
 import { escapeHtml } from './strip-keys';
 import { sourceName } from './lost-source';
 import { racks } from '../../src/audio/engine/racks';
@@ -98,5 +98,5 @@ export function stackedTapes(channelNumber: number, name: string): string {
     return `<button type="button" class="mf-back" data-mf-back="${channelNumber}" data-mf-back-flow="${escapeHtml(tape.flow)}" style="left:${stripIndex * 12}px" title="${escapeHtml(`BACK: ${tape.label || tape.flow || 'nothing'}`)}">${
       maskingTape(one, 'u', '', { cls: 'mf-name mf-under', seed: `${channelNumber}.${tape.flow}` }).replace(/ data-mtape="[^"]*"| role="button"| tabindex="0"| title="[^"]*"/g, '')}</button>`;
   }).join('');
-  return `<div class="mf-tapes" style="--under:${tapeCount}">${strips}${maskingTape(names, String(channelNumber), name, { cls: 'mf-name', attrs: ` data-mf-name="${channelNumber}"` })}${micTape(channelNumber)}</div>`;
+  return `<div class="mf-tapes" style="--under:${tapeCount}">${strips}${maskingTape(names, String(channelNumber), name, { cls: 'mf-name', attrs: ` data-mf-name="${channelNumber}"` })}${microphoneTape(channelNumber)}</div>`;
 }

@@ -26,7 +26,7 @@ import { placement, placementLive, onPlacement, type PlaceLink } from '../../src
 import { onState } from '../../src/state/statebase';
 import { installPgDefs } from '../../src/modules/pg-fader';
 import { editTape, tapeBusy } from '../../src/modules/masking-tape';
-import { micExtra, loadMics, anyMic } from './mic-panel';
+import { microphoneExtra, loadMics, anyMicrophone } from './mic-panel';
 import { boardSource, openBoardOf } from '../../src/modules/board-parts';
 import { channelsHtml, channelsClick, consoleViews, bankOf, BANK, banksPerRow } from '../../src/modules/channels-bank';
 import { m526Html } from '../../Status.WBSps.ca/web/m526';
@@ -38,8 +38,8 @@ import { m524aHtml, wireM524a } from '../../Status.WBSps.ca/web/m524a';
  * Why: the rack places and sizes a module by its tag (src/app/rack-ratio.ts reads its classes and --rack-units), so
  * the panel takes the same place and the same tab as the module that will replace it (XTM.WBSps.ca#39).
  */
-function shellOf(mod: string): string {
-  const open = mod.slice(0, mod.indexOf('>') + 1);
+function shellOf(model: string): string {
+  const open = model.slice(0, model.indexOf('>') + 1);
   return `${open.replace(/^<section /, '<section data-mf-shell ')}</section>`;
 }
 
@@ -48,194 +48,194 @@ const FLIP_KEY = 'xtm.faders.flip';
 /** Reads the flipped strips of a rack. Why: a strip turned to its other face stays turned after a reload and in a .WBS. */
 function flipLoad(rack: string): Set<number> {
   try {
-    const v = (JSON.parse(localStorage.getItem(FLIP_KEY) || '{}') ?? {})[rack];
-    return new Set(Array.isArray(v) ? v.filter((n): n is number => Number.isInteger(n) && n >= 1 && n <= CHANNELS) : []);
+    const saved = (JSON.parse(localStorage.getItem(FLIP_KEY) || '{}') ?? {})[rack];
+    return new Set(Array.isArray(saved) ? saved.filter((channelNumber): channelNumber is number => Number.isInteger(channelNumber) && channelNumber >= 1 && channelNumber <= CHANNELS) : []);
   } catch { return new Set(); }
 }
 /** Writes the flipped strips of a rack (none: the rack's entry goes). Why: flipLoad reads them back. */
 function flipSave(rack: string, set: Set<number>): void {
   try {
     const all = JSON.parse(localStorage.getItem(FLIP_KEY) || '{}') ?? {};
-    if (set.size) all[rack] = [...set].sort((a, b) => a - b); else delete all[rack];
+    if (set.size) all[rack] = [...set].sort((first, second) => first - second); else delete all[rack];
     if (Object.keys(all).length) localStorage.setItem(FLIP_KEY, JSON.stringify(all)); else localStorage.removeItem(FLIP_KEY);
   } catch { /* private window */ }
 }
 
-/** The FADERS or FADER ROUTE rack view. Why: the XTM mounts one view for each rack. */
+/** The FADERS or FADER ROUTE rack view. Why: the XTM (Ward-Beck XTM console) mounts one view for each rack. */
 export class FadersView {
   /** The channels turned to the other face (M470F in the ROUTE rack, M470R in the FADERS rack), kept (flipLoad). */
   private route = new Set<number>();
   private held = false;      // A fader or knob is in the hand: do not draw over it.
   /** The client stamp of the last paint. */
   private stamp = -1;
-  private last = new Map<string, number>(); // The time of the last send of each control (approx. 15 a second).
+  private last = new Map<string, number>(); // The time of the last send of each control (about 15 a second).
   /** `routeRack`: the FADERS ROUTE rack, with each M470F on its ROUTE page (user, 2026-12-06: "When the faders are on
    *  the bottom the routing should open up top", "and visa versa"). */
-  /** The channels turned to their EQ face, in this rack only (user, 2026-12-13: "pushing these eq buttons should only
-   *  flip the eq of the module being pushed"), kept as the flips are (flipLoad, '<rack>eq'). */
+  /** The channels turned to their equaliser face, in this rack only (user, 2026-12-13: `"pushing these EQ buttons should only`
+   *  `flip the EQ of the module being pushed"`), kept as the flips are (flipLoad, `'<rack>eq'`). */
   private eq = new Set<number>();
-  constructor(private el: HTMLElement, private routeRack = false) { this.route = flipLoad(this.rackKey); this.eq = flipLoad(`${this.rackKey}eq`); }
+  constructor(private element: HTMLElement, private routeRack = false) { this.route = flipLoad(this.rackKey); this.eq = flipLoad(`${this.rackKey}eq`); }
   /** The name of this rack in the kept flips ('faders' or 'fadersroute'). */
   private get rackKey(): string { return this.routeRack ? 'fadersroute' : 'faders'; }
 
   /** Connects the view to the TAP, the racks and the placement, and sets the event handlers. Why: the XTM calls it once. */
   build(): this {
     // the rack's width in modules (rack-ratio.ts): as many banks a row as it holds, built again when that changes
-    const across = (n: number) => { const per = banksPerRow(n); if (per !== this.per) { this.per = per; this.render(); } };
-    document.addEventListener('rack-across', (e) => { if ((e.target as Element).contains(this.el)) across(+((e as CustomEvent).detail?.n ?? 10)); });
-    const was = this.el.closest<HTMLElement>('[data-rack-across]')?.dataset.rackAcross;
+    const across = (bankCount: number) => { const per = banksPerRow(bankCount); if (per !== this.per) { this.per = per; this.render(); } };
+    document.addEventListener('rack-across', (acrossEvent) => { if ((acrossEvent.target as Element).contains(this.element)) across(+((acrossEvent as CustomEvent).detail?.n ?? 10)); });
+    const was = this.element.closest<HTMLElement>('[data-rack-across]')?.dataset.rackAcross;
     if (was) this.per = banksPerRow(+was);
     faders.onChange(() => this.renderSoon());
-    faders.watch(this.el);
+    faders.watch(this.element);
     racks.onChange(() => this.renderSoon());
-    racks.watch(this.el);
+    racks.watch(this.element);
     // Channel n is position n of the placement: its name and level. The placement is polled while the faders show.
     this.follow();
     onPlacement(() => this.follow());
     // A name or a tape changed in another window (the statebase). Only the keys of the faders, of the placement and the
     // names (user, 2026-12-10: "when i let go of a fader things get slow": each statebase change built all the strips again).
-    onState((k) => /^xtm\.(faders|placement)|names/.test(k), () => this.renderSoon());
+    onState((storageKey) => /^xtm\.(faders|placement)|names/.test(storageKey), () => this.renderSoon());
     this.render();
     // The circuit board of a strip (hold its model number; src/modules/module-board.ts): its channel is its copy, and the
     // M470R has its microphone on it. #mix/mxl/m470r.3 opens it again.
     boardSource({
-      root: this.el,
-      of: (mod) => {
-        const n = +(mod.dataset.mfMod ?? 0), route = mod.classList.contains('mf-route');
-        return n ? { id: `${route ? 'm470r' : 'm470f'}${n > 1 ? `.${n}` : ''}`, model: route ? 'M470R' : 'M470F', copy: n, open: async () => ({ ...(route ? micExtra(n) : { parts: () => ({}) }), stages: ['SENS', 'EQ', 'COMP', 'INSERT', '*'], levels: () => this.boardLevels(n) }) } : null;
+      root: this.element,
+      of: (module) => {
+        const channelNumber = +(module.dataset.mfMod ?? 0), route = module.classList.contains('mf-route');
+        return channelNumber ? { id: `${route ? 'm470r' : 'm470f'}${channelNumber > 1 ? `.${channelNumber}` : ''}`, model: route ? 'M470R' : 'M470F', copy: channelNumber, open: async () => ({ ...(route ? microphoneExtra(channelNumber) : { parts: () => ({}) }), stages: ['SENS', 'EQ', 'COMP', 'INSERT', '*'], levels: () => this.boardLevels(channelNumber) }) } : null;
       },
       find: (id) => {
-        const m = /^m470([rf])(?:\.(\d+))?$/.exec(id);
-        return m ? this.el.querySelector<HTMLElement>(`${m[1] === 'r' ? '.mf-route' : '.mf-mod:not(.mf-route)'}[data-mf-mod="${m[2] ?? 1}"]`) : null;
+        const match = /^m470([rf])(?:\.(\d+))?$/.exec(id);
+        return match ? this.element.querySelector<HTMLElement>(`${match[1] === 'r' ? '.mf-route' : '.mf-mod:not(.mf-route)'}[data-mf-mod="${match[2] ?? 1}"]`) : null;
       },
     });
-    this.el.addEventListener('change', (e) => {
-      const t = (e.target as HTMLElement).closest<HTMLSelectElement>('select[data-mf-ch]');
-      if (t) faders.set({ ch: +t.dataset.mfCh!, flow: t.value });
-      const r = (e.target as HTMLElement).closest<HTMLInputElement>('input[data-mf]');
-      if (r) this.send(r, true);
+    this.element.addEventListener('change', (changeEvent) => {
+      const select = (changeEvent.target as HTMLElement).closest<HTMLSelectElement>('select[data-mf-ch]');
+      if (select) faders.set({ ch: +select.dataset.mfCh!, flow: select.value });
+      const slider = (changeEvent.target as HTMLElement).closest<HTMLInputElement>('input[data-mf]');
+      if (slider) this.send(slider, true);
     });
-    this.el.addEventListener('input', (e) => {
-      const r = (e.target as HTMLElement).closest<HTMLInputElement>('input[data-mf]');
-      if (r) this.send(r, false);
+    this.element.addEventListener('input', (inputEvent) => {
+      const slider = (inputEvent.target as HTMLElement).closest<HTMLInputElement>('input[data-mf]');
+      if (slider) this.send(slider, false);
     });
-    this.el.addEventListener('pointerdown', (e) => { if ((e.target as HTMLElement).closest('input[data-mf]')) this.held = true; });
+    this.element.addEventListener('pointerdown', (pointerEvent) => { if ((pointerEvent.target as HTMLElement).closest('input[data-mf]')) this.held = true; });
     // On release: build again only if a build was held back while the fader moved (render() returned early).
-    for (const ev of ['pointerup', 'pointercancel'] as const) window.addEventListener(ev, () => { if (this.held) { this.held = false; if (this.owed) this.render(); } });
+    for (const eventName of ['pointerup', 'pointercancel'] as const) window.addEventListener(eventName, () => { if (this.held) { this.held = false; if (this.owed) this.render(); } });
     // A rack that is not on the screen is drawn again once when it shows, not at each change while it is hidden.
-    onShown(this.el, (on) => { if (on && this.owed) this.render(); });
-    this.el.addEventListener('dblclick', (e) => {
-      const r = (e.target as HTMLElement).closest<HTMLInputElement>('input[data-mf]');
-      if (!r) return;
-      // The fader to unity, its −15 mark; PAN, PUSH, PICK to the centre. An AUX send: off, or unity (0 dB) on CTRL + click (src/modules/ctrl-reset.ts).
-      r.value = r.dataset.mf!.startsWith('aux') ? ((e as MouseEvent & { unity?: boolean }).unity ? '0' : '-60') : r.dataset.mf === 'lvl' ? String(faderPosition(0)) : '0';
-      this.send(r, true);
+    onShown(this.element, (on) => { if (on && this.owed) this.render(); });
+    this.element.addEventListener('dblclick', (doubleClick) => {
+      const slider = (doubleClick.target as HTMLElement).closest<HTMLInputElement>('input[data-mf]');
+      if (!slider) return;
+      // The fader to unity, its −15 mark; PAN, PUSH, PICK to the centre. An auxiliary send: off, or unity (0 decibels) on control + click (src/modules/ctrl-reset.ts).
+      slider.value = slider.dataset.mf!.startsWith('aux') ? ((doubleClick as MouseEvent & { unity?: boolean }).unity ? '0' : '-60') : slider.dataset.mf === 'lvl' ? String(faderPosition(0)) : '0';
+      this.send(slider, true);
     });
-    // ROUTER / FADER on a strip turned to its EQ: back to that face, this strip only (before the EQ face's own handler).
-    this.el.addEventListener('click', (e) => {
-      const k = (e.target as HTMLElement).closest<HTMLElement>('[data-mf-eq] [data-ceq-to]');
-      if (!k) return;
-      e.stopPropagation();
-      const n = +k.dataset.ceqCh!, route = k.dataset.ceqTo === 'fadersroute';
-      this.eq.delete(n);
+    // ROUTER / FADER on a strip turned to its equaliser: back to that face, this strip only (before the equaliser face's own handler).
+    this.element.addEventListener('click', (clickEvent) => {
+      const target = (clickEvent.target as HTMLElement).closest<HTMLElement>('[data-mf-eq] [data-ceq-to]');
+      if (!target) return;
+      clickEvent.stopPropagation();
+      const channelNumber = +target.dataset.ceqCh!, route = target.dataset.ceqTo === 'fadersroute';
+      this.eq.delete(channelNumber);
       flipSave(`${this.rackKey}eq`, this.eq);
-      if (route !== (this.routeRack !== this.route.has(n))) { if (!this.route.delete(n)) this.route.add(n); flipSave(this.rackKey, this.route); }
+      if (route !== (this.routeRack !== this.route.has(channelNumber))) { if (!this.route.delete(channelNumber)) this.route.add(channelNumber); flipSave(this.rackKey, this.route); }
       this.render();
     }, true);
-    this.el.addEventListener('click', (e) => {
-      // CHANNELS: the console to another bank. On the FADER ROUTE rack, ROUTE / EQ / FADER turn the rack.
-      if (channelsClick(e, this.routeRack ? 'fadersroute' : 'faders')) return;
-      const nm = (e.target as HTMLElement).closest<HTMLElement>('.mf-name[data-mtape]');
-      if (nm) {
-        e.stopPropagation();
-        const ch = +(nm.dataset.mfName ?? 0);
-        editTape(nm, names, () => this.render(), 16, ch && tapeStack(ch).length ? () => { setTapeStack(ch, []); } : undefined);
+    this.element.addEventListener('click', (clickEvent) => {
+      // CHANNELS: the console to another bank. On the FADER ROUTE rack, ROUTE / equaliser / FADER turn the rack.
+      if (channelsClick(clickEvent, this.routeRack ? 'fadersroute' : 'faders')) return;
+      const nameTape = (clickEvent.target as HTMLElement).closest<HTMLElement>('.mf-name[data-mtape]');
+      if (nameTape) {
+        clickEvent.stopPropagation();
+        const channelNumber = +(nameTape.dataset.mfName ?? 0);
+        editTape(nameTape, names, () => this.render(), 16, channelNumber && tapeStack(channelNumber).length ? () => { setTapeStack(channelNumber, []); } : undefined);
         return;
       }
       // A strip of an old tape: back to that source (its tape comes back to the top: stackSource).
-      const back = (e.target as HTMLElement).closest<HTMLElement>('[data-mf-back]');
-      if (back) { e.stopPropagation(); if (faders.online) faders.set({ ch: +back.dataset.mfBack!, flow: back.dataset.mfBackFlow ?? '' }); return; }
-      // AUX 1-4 / 5-8 on every strip
-      const ap = (e.target as HTMLElement).closest<HTMLElement>('[data-mf-auxpage]');
-      if (ap) { e.stopPropagation(); setAuxiliaryPage(+ap.dataset.mfAuxpage!); this.render(); return; }
-      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-mf-key]');
-      const mod = b?.closest<HTMLElement>('[data-mf-mod]');
-      if (!b || !mod) return;
-      const n = +mod.dataset.mfMod!, k = b.dataset.mfKey!, c = faders.ch(n);
-      if (k === 'mic') { openBoardOf(mod); return; } // TRANSDUCER: the microphone, on the circuit board.
-      if (k === 'gcas') { window.dispatchEvent(new CustomEvent('xtm-rack-swap', { detail: { from: this.rackKey, to: 'gca', page: 0 } })); return; }
-      if (k === 'gca') { if (faders.online) faders.set({ ch: n, gca: ((c.gca ?? 0) + 1) % 9 }); this.render(); return; }
-      if (k === 'eq' && CONSOLE_EQUALISER_FACES[n - 1]) {
-        // Only this strip turns to its EQ (its CONSOLE EQ module, the same copy as the CONSOLE EQ rack); its ROUTER /
+      const back = (clickEvent.target as HTMLElement).closest<HTMLElement>('[data-mf-back]');
+      if (back) { clickEvent.stopPropagation(); if (faders.online) faders.set({ ch: +back.dataset.mfBack!, flow: back.dataset.mfBackFlow ?? '' }); return; }
+      // Auxiliary 1-4 / 5-8 on every strip
+      const ap = (clickEvent.target as HTMLElement).closest<HTMLElement>('[data-mf-auxpage]');
+      if (ap) { clickEvent.stopPropagation(); setAuxiliaryPage(+ap.dataset.mfAuxpage!); this.render(); return; }
+      const key = (clickEvent.target as HTMLElement).closest<HTMLElement>('[data-mf-key]');
+      const module = key?.closest<HTMLElement>('[data-mf-mod]');
+      if (!key || !module) return;
+      const channelNumber = +module.dataset.mfMod!, keyName = key.dataset.mfKey!, channel = faders.ch(channelNumber);
+      if (keyName === 'mic') { openBoardOf(module); return; } // TRANSDUCER: the microphone, on the circuit board.
+      if (keyName === 'gcas') { window.dispatchEvent(new CustomEvent('xtm-rack-swap', { detail: { from: this.rackKey, to: 'gca', page: 0 } })); return; }
+      if (keyName === 'gca') { if (faders.online) faders.set({ ch: channelNumber, gca: ((channel.gca ?? 0) + 1) % 9 }); this.render(); return; }
+      if (keyName === 'eq' && CONSOLE_EQUALISER_FACES[channelNumber - 1]) {
+        // Only this strip turns to its equaliser (its CONSOLE equaliser module, the same copy as the CONSOLE equaliser rack); its ROUTER /
         // FADER keys turn it back (below).
-        this.eq.add(n);
+        this.eq.add(channelNumber);
         flipSave(`${this.rackKey}eq`, this.eq);
         this.render();
         return;
       }
-      if (k === 'eq') {
-        window.dispatchEvent(new CustomEvent('xtm-rack-swap', { detail: { from: this.routeRack ? 'fadersroute' : 'faders', to: 'consoleeq', page: Math.floor((n - 1) / 8) } }));
+      if (keyName === 'eq') {
+        window.dispatchEvent(new CustomEvent('xtm-rack-swap', { detail: { from: this.routeRack ? 'fadersroute' : 'faders', to: 'consoleeq', page: Math.floor((channelNumber - 1) / 8) } }));
         return;
       }
-      if (k === 'page') {
+      if (keyName === 'page') {
         // Only that channel turns over (user, 2026-12-09: "when a fader or router is push only that channel should show
         // up as a router the whole pannel should not change"). This is in each rack; the other rack does not open or close.
         // Kept per channel and per rack (user, 2026-12-13: a toggle that swaps one module between its router face and
         // its fader face, in either direction): localStorage, so it is in the whole-console .WBS too (config-whole.ts
         // takes every key). Only the face turns: no audio state changes.
-        if (!this.route.delete(n)) this.route.add(n);
+        if (!this.route.delete(channelNumber)) this.route.add(channelNumber);
         flipSave(this.rackKey, this.route);
         this.render();
         return;
       }
-      if (!faders.online) { if (k === 'on') announce(`Channel ${n}: no change. ${NO_TAP_WHY}`); return; }
+      if (!faders.online) { if (keyName === 'on') announce(`Channel ${channelNumber}: no change. ${NO_TAP_WHY}`); return; }
       // A wink key winks when it is pushed, through the draws that follow (render).
-      if (b.classList.contains('mf-wink')) this.winked = { n, k, at: performance.now() };
-      const sub = /^sub(\d)$/.exec(k), pre = /^pre(\d)$/.exec(k), aon = /^aon(\d)$/.exec(k);
-      if (k === 'on' || k === 'm1' || k === 'm2') {
-        const now = !c[k]; // set() changes c at once
-        faders.set({ ch: n, [k]: now });
-        if (k === 'on') announce(`Channel ${n} ${now ? 'on' : 'off'}`); // XTM#176: heard, not only seen
-      } else if (k === 'solo') faders.set({ ch: n, solo: !c.solo });
-      else if (k === 'ins') faders.set({ ch: n, ins: !c.ins });
-      else if (sub) { const subs = Array.from({ length: SUBS }, (_, i) => !!c.subs[i]); subs[+sub[1] - 1] = !subs[+sub[1] - 1]; faders.set({ ch: n, subs }); }
-      else if (aon) faders.set({ ch: n, aux: +aon[1], on: c.aux[+aon[1] - 1].on === false });
-      else if (pre) faders.set({ ch: n, aux: +pre[1], pre: !c.aux[+pre[1] - 1].pre });
+      if (key.classList.contains('mf-wink')) this.winked = { channelNumber: channelNumber, keyName: keyName, at: performance.now() };
+      const sub = /^sub(\d)$/.exec(keyName), beforeFader = /^pre(\d)$/.exec(keyName), auxiliaryOn = /^aon(\d)$/.exec(keyName);
+      if (keyName === 'on' || keyName === 'm1' || keyName === 'm2') {
+        const now = !channel[keyName]; // set() changes c at once
+        faders.set({ ch: channelNumber, [keyName]: now });
+        if (keyName === 'on') announce(`Channel ${channelNumber} ${now ? 'on' : 'off'}`); // XTM#176: heard, not only seen
+      } else if (keyName === 'solo') faders.set({ ch: channelNumber, solo: !channel.solo });
+      else if (keyName === 'ins') faders.set({ ch: channelNumber, ins: !channel.ins });
+      else if (sub) { const subs = Array.from({ length: SUBS }, (_, subIndex) => !!channel.subs[subIndex]); subs[+sub[1] - 1] = !subs[+sub[1] - 1]; faders.set({ ch: channelNumber, subs }); }
+      else if (auxiliaryOn) faders.set({ ch: channelNumber, aux: +auxiliaryOn[1], on: channel.aux[+auxiliaryOn[1] - 1].on === false });
+      else if (beforeFader) faders.set({ ch: channelNumber, aux: +beforeFader[1], pre: !channel.aux[+beforeFader[1] - 1].pre });
       this.render();
     });
-    shownFrames(this.el, () => this.paint());
+    shownFrames(this.element, () => this.paint());
     return this;
   }
 
   /**
-   * Moves the drawing of a fader or a knob at once, and sends the value approx. 15 times a second (and on release). A
+   * Moves the drawing of a fader or a knob at once, and sends the value about 15 times a second (and on release). A
    * placed channel also moves its position on the placement.
    *
    * Why: the control must move without delay, but the TAP must not get a POST for each pixel.
    */
-  private send(r: HTMLInputElement, now: boolean): void {
+  private send(slider: HTMLInputElement, now: boolean): void {
     // The range of the fader is the position of the cap (0 … 1). The level comes from the P&G taper (faders.ts faderDb).
-    const n = +r.closest<HTMLElement>('[data-mf-mod]')!.dataset.mfMod!, k = r.dataset.mf!, v = k === 'lvl' ? faderDecibels(+r.value) : +r.value;
-    if (k === 'lvl') r.closest<HTMLElement>('.pgf')?.style.setProperty('--pos', r.value);
-    else if (k === 'push' || k === 'pull') r.closest<HTMLElement>('.wr-pan')?.style.setProperty('--rot', `${pushRot(v)}deg`);
-    else if (k === 'pan') r.closest<HTMLElement>('.wr-pan')?.style.setProperty('--rot', `${v * 135}deg`);
-    else r.closest<HTMLElement>('.wr-pan')?.style.setProperty('--rot', `${k === 'sens' ? sensitivityRotation(v) : auxiliaryRotation(v)}deg`);
-    const id = `${n}:${k}`, t = performance.now();
-    if (!now && t - (this.last.get(id) ?? 0) < 66) return;
-    this.last.set(id, t);
-    const aux = /^aux(\d)$/.exec(k);
-    if (k === 'lvl') {
-      faders.set({ ch: n, level_db: v });
-      placed(n)?.setLevel(n, v <= FADER_OFF ? -60 : v);
+    const channelNumber = +slider.closest<HTMLElement>('[data-mf-mod]')!.dataset.mfMod!, keyName = slider.dataset.mf!, value = keyName === 'lvl' ? faderDecibels(+slider.value) : +slider.value;
+    if (keyName === 'lvl') slider.closest<HTMLElement>('.pgf')?.style.setProperty('--pos', slider.value);
+    else if (keyName === 'push' || keyName === 'pull') slider.closest<HTMLElement>('.wr-pan')?.style.setProperty('--rot', `${pushRot(value)}deg`);
+    else if (keyName === 'pan') slider.closest<HTMLElement>('.wr-pan')?.style.setProperty('--rot', `${value * 135}deg`);
+    else slider.closest<HTMLElement>('.wr-pan')?.style.setProperty('--rot', `${keyName === 'sens' ? sensitivityRotation(value) : auxiliaryRotation(value)}deg`);
+    const id = `${channelNumber}:${keyName}`, time = performance.now();
+    if (!now && time - (this.last.get(id) ?? 0) < 66) return;
+    this.last.set(id, time);
+    const auxiliaryMatch = /^aux(\d)$/.exec(keyName);
+    if (keyName === 'lvl') {
+      faders.set({ ch: channelNumber, level_db: value });
+      placed(channelNumber)?.setLevel(channelNumber, value <= FADER_OFF ? -60 : value);
     }
-    else if (k === 'pan' || k === 'push') {
-      faders.set({ ch: n, [k]: v });
+    else if (keyName === 'pan' || keyName === 'push') {
+      faders.set({ ch: channelNumber, [keyName]: value });
       // Position n of the placement moves with them (x, its depth).
-      const p = placed(n);
-      if (p) { const [x, y] = p.xy(n); p.setXY(n, k === 'pan' ? v : x, k === 'push' ? depthOf(v)! : y); }
-    } else if (k === 'pull') { faders.set({ ch: n, pull: v }); placedLive(n)?.setZ?.(n, -v); }
-    else if (aux) faders.set({ ch: n, aux: +aux[1], level_db: v });
-    else if (k === 'sens') faders.set({ ch: n, sens_db: v });
+      const placement = placed(channelNumber);
+      if (placement) { const [across, depth] = placement.xy(channelNumber); placement.setXY(channelNumber, keyName === 'pan' ? value : across, keyName === 'push' ? depthOf(value)! : depth); }
+    } else if (keyName === 'pull') { faders.set({ ch: channelNumber, pull: value }); placedLive(channelNumber)?.setZ?.(channelNumber, -value); }
+    else if (auxiliaryMatch) faders.set({ ch: channelNumber, aux: +auxiliaryMatch[1], level_db: value });
+    else if (keyName === 'sens') faders.set({ ch: channelNumber, sens_db: value });
   }
 
   /** The placement that the rack follows. */
@@ -244,11 +244,11 @@ export class FadersView {
   private unwatch: (() => void) | null = null;
   /** Follows the placement on the map: it is polled while this rack shows, and the rack is drawn again at a change (names). */
   private follow(): void {
-    const p = placement();
-    if (p !== this.followed) {
+    const placementNow = placement();
+    if (placementNow !== this.followed) {
       this.unwatch?.();
-      this.followed = p;
-      this.unwatch = p?.watch(this.el) ?? null;
+      this.followed = placementNow;
+      this.unwatch = placementNow?.watch(this.element) ?? null;
     }
     this.renderSoon();
   }
@@ -258,9 +258,9 @@ export class FadersView {
   private renderSoon(): void { if (!this.soon) this.soon = requestAnimationFrame(() => { this.soon = 0; this.render(); }); }
 
   /** The level after the fader of channel n, and the buses that it feeds. Why: the face has them, so its circuit board asks the Tap for the input only. */
-  private boardLevels(n: number): { online: boolean; out: number[] | null; from: string; to: string } {
-    const c = faders.ch(n), to = [c.m1 && 'M1', c.m2 && 'M2', ...c.subs.map((s, i) => s && `SUB ${i + 1}`)].filter(Boolean).join(' ');
-    return { online: faders.online, out: c.flow ? c.dbfs : null, from: '', to: to || 'NO BUS' };
+  private boardLevels(channelNumber: number): { online: boolean; out: number[] | null; from: string; to: string } {
+    const channel = faders.ch(channelNumber), to = [channel.m1 && 'M1', channel.m2 && 'M2', ...channel.subs.map((assigned, subIndex) => assigned && `SUB ${subIndex + 1}`)].filter(Boolean).join(' ');
+    return { online: faders.online, out: channel.flow ? channel.dbfs : null, from: '', to: to || 'NO BUS' };
   }
 
   /**
@@ -269,55 +269,55 @@ export class FadersView {
    *
    * Why: a change of shape needs new modules. Only the changed modules are drawn again (src/modules/rack-patch.ts).
    */
-  /** Fills each new EQ stand-in with the strip's CONSOLE EQ module (an InsertRack of one, in the host's rack). */
-  private eqMount(): void {
-    this.el.querySelectorAll<HTMLElement>('.mf-eq-slot[data-mf-eq]:not([data-mf-eq-up])').forEach((h) => {
-      const n = +h.dataset.mfEq!, f = CONSOLE_EQUALISER_FACES[n - 1];
-      if (!f) return;
-      h.dataset.mfEqUp = '1';
-      new InsertRack(h, [{ ...f, rackBreak: false, after: undefined }], 'CEQ', { seen: this.el }).build();
+  /** Fills each new equaliser stand-in with the strip's CONSOLE equaliser module (an InsertRack of one, in the host's rack). */
+  private equaliserMount(): void {
+    this.element.querySelectorAll<HTMLElement>('.mf-eq-slot[data-mf-eq]:not([data-mf-eq-up])').forEach((slot) => {
+      const channelNumber = +slot.dataset.mfEq!, face = CONSOLE_EQUALISER_FACES[channelNumber - 1];
+      if (!face) return;
+      slot.dataset.mfEqUp = '1';
+      new InsertRack(slot, [{ ...face, rackBreak: false, after: undefined }], 'CEQ', { seen: this.element }).build();
     });
-    this.eqFit();
+    this.equaliserFit();
   }
-  /** The strips' height, seen: each EQ in a strip's place is fitted to it (below). */
-  private eqSeen: ResizeObserver | null = null;
+  /** The strips' height, seen: each equaliser in a strip's place is fitted to it (below). */
+  private equaliserSeen: ResizeObserver | null = null;
   /**
-   * Gives each EQ standing in a strip's place the strips' zoom, so it is their height and one strip wide.
+   * Gives each equaliser standing in a strip's place the strips' zoom, so it is their height and one strip wide.
    *
-   * Why: the CONSOLE EQ module drawn at its own size stood taller than its row in every look (user, 2026-12-19: "weird
-   * eq height"); a module's top and bottom are always seen (modules fit the height).
+   * Why: the CONSOLE equaliser module drawn at its own size stood taller than its row in every look (user, 2026-12-19: `"weird`
+   * `EQ height"`); a module's top and bottom are always seen (modules fit the height).
    */
-  private eqFit(): void {
+  private equaliserFit(): void {
     const fit = (): void => {
-      const eqs = Array.from(this.el.querySelectorAll<HTMLElement>('.mf-eq-slot .ir-slot > .wbs-mod'));
-      if (!eqs.length) return;
-      // the zoom the bucket gives its strips (src/app/rack-ratio.ts sets it on each .ir-slot strip, not on the EQ inside
+      const equalisers = Array.from(this.element.querySelectorAll<HTMLElement>('.mf-eq-slot .ir-slot > .wbs-mod'));
+      if (!equalisers.length) return;
+      // the zoom the bucket gives its strips (src/app/rack-ratio.ts sets it on each .ir-slot strip, not on the equaliser inside
       // its own slot): a strip that is seen
-      const strip = Array.from(this.el.querySelectorAll<HTMLElement>('.mf-mod')).find((x) => x.offsetHeight > 0);
-      const z = strip ? getComputedStyle(strip).zoom : '';
-      eqs.forEach((m) => { if (m.style.zoom !== z) m.style.zoom = z && z !== '1' ? z : ''; });
+      const strip = Array.from(this.element.querySelectorAll<HTMLElement>('.mf-mod')).find((module) => module.offsetHeight > 0);
+      const zoom = strip ? getComputedStyle(strip).zoom : '';
+      equalisers.forEach((module) => { if (module.style.zoom !== zoom) module.style.zoom = zoom && zoom !== '1' ? zoom : ''; });
     };
     fit();
-    if (!this.eqSeen) {
+    if (!this.equaliserSeen) {
       // the module comes a moment later (its face loads lazily), and the strips change height with the window
       let owed = false;
       const soon = (): void => { if (owed) return; owed = true; requestAnimationFrame(() => { owed = false; fit(); }); };
-      this.eqSeen = new ResizeObserver(soon);
-      this.eqSeen.observe(this.el);
-      new MutationObserver(soon).observe(this.el, { childList: true, subtree: true });
+      this.equaliserSeen = new ResizeObserver(soon);
+      this.equaliserSeen.observe(this.element);
+      new MutationObserver(soon).observe(this.element, { childList: true, subtree: true });
     }
   }
   private render(): void {
     installPgDefs();
-    if (anyMic()) loadMics(() => this.render()); // The mic sketches of the scribble strips (once: loadMics keeps it).
-    if (this.held || tapeBusy(this.el)) { this.owed = true; return; }
+    if (anyMicrophone()) loadMics(() => this.render()); // The microphone sketches of the scribble strips (once: loadMics keeps it).
+    if (this.held || tapeBusy(this.element)) { this.owed = true; return; }
     // (#66: FADER ROUTE behind FADERS was drawn again with it, at each change from the TAP while it opened.)
-    if (this.built && !isShown(this.el)) { this.owed = true; return; }
+    if (this.built && !isShown(this.element)) { this.owed = true; return; }
     this.owed = false;
     // A channel on a new source: a new tape on the old one (tape-stack.ts stackSource).
-    if (faders.online) for (let i = 1; i <= CHANNELS; i++) stackSource(faders.ch(i));
+    if (faders.online) for (let channelNumber = 1; channelNumber <= CHANNELS; channelNumber++) stackSource(faders.ch(channelNumber));
     // Each FADERS bank ends with its CHANNELS module (Channels.WBSps.ca), in the space that its rack of ten has, with
-    // its ROUTE · EQ · FADER keys on every rack (user, 2026-12-13: "I want to see the faders and the EQ buttons there").
+    // its ROUTE · equaliser · FADER keys on every rack (user, 2026-12-13: `"I want to see the faders and the EQ buttons there"`).
     // A bank not shown yet is its modules' empty panels (shellOf): the strips are built when their tab first shows.
     // A wide rack holds `per` banks a row (user, 2026-12-14: "if there are this many module spaces... fill it with the
     // others"): their strips, one blank, then one CHANNELS module for the row ("the grouping modules should follow …
@@ -325,42 +325,42 @@ export class FadersView {
     const per = this.per, row = BANK * per;
     const status = (first: number) => (this.routeRack ? m524aHtml(first) : m526Html(first));
     if (this.routeRack) wireM524a();
-    const mods = Array.from({ length: CHANNELS }, (_, i) => {
-      // a strip turned to its EQ: a stand-in, filled with its EQ module once (eqMount); patchRack keeps it while it stays
-      const n = i + 1;
-      let mod = this.eq.has(n) && CONSOLE_EQUALISER_FACES[n - 1] ? `<div class="mf-eq-slot" data-mf-eq="${n}"></div>` : m470fHtml(n, this.routeRack !== this.route.has(n));
-      mod = mod.replace(' data-rack-break="rack"', '');
-      if (n > 1 && (n - 1) % row === 0) mod = mod.replace(/^<(\w+) /, '<$1 data-rack-break="rack" ');
+    const mods = Array.from({ length: CHANNELS }, (_, channelIndex) => {
+      // a strip turned to its equaliser: a stand-in, filled with its equaliser module once (equaliserMount); patchRack keeps it while it stays
+      const channelNumber = channelIndex + 1;
+      let moduleHtml = this.eq.has(channelNumber) && CONSOLE_EQUALISER_FACES[channelNumber - 1] ? `<div class="mf-eq-slot" data-mf-eq="${channelNumber}"></div>` : m470fHtml(channelNumber, this.routeRack !== this.route.has(channelNumber));
+      moduleHtml = moduleHtml.replace(' data-rack-break="rack"', '');
+      if (channelNumber > 1 && (channelNumber - 1) % row === 0) moduleHtml = moduleHtml.replace(/^<(\w+) /, '<$1 data-rack-break="rack" ');
       // the row's CHANNELS module too (XTM#170: its sixteen dot-matrix bank keys, 140 elements, were built on each of the
       // 16 banks, 15 of them hidden: +1,500 elements at launch)
-      const lead = bankOf(n - ((n - 1) % row)), banks = channelsHtml(lead, consoleViews(this.routeRack ? 'fadersroute' : 'faders'), per);
-      return (this.drawn.has(bankOf(n)) ? mod : shellOf(mod))
+      const lead = bankOf(channelNumber - ((channelNumber - 1) % row)), banks = channelsHtml(lead, consoleViews(this.routeRack ? 'fadersroute' : 'faders'), per);
+      return (this.drawn.has(bankOf(channelNumber)) ? moduleHtml : shellOf(moduleHtml))
         // the blank before CHANNELS: the M526 CHANNEL STATUS on FADERS (user, 2026-12-19: "a channel status module called
         // an M526"), the M524A COMPUTER STATUS on FADER ROUTE ("M524A should be a computer status module")
-        + ((n % row === 0 || n === CHANNELS) ? (this.drawn.has(lead) ? status(n - ((n - 1) % row)) : shellOf(status(n - ((n - 1) % row)))) + (this.drawn.has(lead) ? banks : shellOf(banks)) : '');
+        + ((channelNumber % row === 0 || channelNumber === CHANNELS) ? (this.drawn.has(lead) ? status(channelNumber - ((channelNumber - 1) % row)) : shellOf(status(channelNumber - ((channelNumber - 1) % row)))) + (this.drawn.has(lead) ? banks : shellOf(banks)) : '');
     }).join('');
     // The same rack as the last time (the poll of a placement asks each second): build nothing (#66, a trace 2026-12-11:
-    // the whole rack was built and fitted again at each poll, approx. 0.3 s each time).
+    // the whole rack was built and fitted again at each poll, about 0.3 s each time).
     const html = `<div class="wbs-bay mf-bay">${mods}</div>`;
-    if (html === this.built && this.el.querySelector('.mf-bay')) return;
+    if (html === this.built && this.element.querySelector('.mf-bay')) return;
     this.built = html;
     // Only the modules that changed are drawn again (src/modules/rack-patch.ts).
-    patchRack(this.el, html);
-    this.eqMount();
-    this.meters.bind(this.el);
+    patchRack(this.element, html);
+    this.equaliserMount();
+    this.meters.bind(this.element);
     this.stamp = -1;
     // The key that was just pushed continues its wink where it was (faders.css .mf-wink-now).
-    const w = this.winked, t = w ? performance.now() - w.at : 1e9;
-    const el = w && t < 600 ? this.el.querySelector<HTMLElement>(`[data-mf-mod="${w.n}"] .mf-wink[data-mf-key="${w.k}"]`) : null;
-    if (!el) this.winked = null;
+    const winked = this.winked, elapsed = winked ? performance.now() - winked.at : 1e9;
+    const element = winked && elapsed < 600 ? this.element.querySelector<HTMLElement>(`[data-mf-mod="${winked.channelNumber}"] .mf-wink[data-mf-key="${winked.keyName}"]`) : null;
+    if (!element) this.winked = null;
     // A key updated in place keeps its classes (rack-patch.ts, #43): take the wink off the keys that are done.
-    this.el.querySelectorAll<HTMLElement>('.mf-wink-now').forEach((k) => { if (k !== el) { k.classList.remove('mf-wink-now'); delete k.dataset.winkAt; } });
-    if (el && w && el.dataset.winkAt !== String(w.at)) {
+    this.element.querySelectorAll<HTMLElement>('.mf-wink-now').forEach((key) => { if (key !== element) { key.classList.remove('mf-wink-now'); delete key.dataset.winkAt; } });
+    if (element && winked && element.dataset.winkAt !== String(winked.at)) {
       // A new push of a key that kept its element: start its wink again.
-      if (el.classList.contains('mf-wink-now')) { el.classList.remove('mf-wink-now'); void el.offsetWidth; }
-      el.dataset.winkAt = String(w.at);
-      el.classList.add('mf-wink-now');
-      el.style.setProperty('--wink-t', `${-t}ms`);
+      if (element.classList.contains('mf-wink-now')) { element.classList.remove('mf-wink-now'); void element.offsetWidth; }
+      element.dataset.winkAt = String(winked.at);
+      element.classList.add('mf-wink-now');
+      element.style.setProperty('--wink-t', `${-elapsed}ms`);
     }
   }
   /**
@@ -378,12 +378,12 @@ export class FadersView {
    * without it is on screen, so its bank is built now (the panel has the module's place and width, so nothing moves).
    */
   private drawShown(): void {
-    if (!this.el.classList.contains('rack-fitted')) return; // before the first fit no tab is known
+    if (!this.element.classList.contains('rack-fitted')) return; // before the first fit no tab is known
     let more = false;
-    this.el.querySelectorAll<HTMLElement>('[data-mf-shell]:not(.rack-spill)').forEach((m) => {
+    this.element.querySelectorAll<HTMLElement>('[data-mf-shell]:not(.rack-spill)').forEach((shell) => {
       // a strip's panel, or a row's CHANNELS module (data-mf-bank: its first bank)
-      const b = m.dataset.mfMod ? bankOf(+m.dataset.mfMod) : +(m.dataset.mfBank ?? 0);
-      if (!this.drawn.has(b)) { this.drawn.add(b); more = true; }
+      const bank = shell.dataset.mfMod ? bankOf(+shell.dataset.mfMod) : +(shell.dataset.mfBank ?? 0);
+      if (!this.drawn.has(bank)) { this.drawn.add(bank); more = true; }
     });
     if (more) this.render();
   }
@@ -391,8 +391,8 @@ export class FadersView {
   /** The banks a row of the rack holds (banksPerRow of its width). */
   private per = 1;
   /** The wink key that was pushed last, and when. */
-  private winked: { n: number; k: string; at: number } | null = null;
-  /** The HTML of the rack at the last build. */
+  private winked: { channelNumber: number; keyName: string; at: number } | null = null;
+  /** The HTML (HyperText Markup Language) of the rack at the last build. */
   private built = '';
   /** A build was asked for while a fader was held (or the rack was hidden). */
   private owed = false;
@@ -407,34 +407,34 @@ export class FadersView {
     this.drawShown();
     // The levels of the placement as they move (dragged on the map): the caps follow, but not the cap in the hand.
     // Each value is as the TAP has it, so that two windows on one TAP show the same (user, 2026-12-09: "say i have two
-    // windows... and one local core... they should be mirrored no?"): caps, PAN / PUSH, PICK, SENS and the AUX knobs.
+    // windows... and one local core... they should be mirrored no?"): caps, PAN / PUSH, PICK, SENS and the auxiliary knobs.
     if (!this.held) {
-      this.el.querySelectorAll<HTMLInputElement>('[data-mf-mod] input[data-mf]').forEach((r) => {
-        const k = r.dataset.mf!, c = faders.ch(+r.closest<HTMLElement>('[data-mf-mod]')!.dataset.mfMod!), aux = /^aux(\d)$/.exec(k);
-        const v = k === 'pull' ? pullOf(c) : k === 'sens' ? c.sens_db ?? 0 : aux ? c.aux[+aux[1] - 1]?.level_db : undefined;
-        if (v === undefined || +r.value === v) return;
-        r.value = String(v);
-        r.closest<HTMLElement>('.wr-pan')?.style.setProperty('--rot', `${k === 'pull' ? pushRot(v) : k === 'sens' ? sensitivityRotation(v) : auxiliaryRotation(v)}deg`);
+      this.element.querySelectorAll<HTMLInputElement>('[data-mf-mod] input[data-mf]').forEach((slider) => {
+        const keyName = slider.dataset.mf!, channel = faders.ch(+slider.closest<HTMLElement>('[data-mf-mod]')!.dataset.mfMod!), auxiliaryMatch = /^aux(\d)$/.exec(keyName);
+        const value = keyName === 'pull' ? pullOf(channel) : keyName === 'sens' ? channel.sens_db ?? 0 : auxiliaryMatch ? channel.aux[+auxiliaryMatch[1] - 1]?.level_db : undefined;
+        if (value === undefined || +slider.value === value) return;
+        slider.value = String(value);
+        slider.closest<HTMLElement>('.wr-pan')?.style.setProperty('--rot', `${keyName === 'pull' ? pushRot(value) : keyName === 'sens' ? sensitivityRotation(value) : auxiliaryRotation(value)}deg`);
       });
     }
     if (!this.held) {
-      this.el.querySelectorAll<HTMLElement>('[data-mf-mod] .pgf.mf-pg').forEach((g) => {
-        const n = +g.closest<HTMLElement>('[data-mf-mod]')!.dataset.mfMod!, at = faderCapPosition(levelOf(faders.ch(n))).toFixed(3);
-        if (g.style.getPropertyValue('--pos') !== at) {
-          g.style.setProperty('--pos', at);
-          const r = g.querySelector<HTMLInputElement>('input[data-mf="lvl"]');
-          if (r) r.value = at;
+      this.element.querySelectorAll<HTMLElement>('[data-mf-mod] .pgf.mf-pg').forEach((fader) => {
+        const channelNumber = +fader.closest<HTMLElement>('[data-mf-mod]')!.dataset.mfMod!, at = faderCapPosition(levelOf(faders.ch(channelNumber))).toFixed(3);
+        if (fader.style.getPropertyValue('--pos') !== at) {
+          fader.style.setProperty('--pos', at);
+          const slider = fader.querySelector<HTMLInputElement>('input[data-mf="lvl"]');
+          if (slider) slider.value = at;
         }
       });
       // PAN and PUSH from the position (dragged on the map).
-      this.el.querySelectorAll<HTMLInputElement>('[data-mf-mod] input[data-mf="pan"], [data-mf-mod] input[data-mf="push"]').forEach((r) => {
-        const c = faders.ch(+r.closest<HTMLElement>('[data-mf-mod]')!.dataset.mfMod!), push = r.dataset.mf === 'push', v = push ? pushOf(c) : panOf(c), rot = `${(push ? pushRot(v) : v * 135).toFixed(1)}deg`;
-        const k = r.closest<HTMLElement>('.wr-pan');
-        if (k && k.style.getPropertyValue('--rot') !== rot) { k.style.setProperty('--rot', rot); r.value = String(v); }
+      this.element.querySelectorAll<HTMLInputElement>('[data-mf-mod] input[data-mf="pan"], [data-mf-mod] input[data-mf="push"]').forEach((slider) => {
+        const channel = faders.ch(+slider.closest<HTMLElement>('[data-mf-mod]')!.dataset.mfMod!), push = slider.dataset.mf === 'push', value = push ? pushOf(channel) : panOf(channel), rot = `${(push ? pushRot(value) : value * 135).toFixed(1)}deg`;
+        const knob = slider.closest<HTMLElement>('.wr-pan');
+        if (knob && knob.style.getPropertyValue('--rot') !== rot) { knob.style.setProperty('--rot', rot); slider.value = String(value); }
       });
     }
-    // The meters of the strips in each frame (the vane of the VU and the bars have their own ballistics).
-    this.meters.paint((k) => (faders.online ? faders.ch(+k).dbfs : null));
+    // The meters of the strips in each frame (the vane of the VU (Volume Unit) and the bars have their own ballistics).
+    this.meters.paint((channelKey) => (faders.online ? faders.ch(+channelKey).dbfs : null));
     if (faders.stamp === this.stamp) return;
     this.stamp = faders.stamp;
   }
