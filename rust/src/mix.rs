@@ -5,11 +5,11 @@
 //! Why a separate file: these are pure functions, without the state, the threads or the API. The strips and groups
 //! (lib.rs) use the gain laws for their coefficients, and the worker (worker.rs) uses `fold` and `apply`.
 
-use crate::{AUX0, AUX_RANGE, FADER_RANGE, NC, SENS_RANGE, SUBS};
+use crate::{FIRST_AUXILIARY_COEFFICIENT, AUXILIARY_RANGE, FADER_RANGE, COEFFICIENT_COUNT, SENSITIVITY_RANGE, SUBS};
 
-/// Gives the gain of SENSITIVITY (the input trim), clamped to `SENS_RANGE`. Why: the worker trims each input with it.
+/// Gives the gain of SENSITIVITY (the input trim), clamped to `SENSITIVITY_RANGE`. Why: the worker trims each input with it.
 pub fn sens_gain(db: f64) -> f64 {
-    10f64.powf(db.clamp(SENS_RANGE[0], SENS_RANGE[1]) / 20.0)
+    10f64.powf(db.clamp(SENSITIVITY_RANGE[0], SENSITIVITY_RANGE[1]) / 20.0)
 }
 /// Gives the gain of the fader. The bottom of `FADER_RANGE` (−80 dB) is off (0).
 ///
@@ -17,16 +17,16 @@ pub fn sens_gain(db: f64) -> f64 {
 pub fn fader_gain(db: f64) -> f64 {
     if db <= FADER_RANGE[0] { 0.0 } else { 10f64.powf(db.min(FADER_RANGE[1]) / 20.0) }
 }
-/// Gives the gain of an AUX send or AUX master. The bottom of `AUX_RANGE` (−60 dB) is off (0). Why: the coefficients.
+/// Gives the gain of an AUX send or AUX master. The bottom of `AUXILIARY_RANGE` (−60 dB) is off (0). Why: the coefficients.
 pub fn aux_gain(db: f64) -> f64 {
-    if db <= AUX_RANGE[0] { 0.0 } else { 10f64.powf(db.min(AUX_RANGE[1]) / 20.0) }
+    if db <= AUXILIARY_RANGE[0] { 0.0 } else { 10f64.powf(db.min(AUXILIARY_RANGE[1]) / 20.0) }
 }
-/// Tells if an AUX send is live: its ON key is on and its level is above the bottom of `AUX_RANGE` (off).
+/// Tells if an AUX send is live: its ON key is on and its level is above the bottom of `AUXILIARY_RANGE` (off).
 ///
-/// Why: the mix (`Strip::coefs_with`, `Group::coefs`), the summing outputs (`dyn_wanted`) and the signal path
+/// Why: the mix (`Strip::coefficients_with`, `Group::coefficients`), the summing outputs (`summing_outputs_wanted`) and the signal path
 /// (plugin.rs) use this one rule, so the path never names a send that the mix does not hear (Faders.WBSps.ca#1).
 pub fn send_live(on: bool, level_db: f64) -> bool {
-    on && level_db > AUX_RANGE[0]
+    on && level_db > AUXILIARY_RANGE[0]
 }
 /// Gives the constant-power pan law: (left, right), −3 dB each at the centre. Why: PAN of each strip.
 pub fn pan_law(pan: f64) -> (f64, f64) {
@@ -71,7 +71,7 @@ pub fn fold(b: &[Vec<f64>], n: usize) -> (Vec<f64>, Vec<f64>) {
 /// coefficients `c[i][k]` of each sample (sample i, coefficient k).
 ///
 /// Why: the strips and the sub-groups sum onto the buses with this one function.
-pub fn apply(l: &[f64], r: &[f64], c: &[[f64; NC]], buses: &mut [Vec<Vec<f64>>; 3]) {
+pub fn apply(l: &[f64], r: &[f64], c: &[[f64; COEFFICIENT_COUNT]], buses: &mut [Vec<Vec<f64>>; 3]) {
     for (i, (x, y)) in l.iter().zip(r).enumerate() {
         let k = &c[i];
         buses[0][0][i] += x * k[0];
@@ -81,7 +81,7 @@ pub fn apply(l: &[f64], r: &[f64], c: &[[f64; NC]], buses: &mut [Vec<Vec<f64>>; 
         }
         let m = (x + y) * 0.5;
         for a in 0..4 {
-            buses[2][a][i] += m * k[AUX0 + a];
+            buses[2][a][i] += m * k[FIRST_AUXILIARY_COEFFICIENT + a];
         }
     }
 }

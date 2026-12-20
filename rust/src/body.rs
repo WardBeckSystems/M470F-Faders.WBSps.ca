@@ -13,7 +13,7 @@
 //!
 //! The names of the structs are the names of the TypeScript types.
 
-use crate::{own_out, AUX_RANGE, FADER_RANGE, GCAS, GROUPS, INSERTS, SENS_RANGE, STRIPS, SUBS};
+use crate::{own_out, AUXILIARY_RANGE, FADER_RANGE, GROUP_CONTROL_AMPLIFIERS, GROUPS, INSERTS, SENSITIVITY_RANGE, STRIPS, SUBS};
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -219,7 +219,7 @@ fn flow(d: &Map<String, Value>, what: &str, own: &str) -> Result<Option<String>,
 
 /// Reads the keys of an AUX send: level_db, pre, on. Why: a strip and a sub-group have the same sends.
 fn aux_set(d: &Map<String, Value>) -> Result<(Option<f64>, Option<bool>, Option<bool>), String> {
-    Ok((num(d, "level_db", AUX_RANGE)?, switch(d, "pre"), switch(d, "on")))
+    Ok((num(d, "level_db", AUXILIARY_RANGE)?, switch(d, "pre"), switch(d, "on")))
 }
 
 /// Reads a POST /api/faders body into its typed form, with the errors that `post` gives.
@@ -230,7 +230,7 @@ pub fn parse(d: &Map<String, Value>) -> Result<FadersPost, String> {
         let group = index(d, "group", GROUPS, "group must be 1 … 8")?;
         let flow = flow(d, &format!("sub-group {group}"), "own master or aux")?;
         if d.contains_key("aux") {
-            let aux = index(d, "aux", crate::AUXES, "aux must be 1 … 8")?;
+            let aux = index(d, "aux", crate::AUXILIARIES, "aux must be 1 … 8")?;
             let (level_db, pre, on) = aux_set(d)?;
             return Ok(FadersPost::GroupAux(GroupAuxSet { group, aux, level_db, pre, on }));
         }
@@ -247,22 +247,22 @@ pub fn parse(d: &Map<String, Value>) -> Result<FadersPost, String> {
         }));
     }
     if d.contains_key("aux_master") {
-        let aux_master = index(d, "aux_master", crate::AUXES, "aux_master must be 1 … 8")?;
-        return Ok(FadersPost::AuxMaster(AuxMasterSet { aux_master, level_db: num(d, "level_db", AUX_RANGE)?, on: switch(d, "on") }));
+        let aux_master = index(d, "aux_master", crate::AUXILIARIES, "aux_master must be 1 … 8")?;
+        return Ok(FadersPost::AuxMaster(AuxMasterSet { aux_master, level_db: num(d, "level_db", AUXILIARY_RANGE)?, on: switch(d, "on") }));
     }
     // a GCA master: `gca` without `ch` (with `ch`, `gca` puts the strip on a GCA)
     if d.contains_key("gca") && !d.contains_key("ch") {
-        let gca = index(d, "gca", GCAS, "gca must be 1 … 8")?;
+        let gca = index(d, "gca", GROUP_CONTROL_AMPLIFIERS, "gca must be 1 … 8")?;
         return Ok(FadersPost::Gca(GcaSet { gca, level_db: num(d, "level_db", FADER_RANGE)?, on: switch(d, "on") }));
     }
     let ch = index(d, "ch", STRIPS, &format!("ch must be 1 … {STRIPS}"))?;
     let flow = flow(d, &format!("channel {ch}"), "own output")?;
     if d.contains_key("aux") {
-        let aux = index(d, "aux", crate::AUXES, "aux must be 1 … 8")?;
+        let aux = index(d, "aux", crate::AUXILIARIES, "aux must be 1 … 8")?;
         let (level_db, pre, on) = aux_set(d)?;
         return Ok(FadersPost::ChAux(ChAuxSet { ch, aux, level_db, pre, on }));
     }
-    let (level_db, pan, push, pull, sens_db) = (num(d, "level_db", FADER_RANGE)?, num(d, "pan", [-1.0, 1.0])?, num(d, "push", [-1.0, 1.0])?, num(d, "pull", [-1.0, 1.0])?, num(d, "sens_db", SENS_RANGE)?);
+    let (level_db, pan, push, pull, sens_db) = (num(d, "level_db", FADER_RANGE)?, num(d, "pan", [-1.0, 1.0])?, num(d, "push", [-1.0, 1.0])?, num(d, "pull", [-1.0, 1.0])?, num(d, "sens_db", SENSITIVITY_RANGE)?);
     let subs = match d.get("subs") {
         None => None,
         Some(v) => Some(if let Some(o) = v.as_object() {
@@ -294,7 +294,7 @@ pub fn parse(d: &Map<String, Value>) -> Result<FadersPost, String> {
         subs,
         gca: match d.get("gca") {
             None => None,
-            Some(v) => Some(v.as_u64().map(|x| x as usize).filter(|x| *x <= GCAS).ok_or("gca must be 0 … 8")?),
+            Some(v) => Some(v.as_u64().map(|x| x as usize).filter(|x| *x <= GROUP_CONTROL_AMPLIFIERS).ok_or("gca must be 0 … 8")?),
         },
     }))
 }

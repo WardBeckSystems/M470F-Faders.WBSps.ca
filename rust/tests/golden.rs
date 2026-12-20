@@ -3,7 +3,7 @@
 //! ones stored in `tests/golden/<case>.json` (XTM #24, "Test depth"). The measures and tolerances are wbs-golden's.
 //!
 //! What runs is the mix of the worker at rest (the ramps settled): SENSITIVITY (`sens_gain`), the coefficients of a
-//! strip or a group (`Strip::coefs`, `Group::coefs`), the fold to stereo (`fold`) and the sum onto the buses
+//! strip or a group (`Strip::coefficients`, `Group::coefficients`), the fold to stereo (`fold`) and the sum onto the buses
 //! (`apply`). The inserts are out (they are the modules' own golden files, in Plugin-Core).
 //!
 //! The cases:
@@ -16,7 +16,7 @@
 
 use serde_json::{json, Value};
 use std::path::PathBuf;
-use wbs_faders::{apply, fold, sens_gain, Aux, Group, Strip, SUBS};
+use wbs_faders::{apply, fold, sens_gain, AuxiliarySend, Group, Strip, SUBS};
 use wbs_golden::{check, differs, impulse, impulse_report, in_blocks, staircase, steps_report};
 
 /// The gains of the six channels of the 5.1 flow of `group-fold-5.1` (L R C LFE Ls Rs).
@@ -43,11 +43,11 @@ fn cases() -> Vec<(&'static str, Feed, Vec<&'static str>)> {
         (
             "subs",
             strip(&|s| {
-                s.sens_db = 6.0;
-                s.level_db = -6.0;
+                s.sensitivity_decibels = 6.0;
+                s.level_decibels = -6.0;
                 s.pan = 0.5;
-                s.m1 = false;
-                s.m2 = false;
+                s.master_1 = false;
+                s.master_2 = false;
                 s.subs[0] = true;
                 s.subs[1] = true;
             }),
@@ -56,9 +56,9 @@ fn cases() -> Vec<(&'static str, Feed, Vec<&'static str>)> {
         (
             "aux-pre-post",
             strip(&|s| {
-                s.level_db = -10.0;
-                s.aux[0] = Aux { level_db: -6.0, pre: true, on: true };
-                s.aux[1] = Aux { level_db: 0.0, pre: false, on: true };
+                s.level_decibels = -10.0;
+                s.auxiliary_sends[0] = AuxiliarySend { level_decibels: -6.0, before_fader: true, on: true };
+                s.auxiliary_sends[1] = AuxiliarySend { level_decibels: 0.0, before_fader: false, on: true };
             }),
             vec!["L", "R", "AUX 1", "AUX 2"],
         ),
@@ -66,7 +66,7 @@ fn cases() -> Vec<(&'static str, Feed, Vec<&'static str>)> {
             "group-fold-5.1",
             {
                 let mut g = Group::new();
-                g.level_db = -3.0;
+                g.level_decibels = -3.0;
                 Feed::Group(Box::new(g))
             },
             lr,
@@ -92,14 +92,14 @@ fn run(feed: &Feed, names: &[&str], x: &[f64]) -> Vec<Vec<f64>> {
         let mut buses: [Vec<Vec<f64>>; 3] = [vec![vec![0.0; n]; 2], vec![vec![0.0; n]; SUBS], vec![vec![0.0; n]; 4]];
         match feed {
             Feed::Strip(s) => {
-                let k = sens_gain(s.sens_db);
+                let k = sens_gain(s.sensitivity_decibels);
                 let sig: Vec<f64> = x[a..b].iter().map(|v| v * k).collect();
-                apply(&sig, &sig, &vec![s.coefs(); n], &mut buses);
+                apply(&sig, &sig, &vec![s.coefficients(); n], &mut buses);
             }
             Feed::Group(g) => {
                 let flow: Vec<Vec<f64>> = SURROUND.iter().map(|k| x[a..b].iter().map(|v| v * k).collect()).collect();
                 let (l, r) = fold(&flow, n);
-                apply(&l, &r, &vec![g.coefs(); n], &mut buses);
+                apply(&l, &r, &vec![g.coefficients(); n], &mut buses);
             }
         }
         for (o, name) in out.iter_mut().zip(names) {

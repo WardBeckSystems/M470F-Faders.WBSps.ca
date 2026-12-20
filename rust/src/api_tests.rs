@@ -20,23 +20,23 @@ fn json_before(r: &Rack) -> Value {
         .enumerate()
         .map(|(k, s)| {
             let w = if stereo(k) { 2 } else { 1 };
-            let mut d = db(&s.peak);
+            let mut d = peaks_in_decibels(&s.peak);
             d.resize(w, -120.0);
-            json!({"ch": k + 1, "stereo": stereo(k), "flow": s.flow, "label": s.label, "sens_db": s.sens_db, "filt": s.ins[0], "comp": s.ins[1],
-                "filt_module": insert_module(k, 0), "comp_module": insert_module(k, 1), "ins": s.point, "ins_send": ins_send_flow(k), "ins_ret": ins_ret_flow(k), "ins_label": s.ins_label, "level_db": s.level_db, "pan": s.pan, "push": s.push, "pull": s.pull, "on": s.on, "solo": s.solo,
-                "m1": s.m1, "m2": s.m2, "subs": s.subs, "gca": s.gca, "aux": s.aux.iter().map(|a| json!({"level_db": a.level_db, "pre": a.pre, "on": a.on})).collect::<Vec<_>>(),
+            json!({"ch": k + 1, "stereo": stereo(k), "flow": s.flow, "label": s.label, "sens_db": s.sensitivity_decibels, "filt": s.ins[0], "comp": s.ins[1],
+                "filt_module": insert_module(k, 0), "comp_module": insert_module(k, 1), "ins": s.point, "ins_send": ins_send_flow(k), "ins_ret": ins_ret_flow(k), "ins_label": s.ins_label, "level_db": s.level_decibels, "pan": s.pan, "push": s.push, "pull": s.pull, "on": s.on, "solo": s.solo,
+                "m1": s.master_1, "m2": s.master_2, "subs": s.subs, "gca": s.group_control_amplifier, "aux": s.auxiliary_sends.iter().map(|a| json!({"level_db": a.level_decibels, "pre": a.before_fader, "on": a.on})).collect::<Vec<_>>(),
                 "dbfs": d})
         })
         .collect();
     let bus = |i: usize| {
-        let mut d = db(&r.bus_peak[i]);
+        let mut d = peaks_in_decibels(&r.bus_peak[i]);
         d.resize(OUTS[i].2, -120.0);
         json!({"flow": OUTS[i].0, "dbfs": d})
     };
-    let outs: Vec<Value> = (0..DYN)
-        .filter(|j| r.dyn_outs[*j].is_some())
+    let outs: Vec<Value> = (0..SUMMING_OUTPUTS)
+        .filter(|j| r.summing_outputs[*j].is_some())
         .map(|j| {
-            let (flow, label) = dyn_out(j);
+            let (flow, label) = summing_output(j);
             json!({"flow": flow, "label": label, "bus": if j < SUBS { "sub" } else { "aux" }, "n": if j < SUBS { j + 1 } else { j - SUBS + 1 }})
         })
         .collect();
@@ -45,14 +45,14 @@ fn json_before(r: &Rack) -> Value {
         .iter()
         .enumerate()
         .map(|(k, g)| {
-            let mut d = db(&g.peak);
+            let mut d = peaks_in_decibels(&g.peak);
             d.resize(if g.flow.is_empty() { 1 } else { g.channels.max(1) }, -120.0);
-            json!({"group": k + 1, "sub": k + 1, "flow": g.flow, "label": if g.flow.is_empty() { format!("SUB {}", k + 1) } else { g.label.clone() }, "channels": if g.flow.is_empty() { 1 } else { g.channels }, "filt": g.ins[0], "comp": g.ins[1], "filt_module": group_insert_module(k, 0), "comp_module": group_insert_module(k, 1), "ins": g.point, "ins_send": group_ins_send_flow(k), "ins_ret": group_ins_ret_flow(k), "ins_label": g.ins_label, "level_db": g.level_db, "on": g.on, "m1": g.m1, "m2": g.m2,
-                "aux": g.aux.iter().map(|a| json!({"level_db": a.level_db, "pre": a.pre, "on": a.on})).collect::<Vec<_>>(), "dbfs": d})
+            json!({"group": k + 1, "sub": k + 1, "flow": g.flow, "label": if g.flow.is_empty() { format!("SUB {}", k + 1) } else { g.label.clone() }, "channels": if g.flow.is_empty() { 1 } else { g.channels }, "filt": g.ins[0], "comp": g.ins[1], "filt_module": group_insert_module(k, 0), "comp_module": group_insert_module(k, 1), "ins": g.point, "ins_send": group_ins_send_flow(k), "ins_ret": group_ins_ret_flow(k), "ins_label": g.ins_label, "level_db": g.level_decibels, "on": g.on, "m1": g.master_1, "m2": g.master_2,
+                "aux": g.auxiliary_sends.iter().map(|a| json!({"level_db": a.level_decibels, "pre": a.before_fader, "on": a.on})).collect::<Vec<_>>(), "dbfs": d})
         })
         .collect();
-    let aux_masters: Vec<Value> = r.aux_masters.iter().zip(&TALK).map(|(a, t)| json!({"level_db": a.level_db, "on": a.on, "talk": t.load(Ordering::Relaxed)})).collect();
-    let gcas: Vec<Value> = r.gcas.iter().enumerate().map(|(j, g)| json!({"gca": j + 1, "level_db": g.level_db, "on": g.on, "strips": r.strips.iter().enumerate().filter(|(_, s)| s.gca == j + 1).map(|(k, _)| k + 1).collect::<Vec<_>>()})).collect();
+    let aux_masters: Vec<Value> = r.auxiliary_masters.iter().zip(&TALK).map(|(a, t)| json!({"level_db": a.level_decibels, "on": a.on, "talk": t.load(Ordering::Relaxed)})).collect();
+    let gcas: Vec<Value> = r.group_control_amplifiers.iter().enumerate().map(|(j, g)| json!({"gca": j + 1, "level_db": g.level_decibels, "on": g.on, "strips": r.strips.iter().enumerate().filter(|(_, s)| s.group_control_amplifier == j + 1).map(|(k, _)| k + 1).collect::<Vec<_>>()})).collect();
     json!({"channels": channels, "groups": groups, "aux_masters": aux_masters, "gcas": gcas, "buses": {"master": bus(0), "sub": bus(1), "aux": bus(2)}, "outs": outs, "error": r.error})
 }
 
@@ -67,15 +67,15 @@ fn same_json_as_before() {
     s.flow = "wbs-test".into();
     s.label = "TEST".into();
     s.peak = vec![0.5];
-    s.level_db = -6.5;
+    s.level_decibels = -6.5;
     s.subs[3] = true;
-    s.aux[1] = Aux { level_db: -3.0, pre: true, on: false };
+    s.auxiliary_sends[1] = AuxiliarySend { level_decibels: -3.0, before_fader: true, on: false };
     let g = &mut r.groups[1];
     g.flow = "wbs-surround".into();
     g.label = "5.1".into();
     g.channels = 6;
     g.peak = vec![0.25; 6];
-    r.aux_masters[3] = AuxMaster { level_db: -12.0, on: false };
+    r.auxiliary_masters[3] = AuxiliaryMaster { level_decibels: -12.0, on: false };
     r.bus_peak[0] = vec![1.0, 0.1];
     r.error = "an error".into();
     let (now, before) = text(&r);
@@ -180,13 +180,13 @@ fn gca_posts_and_gain() {
     assert!(matches!(p(json!({"ch": 2, "gca": 3})).unwrap(), FadersPost::Ch(ChSet { ch: 2, gca: Some(3), .. })));
     assert_eq!(p(json!({"gca": 9})).unwrap_err(), "gca must be 1 … 8");
     assert_eq!(p(json!({"ch": 1, "gca": 9})).unwrap_err(), "gca must be 0 … 8");
-    let mut gcas = [crate::GCA0; crate::GCAS];
+    let mut gcas = [crate::GROUP_CONTROL_AMPLIFIER_START; crate::GROUP_CONTROL_AMPLIFIERS];
     let mut s = crate::Strip::new();
-    assert_eq!(crate::gca_gain(&gcas, &s), 1.0);
-    s.gca = 3;
-    gcas[2].level_db = crate::FADER_RANGE[0];
-    assert_eq!(crate::gca_gain(&gcas, &s), 0.0);
-    assert_eq!(s.coefs_gca(false, 0.0)[0], 0.0);
-    gcas[2] = crate::Gca { level_db: -6.0, on: true };
-    assert!((s.coefs_gca(false, crate::gca_gain(&gcas, &s))[0] - s.coefs()[0] * 10f64.powf(-6.0 / 20.0)).abs() < 1e-9);
+    assert_eq!(crate::group_control_amplifier_gain(&gcas, &s), 1.0);
+    s.group_control_amplifier = 3;
+    gcas[2].level_decibels = crate::FADER_RANGE[0];
+    assert_eq!(crate::group_control_amplifier_gain(&gcas, &s), 0.0);
+    assert_eq!(s.coefficients_with_amplifier(false, 0.0)[0], 0.0);
+    gcas[2] = crate::GroupControlAmplifier { level_decibels: -6.0, on: true };
+    assert!((s.coefficients_with_amplifier(false, crate::group_control_amplifier_gain(&gcas, &s))[0] - s.coefficients()[0] * 10f64.powf(-6.0 / 20.0)).abs() < 1e-9);
 }

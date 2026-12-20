@@ -4,7 +4,7 @@
 //! Why a separate file: the save and the restore are one job, apart from the API and the mix. lib.rs calls `save`
 //! after each POST and `restore` from `start`.
 
-use crate::{own_out, rack, Aux, AuxMaster, Gca, Group, Strip, AUX_MASTER0, GCA0, GCAS, AUX_RANGE, FADER_RANGE, SENS_RANGE, SUBS};
+use crate::{own_out, rack, AuxiliarySend, AuxiliaryMaster, GroupControlAmplifier, Group, Strip, AUXILIARY_MASTER_START, GROUP_CONTROL_AMPLIFIER_START, GROUP_CONTROL_AMPLIFIERS, AUXILIARY_RANGE, FADER_RANGE, SENSITIVITY_RANGE, SUBS};
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use wbs_rackio::lock;
@@ -15,26 +15,26 @@ fn file() -> PathBuf {
 }
 
 /// Gives a send as faders.json keeps it. Why: the strips and the groups have the same four sends.
-fn aux_json(a: &Aux) -> Value {
-    json!({"level_db": a.level_db, "pre": a.pre, "on": a.on})
+fn aux_json(a: &AuxiliarySend) -> Value {
+    json!({"level_db": a.level_decibels, "pre": a.before_fader, "on": a.on})
 }
 
 /// Gives a strip as faders.json keeps it, with each value. Why: `save` writes it, less the defaults. The label is the
 /// last known name of the flow: the face shows it when the flow is gone (XTM#161).
 fn strip_json(s: &Strip) -> Value {
-    json!({"flow": s.flow, "label": s.label, "sens_db": s.sens_db, "filt": s.ins[0], "comp": s.ins[1], "ins": s.point, "level_db": s.level_db, "pan": s.pan, "push": s.push, "pull": s.pull, "on": s.on, "solo": s.solo, "m1": s.m1, "m2": s.m2,
-        "subs": s.subs, "gca": s.gca, "aux": s.aux.iter().map(aux_json).collect::<Vec<_>>()})
+    json!({"flow": s.flow, "label": s.label, "sens_db": s.sensitivity_decibels, "filt": s.ins[0], "comp": s.ins[1], "ins": s.point, "level_db": s.level_decibels, "pan": s.pan, "push": s.push, "pull": s.pull, "on": s.on, "solo": s.solo, "m1": s.master_1, "m2": s.master_2,
+        "subs": s.subs, "gca": s.group_control_amplifier, "aux": s.auxiliary_sends.iter().map(aux_json).collect::<Vec<_>>()})
 }
 
 /// Gives a sub-group as faders.json keeps it, with each value. Why: `save` writes it, less the defaults.
 fn group_json(g: &Group) -> Value {
-    json!({"flow": g.flow, "label": g.label, "filt": g.ins[0], "comp": g.ins[1], "ins": g.point, "level_db": g.level_db, "on": g.on, "m1": g.m1, "m2": g.m2,
-        "aux": g.aux.iter().map(aux_json).collect::<Vec<_>>()})
+    json!({"flow": g.flow, "label": g.label, "filt": g.ins[0], "comp": g.ins[1], "ins": g.point, "level_db": g.level_decibels, "on": g.on, "m1": g.master_1, "m2": g.master_2,
+        "aux": g.auxiliary_sends.iter().map(aux_json).collect::<Vec<_>>()})
 }
 
 /// Gives an AUX master as faders.json keeps it. Why: `save` writes it, less the defaults.
-fn master_json(a: &AuxMaster) -> Value {
-    json!({"level_db": a.level_db, "on": a.on})
+fn master_json(a: &AuxiliaryMaster) -> Value {
+    json!({"level_db": a.level_decibels, "on": a.on})
 }
 
 /// Removes from `v` each key whose value is the same as in `d`. In a list of sends, a send as new becomes `{}`, so
@@ -66,10 +66,10 @@ fn pruned_list<T>(xs: &[T], to: fn(&T) -> Value, d: &Value) -> Vec<Value> {
 /// Gives the settings of the rack as faders.json keeps them: only what differs from a new rack.
 ///
 /// Why: `save` writes it. The tests read it back with `load_into` and `load_groups`.
-pub(crate) fn saved(strips: &[Strip], groups: &[Group], masters: &[AuxMaster]) -> Value {
+pub(crate) fn saved(strips: &[Strip], groups: &[Group], masters: &[AuxiliaryMaster]) -> Value {
     json!({
         "channels": pruned_list(strips, strip_json, &strip_json(&Strip::new())),
-        "aux_masters": pruned_list(masters, master_json, &master_json(&AUX_MASTER0)),
+        "aux_masters": pruned_list(masters, master_json, &master_json(&AUXILIARY_MASTER_START)),
         "groups": pruned_list(groups, group_json, &group_json(&Group::new())),
     })
 }
@@ -78,10 +78,10 @@ pub(crate) fn saved(strips: &[Strip], groups: &[Group], masters: &[AuxMaster]) -
 pub(crate) fn save() {
     let v = {
         let r = lock(rack());
-        let mut v = saved(&r.strips, &r.groups, &r.aux_masters);
+        let mut v = saved(&r.strips, &r.groups, &r.auxiliary_masters);
         // the GCA masters (M470G), only when one is not as new
-        if r.gcas.iter().any(|g| *g != GCA0) {
-            v["gcas"] = r.gcas.iter().map(|g| json!({"level_db": g.level_db, "on": g.on})).collect();
+        if r.group_control_amplifiers.iter().any(|g| *g != GROUP_CONTROL_AMPLIFIER_START) {
+            v["gcas"] = r.group_control_amplifiers.iter().map(|g| json!({"level_db": g.level_decibels, "on": g.on})).collect();
         }
         v
     };
@@ -103,12 +103,12 @@ pub(crate) fn restore() {
     load_groups(&v, &mut r.groups);
     if let Some(a) = v.get("aux_masters").and_then(Value::as_array) {
         for (j, y) in a.iter().take(4).enumerate() {
-            r.aux_masters[j] = AuxMaster { level_db: y.get("level_db").and_then(Value::as_f64).unwrap_or(0.0).clamp(AUX_RANGE[0], AUX_RANGE[1]), on: y.get("on").and_then(Value::as_bool).unwrap_or(true) };
+            r.auxiliary_masters[j] = AuxiliaryMaster { level_decibels: y.get("level_db").and_then(Value::as_f64).unwrap_or(0.0).clamp(AUXILIARY_RANGE[0], AUXILIARY_RANGE[1]), on: y.get("on").and_then(Value::as_bool).unwrap_or(true) };
         }
     }
     if let Some(a) = v.get("gcas").and_then(Value::as_array) {
-        for (j, y) in a.iter().take(GCAS).enumerate() {
-            r.gcas[j] = Gca { level_db: y.get("level_db").and_then(Value::as_f64).unwrap_or(0.0).clamp(FADER_RANGE[0], FADER_RANGE[1]), on: y.get("on").and_then(Value::as_bool).unwrap_or(true) };
+        for (j, y) in a.iter().take(GROUP_CONTROL_AMPLIFIERS).enumerate() {
+            r.group_control_amplifiers[j] = GroupControlAmplifier { level_decibels: y.get("level_db").and_then(Value::as_f64).unwrap_or(0.0).clamp(FADER_RANGE[0], FADER_RANGE[1]), on: y.get("on").and_then(Value::as_bool).unwrap_or(true) };
         }
     }
 }
@@ -133,13 +133,13 @@ pub(crate) fn load_groups(v: &Value, groups: &mut [Group]) {
         g.label = label_of(x, &g.flow);
         g.ins = [b(x, "filt", true), b(x, "comp", true)];
         g.point = b(x, "ins", false);
-        g.level_db = f(x, "level_db", 0.0).clamp(FADER_RANGE[0], FADER_RANGE[1]);
+        g.level_decibels = f(x, "level_db", 0.0).clamp(FADER_RANGE[0], FADER_RANGE[1]);
         g.on = b(x, "on", true);
-        g.m1 = b(x, "m1", true);
-        g.m2 = b(x, "m2", true);
+        g.master_1 = b(x, "m1", true);
+        g.master_2 = b(x, "m2", true);
         if let Some(a) = x.get("aux").and_then(Value::as_array) {
             for (j, y) in a.iter().take(4).enumerate() {
-                g.aux[j] = Aux { level_db: f(y, "level_db", AUX_RANGE[0]).clamp(AUX_RANGE[0], AUX_RANGE[1]), pre: b(y, "pre", false), on: b(y, "on", true) };
+                g.auxiliary_sends[j] = AuxiliarySend { level_decibels: f(y, "level_db", AUXILIARY_RANGE[0]).clamp(AUXILIARY_RANGE[0], AUXILIARY_RANGE[1]), before_fader: b(y, "pre", false), on: b(y, "on", true) };
             }
         }
     }
@@ -157,18 +157,18 @@ pub(crate) fn load_into(v: &Value, strips: &mut [Strip]) {
         let s = &mut strips[k];
         s.flow = x.get("flow").and_then(Value::as_str).unwrap_or_default().to_string();
         s.label = label_of(x, &s.flow);
-        s.sens_db = f(x, "sens_db", 0.0).clamp(SENS_RANGE[0], SENS_RANGE[1]);
+        s.sensitivity_decibels = f(x, "sens_db", 0.0).clamp(SENSITIVITY_RANGE[0], SENSITIVITY_RANGE[1]);
         s.ins = [b(x, "filt", true), b(x, "comp", false)];
         s.point = b(x, "ins", false);
-        s.level_db = f(x, "level_db", 0.0).clamp(FADER_RANGE[0], FADER_RANGE[1]);
+        s.level_decibels = f(x, "level_db", 0.0).clamp(FADER_RANGE[0], FADER_RANGE[1]);
         s.pan = f(x, "pan", 0.0).clamp(-1.0, 1.0);
         s.push = f(x, "push", 0.0).clamp(-1.0, 1.0);
         s.pull = f(x, "pull", 0.0).clamp(-1.0, 1.0);
         s.on = b(x, "on", true);
         s.solo = b(x, "solo", false);
-        s.m1 = b(x, "m1", true);
-        s.m2 = b(x, "m2", true);
-        s.gca = x.get("gca").and_then(Value::as_u64).map_or(0, |g| (g as usize).min(GCAS));
+        s.master_1 = b(x, "m1", true);
+        s.master_2 = b(x, "m2", true);
+        s.group_control_amplifier = x.get("gca").and_then(Value::as_u64).map_or(0, |g| (g as usize).min(GROUP_CONTROL_AMPLIFIERS));
         if let Some(a) = x.get("subs").and_then(Value::as_array) {
             // An older file has six. The others stay off.
             for (i, y) in a.iter().take(SUBS).enumerate() {
@@ -177,7 +177,7 @@ pub(crate) fn load_into(v: &Value, strips: &mut [Strip]) {
         }
         if let Some(a) = x.get("aux").and_then(Value::as_array) {
             for (j, y) in a.iter().take(4).enumerate() {
-                s.aux[j] = Aux { level_db: f(y, "level_db", AUX_RANGE[0]).clamp(AUX_RANGE[0], AUX_RANGE[1]), pre: b(y, "pre", false), on: b(y, "on", true) };
+                s.auxiliary_sends[j] = AuxiliarySend { level_decibels: f(y, "level_db", AUXILIARY_RANGE[0]).clamp(AUXILIARY_RANGE[0], AUXILIARY_RANGE[1]), before_fader: b(y, "pre", false), on: b(y, "on", true) };
             }
         }
     }
@@ -193,11 +193,11 @@ mod tests {
     #[test]
     fn saved_keeps_only_changes() {
         let (strips, groups) = (vec![Strip::new(); STRIPS], vec![Group::new(); GROUPS]);
-        let masters = [AUX_MASTER0; crate::AUXES];
+        let masters = [AUXILIARY_MASTER_START; crate::AUXILIARIES];
         assert_eq!(saved(&strips, &groups, &masters), json!({"channels": [], "aux_masters": [], "groups": []}), "a new rack saves nothing");
         let (mut s2, mut g2, mut m2) = (strips.clone(), groups.clone(), masters);
         s2[3].flow = "x".into();
-        s2[3].aux[2].level_db = -6.0;
+        s2[3].auxiliary_sends[2].level_decibels = -6.0;
         s2[3].subs[1] = true;
         s2[0].solo = true;
         g2[1].ins = [false, true];
@@ -220,7 +220,7 @@ mod tests {
         s[1].label = "REAPER TR 3".into();
         g[0].flow = "wbs-arena-mix".into();
         g[0].label = "ARENA MASTER".into();
-        let v = saved(&s, &g, &[AUX_MASTER0; crate::AUXES]);
+        let v = saved(&s, &g, &[AUXILIARY_MASTER_START; crate::AUXILIARIES]);
         let (mut s2, mut g2) = (vec![Strip::new(); 3], vec![Group::new(); 2]);
         load_into(&v, &mut s2);
         load_groups(&v, &mut g2);
@@ -233,15 +233,15 @@ mod tests {
     #[test]
     fn missing_keys_read_as_new() {
         let mut s = vec![Strip::new()];
-        s[0].sens_db = 5.0;
+        s[0].sensitivity_decibels = 5.0;
         s[0].ins = [false, true];
         s[0].point = true;
         s[0].on = false;
-        s[0].m1 = false;
+        s[0].master_1 = false;
         s[0].pan = 0.5;
         let mut g = vec![Group::new()];
         g[0].ins = [false, false];
-        g[0].level_db = -9.0;
+        g[0].level_decibels = -9.0;
         g[0].on = false;
         let v = json!({"channels": [{}], "groups": [{}]});
         load_into(&v, &mut s);

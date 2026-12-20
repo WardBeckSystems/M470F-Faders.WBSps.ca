@@ -8,5 +8,5 @@ fn main() {
     println!("SENS +6, fader -10, pan centre: left {:.3}, right {:.3}", g * l, g * r);
     // a strip with its defaults: the gain to each bus (master L R, SUB 1-8, AUX 1-4)
     let strip = Strip::new();
-    println!("{:?}", strip.coefs());
+    println!("{:?}", strip.coefficients());
 }

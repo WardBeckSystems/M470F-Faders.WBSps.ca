@@ -207,7 +207,7 @@ fn hop_in(st: &Value, flow: &str) -> Option<wbs_plugin::path::Hop> {
     }
     // An AUX master (M479) that is OFF: its AUX is silent on the transmitter, as the face shows.
     let off: Vec<String> = if bus == "aux" {
-        st["aux_masters"].as_array()?.iter().enumerate().filter(|(_, m)| !on(&m["on"]) || m["level_db"].as_f64().unwrap_or(0.0) <= crate::AUX_RANGE[0]).map(|(k, _)| (k + 1).to_string()).collect()
+        st["aux_masters"].as_array()?.iter().enumerate().filter(|(_, m)| !on(&m["on"]) || m["level_db"].as_f64().unwrap_or(0.0) <= crate::AUXILIARY_RANGE[0]).map(|(k, _)| (k + 1).to_string()).collect()
     } else {
         Vec::new()
     };
@@ -242,7 +242,7 @@ fn sends(c: &Value) -> Option<String> {
         .as_array()?
         .iter()
         .enumerate()
-        .filter(|(_, a)| crate::send_live(on(&a["on"]), a["level_db"].as_f64().unwrap_or(crate::AUX_RANGE[0])))
+        .filter(|(_, a)| crate::send_live(on(&a["on"]), a["level_db"].as_f64().unwrap_or(crate::AUXILIARY_RANGE[0])))
         .map(|(k, a)| format!("AUX {} {:+.1} dB {}", k + 1, a["level_db"].as_f64().unwrap_or(0.0), if on(&a["pre"]) { "pre fader" } else { "post fader" }))
         .collect();
     (!a.is_empty()).then(|| a.join(", "))
@@ -299,7 +299,7 @@ pub fn params() -> Vec<wbs_plugin::params::Param> {
     use wbs_plugin::params::Param;
     const M: &str = "faders";
     const A: &str = "/api/faders";
-    let (f, x, s) = (crate::FADER_RANGE, crate::AUX_RANGE, crate::SENS_RANGE);
+    let (f, x, s) = (crate::FADER_RANGE, crate::AUXILIARY_RANGE, crate::SENSITIVITY_RANGE);
     let mut v = Vec::new();
     for n in 1..=crate::STRIPS {
         let (i, p, l) = (n - 1, format!("faders/{n}"), format!("FADERS {n}"));
@@ -487,7 +487,7 @@ mod tests {
     fn the_send_rule_is_the_mix_rule() {
         assert!(crate::send_live(true, -6.0));
         assert!(!crate::send_live(false, -6.0), "ON off");
-        assert!(!crate::send_live(true, crate::AUX_RANGE[0]), "at the bottom");
+        assert!(!crate::send_live(true, crate::AUXILIARY_RANGE[0]), "at the bottom");
     }
 
     #[test]

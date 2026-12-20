@@ -6,7 +6,7 @@
 //! `worker` from `start`.
 
 use crate::inserts::{set_ins_label, Slot};
-use crate::{apply, dyn_out, dyn_wanted, fold, rack, sens_gain, stereo, Rack, GROUPS, INSERT_NAME, NC, OUTS, RAMP_S, RATE, REV, STRIPS, SUBS, TALK, W};
+use crate::{apply, summing_output, summing_outputs_wanted, fold, rack, sens_gain, stereo, Rack, GROUPS, INSERT_NAME, COEFFICIENT_COUNT, OUTS, RAMP_SECONDS, RATE, REVISION, STRIPS, SUBS, TALK, INSERT_SLOTS};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -110,19 +110,19 @@ impl In {
 /// should be created dynamically").
 fn sync_dyn_outs() {
     let mut r = lock(rack());
-    let want = dyn_wanted(&r.strips, &r.groups);
+    let want = summing_outputs_wanted(&r.strips, &r.groups);
     for (j, w) in want.iter().enumerate() {
-        match (*w, r.dyn_outs[j].is_some()) {
+        match (*w, r.summing_outputs[j].is_some()) {
             (true, false) => {
-                let (id, label) = dyn_out(j);
+                let (id, label) = summing_output(j);
                 let e = engine();
                 let f = Arc::new(MxlFlow::new(&e.shm_base_dir(), &e.domain_id(), &id, &label, RATE, 1, RATE as usize * RING_S, 256, "rack"));
                 wbs_mxl::register_flow(f.clone());
                 wbs_log::info("faders", &format!("summing output {id} ({label}) made"));
-                r.dyn_outs[j] = Some(f);
+                r.summing_outputs[j] = Some(f);
             }
             (false, true) => {
-                if let Some(f) = r.dyn_outs[j].take() {
+                if let Some(f) = r.summing_outputs[j].take() {
                     wbs_mxl::unregister_flow(&f.flow_id);
                     f.close();
                     wbs_log::info("faders", &format!("summing output {} closed (nothing routed to it)", f.flow_id));
@@ -172,13 +172,13 @@ pub(crate) fn worker() {
     let mut ins: Vec<In> = Vec::new();
     // The returns of the inserts (EQ, COMPRESSOR, INSERT): strip k, slot w at k * W + w; sub-group g at
     // (STRIPS + g) * W + w. The flow is "" while the insert is out.
-    let mut rets: Vec<In> = (0..(STRIPS + GROUPS) * W).map(|_| In::new("")).collect();
+    let mut rets: Vec<In> = (0..(STRIPS + GROUPS) * INSERT_SLOTS).map(|_| In::new("")).collect();
     let mut tries = Instant::now() - Duration::from_secs(10);
     let mut lead = wbs_rackio::lead::Lead::new(RATE, Instant::now());
     // The place of each block in the outputs, on the TAI media clock. Why: every output, send and summing output of
     // the bucket gets the block at the same place, and no place goes back (Tap #62).
     let mut clock = wbs_mxl::ClockedWriter::default();
-    let step = 1.0 - (-1.0 / (RAMP_S * RATE as f64)).exp();
+    let step = 1.0 - (-1.0 / (RAMP_SECONDS * RATE as f64)).exp();
     let outs = ensure_outs();
     // Talk into the AUX buses from the matrix of the INTERCOM (user, 2026-12-09: "I would like to be able to talk to
     // the AUX busses from the matrix"). The AUX 1 … 4 crosspoints of COMS, wbs-coms-aux<n>, are added into each AUX
@@ -210,7 +210,7 @@ pub(crate) fn worker() {
                 TALK[a].store(t.r.is_some(), Ordering::Relaxed);
             }
         }
-        let now_rev = REV.load(Ordering::Acquire);
+        let now_rev = REVISION.load(Ordering::Acquire);
         if now_rev != rev {
             rev = now_rev;
             pace.wake(Instant::now()); // a change by the user runs at the short pace at once
@@ -226,10 +226,10 @@ pub(crate) fn worker() {
             }
             let ret_want: Vec<String> = {
                 let r = lock(rack());
-                (0..(STRIPS + GROUPS) * W)
+                (0..(STRIPS + GROUPS) * INSERT_SLOTS)
                     .map(|i| {
-                        let at = Slot::of(i / W);
-                        if at.wired(&r, i % W) { at.ret(i % W) } else { String::new() }
+                        let at = Slot::of(i / INSERT_SLOTS);
+                        if at.wired(&r, i % INSERT_SLOTS) { at.ret(i % INSERT_SLOTS) } else { String::new() }
                     })
                     .collect()
             };
@@ -257,7 +257,7 @@ pub(crate) fn worker() {
                 if x.src.is_empty() || x.r.is_some() {
                     continue;
                 }
-                let (at, w) = (Slot::of(i / W), i % W);
+                let (at, w) = (Slot::of(i / INSERT_SLOTS), i % INSERT_SLOTS);
                 match Reader::open(&x.src) {
                     Some(rd) => {
                         x.cursor = rd.head().unwrap_or(0);
@@ -347,34 +347,34 @@ pub(crate) fn worker() {
         {
             let mut r = lock(rack());
             let any_solo = r.strips.iter().any(|s| s.solo);
-            let Rack { strips, groups, sends, gcas, .. } = &mut *r;
+            let Rack { strips, groups, sends, group_control_amplifiers: gcas, .. } = &mut *r;
             for (k, blk) in blocks.iter().take(STRIPS).enumerate() {
                 let s = &mut strips[k];
-                let gg = crate::gca_gain(gcas, s);
-                let t = s.coefs_gca(any_solo, gg);
+                let gg = crate::group_control_amplifier_gain(gcas, s);
+                let t = s.coefficients_with_amplifier(any_solo, gg);
                 if blk.is_empty() {
                     // No flow is assigned (or no audio comes): no DSP. The gains go to their targets for the next audio.
-                    s.g = t;
+                    s.coefficients = t;
                     s.peak.clear();
                     continue;
                 }
                 // Ramp each coefficient to its target.
-                let mut c = vec![[0.0; NC]; n];
-                let mut x = s.g;
+                let mut c = vec![[0.0; COEFFICIENT_COUNT]; n];
+                let mut x = s.coefficients;
                 for row in c.iter_mut() {
-                    for j in 0..NC {
+                    for j in 0..COEFFICIENT_COUNT {
                         x[j] += (t[j] - x[j]) * step;
                     }
                     *row = x;
                 }
-                s.g = x;
+                s.coefficients = x;
                 if blk.is_empty() {
                     s.peak.clear();
                     continue;
                 }
                 // SENSITIVITY (ramped across the block), at the width of the strip.
-                let (g0, g1) = (s.gs, sens_gain(s.sens_db));
-                s.gs = g1;
+                let (g0, g1) = (s.sensitivity_gain, sens_gain(s.sensitivity_decibels));
+                s.sensitivity_gain = g1;
                 let w = if stereo(k) { 2 } else { 1 };
                 let mut sig: Vec<Vec<f64>> = (0..w)
                     .map(|c| {
@@ -384,13 +384,13 @@ pub(crate) fn worker() {
                     .collect();
                 // The inserts: EQ, then COMPRESSOR, then the INSERT point. The signal goes out on the send and comes back
                 // from the module or the ROUTER return. It stays dry if the module does not run or nothing is routed there.
-                for wh in 0..W {
+                for wh in 0..INSERT_SLOTS {
                     if !(if wh < 2 { s.ins[wh] } else { s.point }) {
                         continue;
                     }
                     let Some(f) = &sends[k][wh] else { continue };
                     wbs_mxl::write_planar_at(f, at, &sig);
-                    let x = &mut rets[k * W + wh];
+                    let x = &mut rets[k * INSERT_SLOTS + wh];
                     if x.alive() {
                         let a = x.avail().min(n);
                         let mut b = x.take(a);
@@ -415,24 +415,24 @@ pub(crate) fn worker() {
             // the auxes.
             for (gi, blk) in blocks.iter().skip(STRIPS).enumerate() {
                 let Some(g) = groups.get_mut(gi) else { continue };
-                let t = g.coefs();
+                let t = g.coefficients();
                 // The gains ramp to their targets. Why skip work: eight groups ramped 18 gains and summed onto every bus
                 // over every frame of silence, most of an idle bucket's cost (Tap #38). Settled gains (within 1e-9:
                 // the ramp only nears its target) need no ramp, and a silent block adds nothing (`apply` below).
-                let settled = g.g.iter().zip(&t).all(|(x, y)| (x - y).abs() < 1e-9);
-                let ramp: Option<Vec<[f64; NC]>> = if settled {
-                    g.g = t;
+                let settled = g.coefficients.iter().zip(&t).all(|(x, y)| (x - y).abs() < 1e-9);
+                let ramp: Option<Vec<[f64; COEFFICIENT_COUNT]>> = if settled {
+                    g.coefficients = t;
                     None
                 } else {
-                    let mut c = vec![[0.0; NC]; n];
-                    let mut x = g.g;
+                    let mut c = vec![[0.0; COEFFICIENT_COUNT]; n];
+                    let mut x = g.coefficients;
                     for row in c.iter_mut() {
-                        for j in 0..NC {
+                        for j in 0..COEFFICIENT_COUNT {
                             x[j] += (t[j] - x[j]) * step;
                         }
                         *row = x;
                     }
-                    g.g = x;
+                    g.coefficients = x;
                     Some(c)
                 };
                 let sub = buses[1][gi].clone();
@@ -453,13 +453,13 @@ pub(crate) fn worker() {
                 // Its inserts: EQ, then COMPRESSOR, then the INSERT point, on the folded stereo before its level. The
                 // signal goes out on the send and comes back from the module or the ROUTER return (dry if none).
                 let mut st = vec![l, rr];
-                for wh in 0..W {
+                for wh in 0..INSERT_SLOTS {
                     if !(if wh < 2 { g.ins[wh] } else { g.point }) {
                         continue;
                     }
                     let Some(f) = &sends[STRIPS + gi][wh] else { continue };
                     wbs_mxl::write_planar_at(f, at, &st);
-                    let x = &mut rets[(STRIPS + gi) * W + wh];
+                    let x = &mut rets[(STRIPS + gi) * INSERT_SLOTS + wh];
                     if x.alive() {
                         let a = x.avail().min(n);
                         let mut b = x.take(a);
@@ -487,7 +487,7 @@ pub(crate) fn worker() {
                 }
             }
             // The AUX masters (M479), ramped.
-            let Rack { aux_masters, aux_g, .. } = &mut *r;
+            let Rack { auxiliary_masters: aux_masters, auxiliary_gains: aux_g, .. } = &mut *r;
             for a in 0..4 {
                 let t = aux_masters[a].gain();
                 let mut g = aux_g[a];
@@ -510,7 +510,7 @@ pub(crate) fn worker() {
         }
         // Each SUB and AUX on its own summing output, while a signal is routed to it.
         sync_dyn_outs();
-        let dyn_outs = lock(rack()).dyn_outs.clone();
+        let dyn_outs = lock(rack()).summing_outputs.clone();
         for (j, f) in dyn_outs.iter().enumerate() {
             if let Some(f) = f {
                 let ch = if j < SUBS { &buses[1][j] } else { &buses[2][j - SUBS] };
