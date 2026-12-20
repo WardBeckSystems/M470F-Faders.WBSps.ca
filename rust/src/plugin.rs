@@ -430,6 +430,48 @@ mod tests {
         assert!(!words(&super::hop_in(&st, "wbs-faders-aux").unwrap()).contains("SUB-GROUP"));
     }
 
+    /// The SDP follows the buses (user, 2026-12-19: "a mix and a sub and a sub group should update the sdp and the
+    /// signalling as things are added and taken from the busses"): a strip put on the MIX, on a SUB, or through a
+    /// SUB-GROUP is on that bus's path at once, and gone again when taken off. The AES67 transmitter of the bus reads
+    /// this path each 3 s and announces a new SDP version when it changes (apps/aes67 info.rs), so the path is the
+    /// signalling.
+    #[test]
+    fn the_buses_follow_what_is_added_and_taken() {
+        use wbs_plugin::path::Input;
+        let has = |st: &serde_json::Value, bus: &str| {
+            let h = super::hop_in(st, bus).unwrap();
+            (h.inputs.contains(&Input::Flow("in-2".into())), words(&h))
+        };
+        let mut st = rack();
+        st["channels"][1]["flow"] = "in-2".into();
+        for bus in ["wbs-faders-master", "wbs-faders-sub"] {
+            assert!(!has(&st, bus).0, "CH 2 on no bus yet: not on {bus}");
+        }
+        // the MIX: CH 2 added to MASTER 1, then taken off
+        st["channels"][1]["m1"] = true.into();
+        let (on, w) = has(&st, "wbs-faders-master");
+        assert!(on && w.contains("M470F CH 2"), "added to the mix: {w}");
+        st["channels"][1]["m1"] = false.into();
+        let (on, w) = has(&st, "wbs-faders-master");
+        assert!(!on && !w.contains("M470F CH 2"), "taken from the mix: {w}");
+        // a SUB: CH 2 added to SUB 5, then taken off
+        st["channels"][1]["subs"][4] = true.into();
+        let (on, w) = has(&st, "wbs-faders-sub");
+        assert!(on && w.contains("CH 2"), "added to SUB 5: {w}");
+        // … and so through SUB-GROUP 5 onto the mix
+        let (on, w) = has(&st, "wbs-faders-master");
+        assert!(on && w.contains("M473 SUB-GROUP 5"), "SUB-GROUP 5 carries CH 2 to the mix: {w}");
+        st["channels"][1]["subs"][4] = false.into();
+        let (on, w) = has(&st, "wbs-faders-sub");
+        assert!(!on && !w.contains("CH 2"), "taken from SUB 5: {w}");
+        let (on, w) = has(&st, "wbs-faders-master");
+        assert!(!on && !w.contains("SUB-GROUP 5:"), "SUB-GROUP 5 empty again, off the mix path: {w}");
+        // a strip switched off leaves every bus
+        st["channels"][0]["on"] = false.into();
+        let h = super::hop_in(&st, "wbs-faders-master").unwrap();
+        assert!(!h.inputs.contains(&Input::Flow("in-1".into())), "CH 1 off: {}", words(&h));
+    }
+
     /// The path and the mix share one rule for a live send.
     #[test]
     fn the_send_rule_is_the_mix_rule() {
