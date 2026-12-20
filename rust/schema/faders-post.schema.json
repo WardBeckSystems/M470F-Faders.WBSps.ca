@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "FadersPost",
-  "description": "The POST /api/faders body: one strip, one send of a strip, one sub-group, one send of a sub-group or one AUX master. Why: `post` applies exactly one of them; `group` wins over `aux_master`, and that over `ch`.",
+  "description": "The POST /api/faders body: one strip, one send of a strip, one sub-group, one send of a sub-group or one auxiliary master. Why: `post` applies exactly one of them; `group` wins over `aux_master`, and that over `ch`.",
   "anyOf": [
     {
       "$ref": "#/definitions/ChSet"
@@ -37,11 +37,11 @@
           "minimum": 0.0
         },
         "flow": {
-          "description": "The MXL flow of the channel (\"\" for none). It cannot be an output of the rack.",
+          "description": "The MXL (Media eXchange Layer) flow of the channel (\"\" for none). It cannot be an output of the rack.",
           "type": "string"
         },
         "level_db": {
-          "description": "The fader, dB (−80 = OFF … +15; 0 = unity, the −15 mark).",
+          "description": "The fader, decibels (−80 = OFF … +15; 0 = unity, the −15 mark).",
           "type": "number",
           "format": "double"
         },
@@ -61,12 +61,12 @@
           "format": "double"
         },
         "sens_db": {
-          "description": "The SENSITIVITY trim, dB (−20 … +20).",
+          "description": "The SENSITIVITY trim, decibels (−20 … +20).",
           "type": "number",
           "format": "double"
         },
         "filt": {
-          "description": "The EQ insert in or out.",
+          "description": "The equaliser insert in or out.",
           "type": "boolean"
         },
         "comp": {
@@ -78,7 +78,7 @@
           "type": "boolean"
         },
         "on": {
-          "description": "CH ON.",
+          "description": "Channel ON.",
           "type": "boolean"
         },
         "solo": {
@@ -102,7 +102,7 @@
           ]
         },
         "gca": {
-          "description": "The GCA of the strip: 1 … 8, 0 for none.",
+          "description": "The GCA (Group Control Amplifier) of the strip: 1 … 8, 0 for none.",
           "type": "integer",
           "format": "uint",
           "minimum": 0.0
@@ -120,7 +120,7 @@
           }
         },
         {
-          "description": "SUB n only: {\"n\": bool}, n 1 … 8.",
+          "description": "SUB n only: {\"n\": Boolean}, n 1 … 8.",
           "type": "object",
           "additionalProperties": {
             "type": "boolean"
@@ -129,7 +129,7 @@
       ]
     },
     "ChAuxSet": {
-      "description": "A change to one AUX send of a strip: `ch`, `aux` and the keys that change. Why: the M470A of the strip sends it.",
+      "description": "A change to one auxiliary send of a strip: `ch`, `aux` and the keys that change. Why: the M470A of the strip sends it.",
       "type": "object",
       "required": [
         "aux",
@@ -143,13 +143,13 @@
           "minimum": 0.0
         },
         "aux": {
-          "description": "AUX 1 … 8.",
+          "description": "Auxiliary 1 … 8.",
           "type": "integer",
           "format": "uint",
           "minimum": 0.0
         },
         "level_db": {
-          "description": "The send level, dB (−60 = OFF … +10).",
+          "description": "The send level, decibels (−60 = OFF … +10).",
           "type": "number",
           "format": "double"
         },
@@ -181,7 +181,7 @@
           "type": "string"
         },
         "level_db": {
-          "description": "The LEVEL, dB (−80 = OFF … +15; 0 = unity, the −15 mark).",
+          "description": "The LEVEL, decibels (−80 = OFF … +15; 0 = unity, the −15 mark).",
           "type": "number",
           "format": "double"
         },
@@ -195,7 +195,7 @@
           "type": "boolean"
         },
         "filt": {
-          "description": "The EQ insert in or out.",
+          "description": "The equaliser insert in or out.",
           "type": "boolean"
         },
         "comp": {
@@ -209,7 +209,7 @@
       }
     },
     "GroupAuxSet": {
-      "description": "A change to one AUX send of a sub-group: `group`, `aux` and the keys that change. Why: the M473 AUX keys send it.",
+      "description": "A change to one auxiliary send of a sub-group: `group`, `aux` and the keys that change. Why: the M473 auxiliary keys send it.",
       "type": "object",
       "required": [
         "aux",
@@ -223,13 +223,13 @@
           "minimum": 0.0
         },
         "aux": {
-          "description": "AUX 1 … 8.",
+          "description": "Auxiliary 1 … 8.",
           "type": "integer",
           "format": "uint",
           "minimum": 0.0
         },
         "level_db": {
-          "description": "The send level, dB (−60 = OFF … +10).",
+          "description": "The send level, decibels (−60 = OFF … +10).",
           "type": "number",
           "format": "double"
         },
@@ -244,20 +244,20 @@
       }
     },
     "AuxMasterSet": {
-      "description": "A change to one AUX master (M479): `aux_master` 1 … 8 and the keys that change. Why: the M479 face sends it.",
+      "description": "A change to one auxiliary master (M479): `aux_master` 1 … 8 and the keys that change. Why: the M479 face sends it.",
       "type": "object",
       "required": [
         "aux_master"
       ],
       "properties": {
         "aux_master": {
-          "description": "AUX 1 … 8.",
+          "description": "Auxiliary 1 … 8.",
           "type": "integer",
           "format": "uint",
           "minimum": 0.0
         },
         "level_db": {
-          "description": "The level, dB (−60 = OFF … +10).",
+          "description": "The level, decibels (−60 = OFF … +10).",
           "type": "number",
           "format": "double"
         },
@@ -280,7 +280,7 @@
           "minimum": 0.0
         },
         "level_db": {
-          "description": "The level, dB (−80 = OFF … +15; 0 = unity, the −15 mark).",
+          "description": "The level, decibels (−80 = OFF … +15; 0 = unity, the −15 mark).",
           "type": "number",
           "format": "double"
         },

@@ -137,11 +137,11 @@ mod worker;
 #[cfg(test)]
 mod api_tests;
 pub mod body;
-pub use mix::{apply, aux_gain, fader_gain, fold, pan_law, send_live, sens_gain};
-pub use names::{after_inserts, group_ins_ret_flow, group_ins_send_flow, group_insert_module, group_send_flow, ins_ret_flow, ins_send_flow, insert_feed, insert_module, rack_out, send_flow};
+pub use mix::{apply, auxiliary_gain, fader_gain, fold, pan_law, send_live, sensitivity_to_gain};
+pub use names::{after_inserts, group_insert_return_flow, group_insert_send_flow, group_insert_module, group_send_flow, insert_return_flow, insert_send_flow, insert_feed, insert_module, rack_out, send_flow};
 pub use plugin::plug;
 
-use body::{ChSet, FadersPost, GroupSet};
+use body::{ChannelSet, FadersPost, GroupSet};
 use inserts::{link, Slot};
 use serde_json::{json, Map, Value};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -191,7 +191,7 @@ const RATE: u32 = 48000;
 /// The time constant of the gain ramps, in seconds. Why: a fader move must not click.
 const RAMP_SECONDS: f64 = 0.01;
 /// The three transmitters: flow id, label, channels. Why: the worker writes them, and GET and the devices list them.
-pub const OUTS: [(&str, &str, usize); 3] =
+pub const OUTPUTS: [(&str, &str, usize); 3] =
     [("wbs-faders-master", "FADERS MASTER", 2), ("wbs-faders-sub", "FADERS SUB 1-8", 8), ("wbs-faders-aux", "FADERS AUX 1-8", AUXILIARIES)];
 /// The number of SUB buses (SUB 1 … 8).
 pub const SUBS: usize = 8;
@@ -259,11 +259,11 @@ pub struct Strip {
     /// SENS, the input trim, decibels (`SENSITIVITY_RANGE`).
     pub sensitivity_decibels: f64,
     /// EQUALISER, COMPRESSOR switched in.
-    pub ins: [bool; 2],
+    pub inserts: [bool; 2],
     /// The INSERT point is in (after the COMPRESSOR, before the fader).
     pub point: bool,
     /// The label of the return while a signal comes back ("" if not).
-    pub ins_label: String,
+    pub insert_label: String,
     /// The fader, decibels (`FADER_RANGE`; 0 is unity, the bottom is off).
     pub level_decibels: f64,
     /// PAN: −1 left … +1 right.
@@ -308,9 +308,9 @@ impl Strip {
             // The EQUALISER is in from the start, between the router and the fader (user, 2026-12-10: "the EQs are inserted
             // between the router and the fader"). The IN key of the module is the bypass. The COMPRESSOR is out
             // (M466 … M466.4 are also in the COMPRESSOR rack).
-            ins: [true, false],
+            inserts: [true, false],
             point: false,
-            ins_label: String::new(),
+            insert_label: String::new(),
             level_decibels: 0.0,
             pan: 0.0,
             push: 0.0,
@@ -359,7 +359,7 @@ impl Strip {
         }
         for (auxiliary_index, send) in self.auxiliary_sends.iter().enumerate() {
             let send_point_gain = if send.before_fader { if self.on { 1.0 } else { 0.0 } } else { post_fader_gain };
-            coefficients[FIRST_AUXILIARY_COEFFICIENT + auxiliary_index] = if send.live() { aux_gain(send.level_decibels) * send_point_gain } else { 0.0 };
+            coefficients[FIRST_AUXILIARY_COEFFICIENT + auxiliary_index] = if send.live() { auxiliary_gain(send.level_decibels) * send_point_gain } else { 0.0 };
         }
         coefficients
     }
@@ -380,11 +380,11 @@ pub struct Group {
     /// The number of channels of the flow when it opened (0: not open).
     pub channels: usize,
     /// EQUALISER, COMPRESSOR switched in (on the folded stereo). Both are in from the start (their modules are the groups' own).
-    pub ins: [bool; 2],
+    pub inserts: [bool; 2],
     /// The INSERT point is in (after the COMPRESSOR, before the level).
     pub point: bool,
     /// The label of the return while a signal comes back ("" if not).
-    pub ins_label: String,
+    pub insert_label: String,
     /// The fader, decibels (`FADER_RANGE`; 0 is unity, the bottom is off).
     pub level_decibels: f64,
     /// The ON key.
@@ -404,7 +404,7 @@ pub struct Group {
 impl Group {
     /// Makes a sub-group with the defaults: no flow, 0 decibels, ON, M1 and M2, EQUALISER and COMPRESSOR in. Why: the rack starts so.
     pub fn new() -> Group {
-        Group { flow: String::new(), label: String::new(), channels: 0, ins: [true; 2], point: false, ins_label: String::new(), level_decibels: 0.0, on: true, master_1: true, master_2: true,
+        Group { flow: String::new(), label: String::new(), channels: 0, inserts: [true; 2], point: false, insert_label: String::new(), level_decibels: 0.0, on: true, master_1: true, master_2: true,
             auxiliary_sends: [AuxiliarySend { level_decibels: AUXILIARY_RANGE[0], before_fader: false, on: true }; AUXILIARIES], peak: Vec::new(), coefficients: [0.0; COEFFICIENT_COUNT] }
     }
     /// Gives the gain after the level: the level × ON. Why: the bus coefficients and the meter use it.
@@ -420,7 +420,7 @@ impl Group {
         coefficients[1] = if self.master_2 { post_level_gain } else { 0.0 };
         for (auxiliary_index, send) in self.auxiliary_sends.iter().enumerate() {
             let send_point_gain = if send.before_fader { if self.on { 1.0 } else { 0.0 } } else { post_level_gain };
-            coefficients[FIRST_AUXILIARY_COEFFICIENT + auxiliary_index] = if send.live() { aux_gain(send.level_decibels) * send_point_gain } else { 0.0 };
+            coefficients[FIRST_AUXILIARY_COEFFICIENT + auxiliary_index] = if send.live() { auxiliary_gain(send.level_decibels) * send_point_gain } else { 0.0 };
         }
         coefficients
     }
@@ -453,7 +453,7 @@ pub struct AuxiliaryMaster {
 impl AuxiliaryMaster {
     /// Gives the gain of the AUXILIARY master: the level × ON. Why: the worker ramps each AUXILIARY to it.
     pub fn gain(&self) -> f64 {
-        if self.on { aux_gain(self.level_decibels) } else { 0.0 }
+        if self.on { auxiliary_gain(self.level_decibels) } else { 0.0 }
     }
 }
 /// The AUXILIARY master at the start: 0 decibels, ON.
@@ -492,7 +492,7 @@ struct Rack {
     strips: Vec<Strip>,
     groups: Vec<Group>,
     bus_peak: [Vec<f32>; 3],
-    outs: [Option<Arc<MxlFlow>>; 3],
+    outputs: [Option<Arc<MxlFlow>>; 3],
     /// The summing outputs that the rack made on demand (SUB 1 … 8, AUXILIARY 1 … 8).
     summing_outputs: [Option<Arc<MxlFlow>>; SUMMING_OUTPUTS],
     /// The insert sends of each strip (EQUALISER, COMPRESSOR, INSERT), then of each sub-group (at STRIPS + the group index).
@@ -511,7 +511,7 @@ impl Rack {
     ///
     /// Why: `rack` starts with it, and the tests of the reply build their own rack with it.
     fn new() -> Rack {
-        Rack { auxiliary_masters: [AUXILIARY_MASTER_START; AUXILIARIES], group_control_amplifiers: [GROUP_CONTROL_AMPLIFIER_START; GROUP_CONTROL_AMPLIFIERS], auxiliary_gains: [1.0; AUXILIARIES], strips: (0..STRIPS).map(|_| Strip::new()).collect(), groups: (0..GROUPS).map(|_| Group::new()).collect(), bus_peak: Default::default(), outs: Default::default(), summing_outputs: Default::default(), sends: (0..STRIPS + GROUPS).map(|_| Default::default()).collect(), error: String::new() }
+        Rack { auxiliary_masters: [AUXILIARY_MASTER_START; AUXILIARIES], group_control_amplifiers: [GROUP_CONTROL_AMPLIFIER_START; GROUP_CONTROL_AMPLIFIERS], auxiliary_gains: [1.0; AUXILIARIES], strips: (0..STRIPS).map(|_| Strip::new()).collect(), groups: (0..GROUPS).map(|_| Group::new()).collect(), bus_peak: Default::default(), outputs: Default::default(), summing_outputs: Default::default(), sends: (0..STRIPS + GROUPS).map(|_| Default::default()).collect(), error: String::new() }
     }
 }
 
@@ -537,7 +537,7 @@ pub fn status() -> Value {
 
 /// Gives the typed reply of rack `state` (types.rs). Why: `status` serves it as JSON, and the tests check its JSON.
 fn reply(state: &Rack) -> types::Faders {
-    let auxiliary_replies = |sends: &[AuxiliarySend; AUXILIARIES]| sends.iter().map(|send| types::Aux { level_db: send.level_decibels, pre: send.before_fader, on: send.on }).collect::<Vec<_>>();
+    let auxiliary_replies = |sends: &[AuxiliarySend; AUXILIARIES]| sends.iter().map(|send| types::Auxiliary { level_decibels: send.level_decibels, before_fader: send.before_fader, on: send.on }).collect::<Vec<_>>();
     let channels = state
         .strips
         .iter()
@@ -546,23 +546,23 @@ fn reply(state: &Rack) -> types::Faders {
             let width = if stereo(strip_index) { 2 } else { 1 };
             let mut levels = peaks_in_decibels(&strip.peak);
             levels.resize(width, -120.0);
-            types::FaderCh {
-                ch: strip_index + 1, stereo: stereo(strip_index), flow: strip.flow.clone(), label: strip.label.clone(), sens_db: strip.sensitivity_decibels, filt: strip.ins[0], comp: strip.ins[1],
-                filt_module: insert_module(strip_index, 0), comp_module: insert_module(strip_index, 1), ins: strip.point, ins_send: ins_send_flow(strip_index), ins_ret: ins_ret_flow(strip_index), ins_label: strip.ins_label.clone(),
-                level_db: strip.level_decibels, pan: strip.pan, push: strip.push, pull: strip.pull, on: strip.on, solo: strip.solo, m1: strip.master_1, m2: strip.master_2, subs: strip.subs.to_vec(), gca: strip.group_control_amplifier, aux: auxiliary_replies(&strip.auxiliary_sends), dbfs: levels,
+            types::FaderChannel {
+                channel: strip_index + 1, stereo: stereo(strip_index), flow: strip.flow.clone(), label: strip.label.clone(), sensitivity_decibels: strip.sensitivity_decibels, equaliser: strip.inserts[0], compressor: strip.inserts[1],
+                equaliser_module: insert_module(strip_index, 0), compressor_module: insert_module(strip_index, 1), insert: strip.point, insert_send: insert_send_flow(strip_index), insert_return: insert_return_flow(strip_index), insert_label: strip.insert_label.clone(),
+                level_decibels: strip.level_decibels, pan: strip.pan, push: strip.push, pull: strip.pull, on: strip.on, solo: strip.solo, master_1: strip.master_1, master_2: strip.master_2, subs: strip.subs.to_vec(), gca: strip.group_control_amplifier, auxiliary_sends: auxiliary_replies(&strip.auxiliary_sends), dbfs: levels,
             }
         })
         .collect();
     let bus = |bus_index: usize| {
         let mut levels = peaks_in_decibels(&state.bus_peak[bus_index]);
-        levels.resize(OUTS[bus_index].2, -120.0);
-        types::Bus { flow: OUTS[bus_index].0.to_string(), dbfs: levels }
+        levels.resize(OUTPUTS[bus_index].2, -120.0);
+        types::Bus { flow: OUTPUTS[bus_index].0.to_string(), dbfs: levels }
     };
-    let outs = (0..SUMMING_OUTPUTS)
+    let summing_outputs = (0..SUMMING_OUTPUTS)
         .filter(|output_index| state.summing_outputs[*output_index].is_some())
         .map(|output_index| {
             let (flow, label) = summing_output(output_index);
-            types::SumOut { flow, label, bus: if output_index < SUBS { types::OutBus::Sub } else { types::OutBus::Aux }, n: if output_index < SUBS { output_index + 1 } else { output_index - SUBS + 1 } }
+            types::SumOut { flow, label, bus: if output_index < SUBS { types::OutBus::Sub } else { types::OutBus::Aux }, number: if output_index < SUBS { output_index + 1 } else { output_index - SUBS + 1 } }
         })
         .collect();
     let groups = state
@@ -574,18 +574,18 @@ fn reply(state: &Rack) -> types::Faders {
             levels.resize(if group.flow.is_empty() { 1 } else { group.channels.max(1) }, -120.0);
             types::Group {
                 group: group_index + 1, sub: group_index + 1, flow: group.flow.clone(), label: if group.flow.is_empty() { format!("SUB {}", group_index + 1) } else { group.label.clone() }, channels: if group.flow.is_empty() { 1 } else { group.channels },
-                filt: group.ins[0], comp: group.ins[1], filt_module: group_insert_module(group_index, 0), comp_module: group_insert_module(group_index, 1), ins: group.point, ins_send: group_ins_send_flow(group_index), ins_ret: group_ins_ret_flow(group_index), ins_label: group.ins_label.clone(),
-                level_db: group.level_decibels, on: group.on, m1: group.master_1, m2: group.master_2, aux: auxiliary_replies(&group.auxiliary_sends), dbfs: levels,
+                equaliser: group.inserts[0], compressor: group.inserts[1], equaliser_module: group_insert_module(group_index, 0), compressor_module: group_insert_module(group_index, 1), insert: group.point, insert_send: group_insert_send_flow(group_index), insert_return: group_insert_return_flow(group_index), insert_label: group.insert_label.clone(),
+                level_decibels: group.level_decibels, on: group.on, master_1: group.master_1, master_2: group.master_2, auxiliary_sends: auxiliary_replies(&group.auxiliary_sends), dbfs: levels,
             }
         })
         .collect();
-    let auxiliary_masters = state.auxiliary_masters.iter().zip(&TALK).map(|(master, talk)| types::AuxMaster { level_db: master.level_decibels, on: master.on, talk: talk.load(Ordering::Relaxed) }).collect();
-    let group_control_amplifiers = state.group_control_amplifiers.iter().enumerate().map(|(amplifier_index, amplifier)| types::Gca { gca: amplifier_index + 1, level_db: amplifier.level_decibels, on: amplifier.on, strips: state.strips.iter().enumerate().filter(|(_, strip)| strip.group_control_amplifier == amplifier_index + 1).map(|(strip_index, _)| strip_index + 1).collect() }).collect();
-    types::Faders { channels, groups, aux_masters: auxiliary_masters, gcas: group_control_amplifiers, buses: types::Buses { master: bus(0), sub: bus(1), aux: bus(2) }, outs, error: state.error.clone() }
+    let auxiliary_masters = state.auxiliary_masters.iter().zip(&TALK).map(|(master, talk)| types::AuxiliaryMaster { level_decibels: master.level_decibels, on: master.on, talk: talk.load(Ordering::Relaxed) }).collect();
+    let group_control_amplifiers = state.group_control_amplifiers.iter().enumerate().map(|(amplifier_index, amplifier)| types::Gca { gca: amplifier_index + 1, level_decibels: amplifier.level_decibels, on: amplifier.on, strips: state.strips.iter().enumerate().filter(|(_, strip)| strip.group_control_amplifier == amplifier_index + 1).map(|(strip_index, _)| strip_index + 1).collect() }).collect();
+    types::Faders { channels, groups, auxiliary_masters, group_control_amplifiers, buses: types::Buses { master: bus(0), sub: bus(1), auxiliary: bus(2) }, summing_outputs, error: state.error.clone() }
 }
 
 /// Gives the devices of the rack (GET /api/plugins): the 128 M470F channels, the eight M473 sub-groups, then the
-/// buses MASTER, SUB 1 … 8, AUXILIARY 1 … 8 (with its M479), then the eight M470G GCAs.
+/// buses MASTER, SUB 1 … 8, AUXILIARY 1 … 8 (with its M479), then the eight M470G group control amplifiers.
 ///
 /// Why: the host lists each device of each plugin. It is fast: it only reads the rack under its lock.
 pub fn devices() -> Vec<wbs_plugin::Device> {
@@ -602,10 +602,10 @@ fn devices_of(state: &Rack) -> Vec<wbs_plugin::Device> {
         let mut reads: Vec<String> = Vec::new();
         if !strip.flow.is_empty() {
             reads.push(strip.flow.clone());
-            reads.extend((0..2).filter(|insert_index| strip.ins[*insert_index]).map(|insert_index| rack_out(&insert_module(strip_index, insert_index))));
+            reads.extend((0..2).filter(|insert_index| strip.inserts[*insert_index]).map(|insert_index| rack_out(&insert_module(strip_index, insert_index))));
         }
         if strip.point {
-            reads.push(ins_ret_flow(strip_index));
+            reads.push(insert_return_flow(strip_index));
         }
         let id = format!("ch{}", strip_index + 1);
         listed.push(Device {
@@ -615,7 +615,7 @@ fn devices_of(state: &Rack) -> Vec<wbs_plugin::Device> {
             writes: sends(strip_index),
             reads,
             endpoints: endpoints_for(&id),
-            extra: json!({"level_db": strip.level_decibels, "pan": strip.pan, "solo": strip.solo, "m1": strip.master_1, "m2": strip.master_2, "subs": strip.subs, "filt": strip.ins[0], "comp": strip.ins[1], "ins": strip.point}),
+            extra: json!({"level_db": strip.level_decibels, "pan": strip.pan, "solo": strip.solo, "m1": strip.master_1, "m2": strip.master_2, "subs": strip.subs, "filt": strip.inserts[0], "comp": strip.inserts[1], "ins": strip.point}),
             id,
         });
     }
@@ -624,9 +624,9 @@ fn devices_of(state: &Rack) -> Vec<wbs_plugin::Device> {
         if !group.flow.is_empty() {
             reads.push(group.flow.clone());
         }
-        reads.extend((0..2).filter(|insert_index| group.ins[*insert_index]).map(|insert_index| rack_out(&group_insert_module(group_index, insert_index))));
+        reads.extend((0..2).filter(|insert_index| group.inserts[*insert_index]).map(|insert_index| rack_out(&group_insert_module(group_index, insert_index))));
         if group.point {
-            reads.push(group_ins_ret_flow(group_index));
+            reads.push(group_insert_return_flow(group_index));
         }
         let id = format!("sg{}", group_index + 1);
         listed.push(Device {
@@ -642,23 +642,23 @@ fn devices_of(state: &Rack) -> Vec<wbs_plugin::Device> {
     }
     listed.push(Device {
         id: "master".into(),
-        label: OUTS[0].1.into(),
+        label: OUTPUTS[0].1.into(),
         kind: "bus".into(),
-        on: state.outs[0].is_some(),
-        writes: vec![OUTS[0].0.into()],
+        on: state.outputs[0].is_some(),
+        writes: vec![OUTPUTS[0].0.into()],
         endpoints: endpoints_for("master"),
-        extra: json!({"channels": OUTS[0].2}),
+        extra: json!({"channels": OUTPUTS[0].2}),
         ..Default::default()
     });
     for output_index in 0..SUMMING_OUTPUTS {
         let (flow, label) = summing_output(output_index);
         let (bus, output_number) = if output_index < SUBS { (1, output_index + 1) } else { (2, output_index - SUBS + 1) };
-        let mut writes = vec![OUTS[bus].0.to_string()];
+        let mut writes = vec![OUTPUTS[bus].0.to_string()];
         if state.summing_outputs[output_index].is_some() {
             writes.push(flow.clone());
         }
         let id = if bus == 1 { format!("sub{output_number}") } else { format!("aux{output_number}") };
-        let mut device = Device { label, kind: "bus".into(), on: state.outs[bus].is_some(), writes, endpoints: endpoints_for(&id), extra: json!({"summing_out": flow, "open": state.summing_outputs[output_index].is_some()}), id, ..Default::default() };
+        let mut device = Device { label, kind: "bus".into(), on: state.outputs[bus].is_some(), writes, endpoints: endpoints_for(&id), extra: json!({"summing_out": flow, "open": state.summing_outputs[output_index].is_some()}), id, ..Default::default() };
         if bus == 2 {
             let master = state.auxiliary_masters[output_number - 1];
             device.on &= master.on;
@@ -681,10 +681,10 @@ fn devices_of(state: &Rack) -> Vec<wbs_plugin::Device> {
         let feeds = |bus: fn(&Strip) -> bool| on.iter().any(|strip_index| bus(&state.strips[*strip_index]));
         let mut writes: Vec<String> = Vec::new();
         if feeds(|strip| strip.master_1 || strip.master_2) {
-            writes.push(OUTS[0].0.into());
+            writes.push(OUTPUTS[0].0.into());
         }
         if feeds(|strip| strip.subs.contains(&true)) {
-            writes.push(OUTS[1].0.into());
+            writes.push(OUTPUTS[1].0.into());
         }
         let id = format!("gca{}", amplifier_index + 1);
         listed.push(Device {
@@ -706,7 +706,7 @@ fn devices_of(state: &Rack) -> Vec<wbs_plugin::Device> {
 ///
 /// Why: a strip or a sub-group must not take one of them (a loop). SUB n goes to M473 n directly, not over a flow.
 fn own_out(flow: &str) -> bool {
-    OUTS.iter().any(|output| output.0 == flow)
+    OUTPUTS.iter().any(|output| output.0 == flow)
         || (0..SUMMING_OUTPUTS).any(|output_index| summing_output(output_index).0 == flow)
         || (0..STRIPS).any(|strip_index| (0..INSERT_SLOTS).any(|slot| Slot::Strip(strip_index).send(slot) == flow))
         || (0..GROUPS).any(|group_index| (0..INSERT_SLOTS).any(|slot| Slot::Group(group_index).send(slot) == flow))
@@ -735,26 +735,26 @@ fn post_group(body: GroupSet) {
     {
         let mut state = lock(rack());
         let group = &mut state.groups[group_index];
-        if let Some(level) = body.level_db {
+        if let Some(level) = body.level_decibels {
             group.level_decibels = level;
         }
-        for (value, target) in [(body.on, &mut group.on), (body.m1, &mut group.master_1), (body.m2, &mut group.master_2)] {
+        for (value, target) in [(body.on, &mut group.on), (body.master_1, &mut group.master_1), (body.master_2, &mut group.master_2)] {
             if let Some(value) = value {
                 *target = value;
             }
         }
-        for (insert_index, switch) in [body.filt, body.comp].into_iter().enumerate() {
+        for (insert_index, switch) in [body.equaliser, body.compressor].into_iter().enumerate() {
             if let Some(on) = switch {
-                if group.ins[insert_index] != on {
-                    group.ins[insert_index] = on;
+                if group.inserts[insert_index] != on {
+                    group.inserts[insert_index] = on;
                     switched.push((insert_index, on));
                 }
             }
         }
-        if let Some(on) = body.ins {
+        if let Some(on) = body.insert {
             if group.point != on {
                 group.point = on;
-                group.ins_label.clear();
+                group.insert_label.clear();
                 switched.push((2, on));
             }
         }
@@ -780,9 +780,9 @@ fn post_group(body: GroupSet) {
 /// insert is wired or let go after the lock.
 ///
 /// Why: `post` sends each `ChSet` here.
-fn post_strip(body: ChSet) {
-    let strip_index = body.ch - 1;
-    let ins = [body.filt, body.comp, body.ins];
+fn post_strip(body: ChannelSet) {
+    let strip_index = body.channel - 1;
+    let inserts = [body.equaliser, body.compressor, body.insert];
     let mut state = lock(rack());
     let was: [bool; INSERT_SLOTS] = std::array::from_fn(|insert_index| Slot::Strip(strip_index).wired(&state, insert_index));
     let strip = &mut state.strips[strip_index];
@@ -794,24 +794,24 @@ fn post_strip(body: ChSet) {
             REVISION.fetch_add(1, Ordering::AcqRel);
         }
     }
-    if let Some(level) = body.level_db {
+    if let Some(level) = body.level_decibels {
         strip.level_decibels = level;
     }
-    if let Some(sensitivity) = body.sens_db {
+    if let Some(sensitivity) = body.sensitivity_decibels {
         strip.sensitivity_decibels = sensitivity;
     }
     let mut switched = false;
-    for (insert_index, switch) in ins.iter().enumerate() {
+    for (insert_index, switch) in inserts.iter().enumerate() {
         if let Some(on) = *switch {
-            let current = if insert_index < 2 { &mut strip.ins[insert_index] } else { &mut strip.point };
+            let current = if insert_index < 2 { &mut strip.inserts[insert_index] } else { &mut strip.point };
             if *current != on {
                 *current = on;
                 switched = true;
             }
         }
     }
-    if ins[2] == Some(false) {
-        strip.ins_label.clear();
+    if inserts[2] == Some(false) {
+        strip.insert_label.clear();
     }
     if switched {
         REVISION.fetch_add(1, Ordering::AcqRel);
@@ -821,7 +821,7 @@ fn post_strip(body: ChSet) {
             *target = value;
         }
     }
-    for (value, target) in [(body.on, &mut strip.on), (body.solo, &mut strip.solo), (body.m1, &mut strip.master_1), (body.m2, &mut strip.master_2)] {
+    for (value, target) in [(body.on, &mut strip.on), (body.solo, &mut strip.solo), (body.master_1, &mut strip.master_1), (body.master_2, &mut strip.master_2)] {
         if let Some(value) = value {
             *target = value;
         }
@@ -849,11 +849,11 @@ fn post_strip(body: ChSet) {
 pub fn post(body: &Map<String, Value>) -> Result<Value, String> {
     match body::parse(body)? {
         FadersPost::Group(setting) => post_group(setting),
-        FadersPost::GroupAux(setting) => apply_auxiliary_send(&mut lock(rack()).groups[setting.group - 1].auxiliary_sends[setting.aux - 1], setting.level_db, setting.pre, setting.on),
-        FadersPost::AuxMaster(setting) => {
+        FadersPost::GroupAuxiliary(setting) => apply_auxiliary_send(&mut lock(rack()).groups[setting.group - 1].auxiliary_sends[setting.auxiliary - 1], setting.level_decibels, setting.before_fader, setting.on),
+        FadersPost::AuxiliaryMaster(setting) => {
             let mut state = lock(rack());
-            let master = &mut state.auxiliary_masters[setting.aux_master - 1];
-            if let Some(level) = setting.level_db {
+            let master = &mut state.auxiliary_masters[setting.auxiliary_master - 1];
+            if let Some(level) = setting.level_decibels {
                 master.level_decibels = level;
             }
             if let Some(value) = setting.on {
@@ -863,15 +863,15 @@ pub fn post(body: &Map<String, Value>) -> Result<Value, String> {
         FadersPost::Gca(setting) => {
             let mut state = lock(rack());
             let amplifier = &mut state.group_control_amplifiers[setting.gca - 1];
-            if let Some(level) = setting.level_db {
+            if let Some(level) = setting.level_decibels {
                 amplifier.level_decibels = level;
             }
             if let Some(value) = setting.on {
                 amplifier.on = value;
             }
         }
-        FadersPost::ChAux(setting) => apply_auxiliary_send(&mut lock(rack()).strips[setting.ch - 1].auxiliary_sends[setting.aux - 1], setting.level_db, setting.pre, setting.on),
-        FadersPost::Ch(setting) => post_strip(setting),
+        FadersPost::ChannelAuxiliary(setting) => apply_auxiliary_send(&mut lock(rack()).strips[setting.channel - 1].auxiliary_sends[setting.auxiliary - 1], setting.level_decibels, setting.before_fader, setting.on),
+        FadersPost::Channel(setting) => post_strip(setting),
     }
     save();
     Ok(status())
@@ -909,7 +909,7 @@ mod tests {
     use super::*;
     use crate::store::{load_groups, load_into};
 
-    /// Checks that the devices list has the 128 channels, the 8 sub-groups, then MASTER, SUB 1 … 8, AUXILIARY 1 … 8 and the 8 GCAs.
+    /// Checks that the devices list has the 128 channels, the 8 sub-groups, then MASTER, SUB 1 … 8, AUXILIARY 1 … 8 and the 8 group control amplifiers.
     #[test]
     fn devices_channels_groups_buses() {
         let listed = devices();
@@ -939,9 +939,9 @@ mod tests {
             state.strips[strip_index].flow = "src-1".into();
         }
         let device = amplifier_device(&state, 2);
-        assert_eq!((device.on, device.reads, device.writes), (true, vec!["src-1".to_string()], vec![OUTS[0].0.to_string()]));
+        assert_eq!((device.on, device.reads, device.writes), (true, vec!["src-1".to_string()], vec![OUTPUTS[0].0.to_string()]));
         state.strips[4].subs[0] = true;
-        assert_eq!(amplifier_device(&state, 2).writes, [OUTS[0].0, OUTS[1].0]);
+        assert_eq!(amplifier_device(&state, 2).writes, [OUTPUTS[0].0, OUTPUTS[1].0]);
         state.group_control_amplifiers[1].on = false;
         assert!(!amplifier_device(&state, 2).on);
         assert!(amplifier_device(&state, 1).reads.is_empty(), "the other GCAs stay empty");
@@ -949,7 +949,7 @@ mod tests {
 
     /// Mixes one sample of strip `strip` onto new buses. Why: most tests need one sample only.
     fn run(strip: &Strip, left: f64, right: f64) -> [Vec<Vec<f64>>; 3] {
-        let mut buses: [Vec<Vec<f64>>; 3] = std::array::from_fn(|bus_index| vec![vec![0.0; 1]; OUTS[bus_index].2]);
+        let mut buses: [Vec<Vec<f64>>; 3] = std::array::from_fn(|bus_index| vec![vec![0.0; 1]; OUTPUTS[bus_index].2]);
         apply(&[left], &[right], &[strip.coefficients()], &mut buses);
         buses
     }
@@ -1067,7 +1067,7 @@ mod tests {
         second.subs[0] = true;
         let mix = |first: &Strip, second: &Strip| {
             let any_solo = first.solo || second.solo;
-            let mut buses: [Vec<Vec<f64>>; 3] = std::array::from_fn(|bus_index| vec![vec![0.0; 1]; OUTS[bus_index].2]);
+            let mut buses: [Vec<Vec<f64>>; 3] = std::array::from_fn(|bus_index| vec![vec![0.0; 1]; OUTPUTS[bus_index].2]);
             apply(&[1.0], &[1.0], &[first.coefficients_with(any_solo)], &mut buses);
             apply(&[0.5], &[0.5], &[second.coefficients_with(any_solo)], &mut buses);
             buses
@@ -1094,11 +1094,11 @@ mod tests {
         assert_eq!(strips[0].subs, [true, false, false, false, false, true, false, false], "six subs padded with off");
         assert!(strips[0].auxiliary_sends[0].on && strips[0].auxiliary_sends[0].before_fader && strips[0].auxiliary_sends[0].level_decibels == -6.0, "an aux without ON is on");
         assert_eq!(strips[1].flow, "", "a strip the file does not have stays new");
-        assert!(strips[0].sensitivity_decibels == 0.0 && strips[0].ins == [true, false], "an older file: SENS 0, EQ in, COMPRESSOR out");
-        assert_eq!(strips[1].ins, [true, false], "a new strip: EQ in");
+        assert!(strips[0].sensitivity_decibels == 0.0 && strips[0].inserts == [true, false], "an older file: SENS 0, EQ in, COMPRESSOR out");
+        assert_eq!(strips[1].inserts, [true, false], "a new strip: EQ in");
         let saved = serde_json::json!({"channels": [{"flow": "x", "filt": false, "comp": true}]});
         load_into(&saved, &mut strips);
-        assert_eq!(strips[0].ins, [false, true], "a saved switch is kept");
+        assert_eq!(strips[0].inserts, [false, true], "a saved switch is kept");
     }
 
     /// Checks that an older file gives both group inserts in, and that saved switches stay.
@@ -1108,12 +1108,12 @@ mod tests {
         let saved = serde_json::json!({"groups": [{"flow": "", "level_db": -3.0, "on": true, "m1": true, "m2": false}]});
         let mut groups = vec![Group::new(), Group::new()];
         load_groups(&saved, &mut groups);
-        assert_eq!(groups[0].ins, [true, true], "older file: EQ and COMPRESSOR in");
+        assert_eq!(groups[0].inserts, [true, true], "older file: EQ and COMPRESSOR in");
         assert!(groups[0].level_decibels == -3.0 && !groups[0].master_2);
-        assert_eq!(groups[1].ins, [true, true], "a new group: both in");
+        assert_eq!(groups[1].inserts, [true, true], "a new group: both in");
         let saved = serde_json::json!({"groups": [{"filt": false, "comp": false}, {"filt": true, "comp": false}]});
         load_groups(&saved, &mut groups);
-        assert_eq!((groups[0].ins, groups[1].ins), ([false, false], [true, false]), "saved switches kept");
+        assert_eq!((groups[0].inserts, groups[1].inserts), ([false, false], [true, false]), "saved switches kept");
     }
 
     /// Checks the insert modules of each strip and group, the send names, the order and the SENSITIVITY limits.
@@ -1167,9 +1167,9 @@ mod tests {
         }
         let all: std::collections::HashSet<String> = (0..STRIPS).flat_map(|strip_index| [insert_module(strip_index, 0), insert_module(strip_index, 1)]).chain((0..GROUPS).flat_map(|group_index| [group_insert_module(group_index, 0), group_insert_module(group_index, 1)])).collect();
         assert_eq!(all.len(), (STRIPS + GROUPS) * 2, "no module wired twice");
-        assert!((20.0 * sens_gain(6.0).log10() - 6.0).abs() < 1e-9);
-        assert!((20.0 * sens_gain(40.0).log10() - 20.0).abs() < 1e-9, "no more than +20");
-        assert!((20.0 * sens_gain(-40.0).log10() + 20.0).abs() < 1e-9, "no less than −20");
+        assert!((20.0 * sensitivity_to_gain(6.0).log10() - 6.0).abs() < 1e-9);
+        assert!((20.0 * sensitivity_to_gain(40.0).log10() - 20.0).abs() < 1e-9, "no more than +20");
+        assert!((20.0 * sensitivity_to_gain(-40.0).log10() + 20.0).abs() < 1e-9, "no less than −20");
     }
 
     /// Checks the INSERT point sends, returns, labels and widths, and their load from a file.
@@ -1177,16 +1177,16 @@ mod tests {
     fn the_insert_points() {
         // Strips: the send has the width of the strip, and comes back from "INS CH n" of the ROUTER.
         assert_eq!(Slot::Strip(0).send(2), "wbs-faders-ins-1");
-        assert_eq!(Slot::Strip(23).ret(2), "wbs-router-ins-ch-24");
+        assert_eq!(Slot::Strip(23).return_flow(2), "wbs-router-ins-ch-24");
         assert_eq!(Slot::Strip(2).label(2), "M470F CH 3 INSERT SEND");
         assert_eq!(Slot::Strip(0).channels(), 1);
         // Groups: 2 channels, back from "INS SG n".
         assert_eq!(Slot::Group(0).send(2), "wbs-faders-gins-1");
-        assert_eq!(Slot::Group(7).ret(2), "wbs-router-ins-sg-8");
+        assert_eq!(Slot::Group(7).return_flow(2), "wbs-router-ins-sg-8");
         assert_eq!(Slot::Group(4).label(2), "M473 SUB-GROUP 5 INSERT SEND");
         // The EQUALISER and COMPRESSOR returns are the outputs of the modules.
-        assert_eq!(Slot::Group(0).ret(0), "wbs-rack-m462b-31");
-        assert_eq!(Slot::Strip(8).ret(0), "wbs-rack-m462a-11");
+        assert_eq!(Slot::Group(0).return_flow(0), "wbs-rack-m462b-31");
+        assert_eq!(Slot::Strip(8).return_flow(0), "wbs-rack-m462a-11");
         assert!(own_out("wbs-faders-ins-24") && own_out("wbs-faders-gins-8") && !own_out("wbs-router-ins-ch-1"), "the sends are the rack's own");
         // Out at the start. An older file: out. A saved switch stays.
         assert!(!Strip::new().point && !Group::new().point);

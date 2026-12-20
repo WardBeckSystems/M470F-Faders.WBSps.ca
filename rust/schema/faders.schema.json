@@ -28,7 +28,7 @@
       }
     },
     "aux_masters": {
-      "description": "The four AUX masters (M479).",
+      "description": "The four auxiliary masters (M479).",
       "type": "array",
       "items": {
         "$ref": "#/definitions/AuxMaster"
@@ -97,19 +97,19 @@
           "type": "boolean"
         },
         "flow": {
-          "description": "The MXL flow of the channel (\"\" for none).",
+          "description": "The MXL (Media eXchange Layer) flow of the channel (\"\" for none).",
           "type": "string"
         },
         "label": {
           "type": "string"
         },
         "sens_db": {
-          "description": "The SENSITIVITY trim of the input, dB (−20 … +20).",
+          "description": "The SENSITIVITY trim of the input, decibels (−20 … +20).",
           "type": "number",
           "format": "double"
         },
         "filt": {
-          "description": "The EQ insert is in.",
+          "description": "The equaliser insert is in.",
           "type": "boolean"
         },
         "comp": {
@@ -117,7 +117,7 @@
           "type": "boolean"
         },
         "filt_module": {
-          "description": "The EQ module of the channel (M462B.11 …).",
+          "description": "The equaliser module of the channel (M462B.11 …).",
           "type": "string"
         },
         "comp_module": {
@@ -133,7 +133,7 @@
           "type": "string"
         },
         "ins_ret": {
-          "description": "The ROUTER return of the INSERT point (INS CH n).",
+          "description": "The ROUTER return of the INSERT point (`INS CH n`).",
           "type": "string"
         },
         "ins_label": {
@@ -141,7 +141,7 @@
           "type": "string"
         },
         "level_db": {
-          "description": "The fader, dB (−80 = OFF … +15; 0 = unity, the −15 mark).",
+          "description": "The fader, decibels (−80 = OFF … +15; 0 = unity, the −15 mark).",
           "type": "number",
           "format": "double"
         },
@@ -161,7 +161,7 @@
           "format": "double"
         },
         "on": {
-          "description": "CH ON.",
+          "description": "Channel ON.",
           "type": "boolean"
         },
         "solo": {
@@ -184,13 +184,13 @@
           }
         },
         "gca": {
-          "description": "The GCA the strip is on: 1 … 8, 0 for none.",
+          "description": "The GCA (Group Control Amplifier) the strip is on: 1 … 8, 0 for none.",
           "type": "integer",
           "format": "uint",
           "minimum": 0.0
         },
         "aux": {
-          "description": "AUX 1 … 4.",
+          "description": "Auxiliary 1 … 4.",
           "type": "array",
           "items": {
             "$ref": "#/definitions/Aux"
@@ -207,7 +207,7 @@
       }
     },
     "Aux": {
-      "description": "One AUX send of a strip or a sub-group. Why: the AUX keys and knobs of the M470A and the M473 draw from it.",
+      "description": "One auxiliary send of a strip or a sub-group. Why: the auxiliary keys and knobs of the M470A and the M473 draw from it.",
       "type": "object",
       "required": [
         "level_db",
@@ -216,12 +216,12 @@
       ],
       "properties": {
         "level_db": {
-          "description": "The send level, dB (−60 = OFF … +10).",
+          "description": "The send level, decibels (−60 = OFF … +10).",
           "type": "number",
           "format": "double"
         },
         "pre": {
-          "description": "PRE: before the fader (still × CH ON).",
+          "description": "PRE: before the fader (still × channel ON).",
           "type": "boolean"
         },
         "on": {
@@ -231,7 +231,7 @@
       }
     },
     "Group": {
-      "description": "One M473 sub-group: a flow of any width, its level and ON onto M1 / M2 (folded to stereo) and the four AUX. Why: the SUMMING tab draws it.",
+      "description": "One M473 sub-group: a flow of any width, its level and ON onto M1 / M2 (folded to stereo) and the four auxiliary sends. Why: the SUMMING tab draws it.",
       "type": "object",
       "required": [
         "aux",
@@ -281,7 +281,7 @@
           "minimum": 0.0
         },
         "filt": {
-          "description": "The EQ insert is in (M462B.31 …).",
+          "description": "The equaliser insert is in (M462B.31 …).",
           "type": "boolean"
         },
         "comp": {
@@ -302,7 +302,7 @@
           "type": "string"
         },
         "ins_ret": {
-          "description": "The ROUTER return of the INSERT point (INS SG n).",
+          "description": "The ROUTER return of the INSERT point (`INS SG n`).",
           "type": "string"
         },
         "ins_label": {
@@ -310,7 +310,7 @@
           "type": "string"
         },
         "level_db": {
-          "description": "The LEVEL, dB.",
+          "description": "The LEVEL, decibels.",
           "type": "number",
           "format": "double"
         },
@@ -324,7 +324,7 @@
           "type": "boolean"
         },
         "aux": {
-          "description": "AUX 1 … 4.",
+          "description": "Auxiliary 1 … 4.",
           "type": "array",
           "items": {
             "$ref": "#/definitions/Aux"
@@ -341,7 +341,7 @@
       }
     },
     "AuxMaster": {
-      "description": "An AUX master (M479). Why: the M479 face draws from it.",
+      "description": "An auxiliary master (M479). Why: the M479 face draws from it.",
       "type": "object",
       "required": [
         "level_db",
@@ -350,7 +350,7 @@
       ],
       "properties": {
         "level_db": {
-          "description": "The level, dB (−60 = OFF … +10).",
+          "description": "The level, decibels (−60 = OFF … +10).",
           "type": "number",
           "format": "double"
         },
@@ -358,7 +358,7 @@
           "type": "boolean"
         },
         "talk": {
-          "description": "The INTERCOM talk into this AUX (wbs-coms-aux<n>) is read now.",
+          "description": "The INTERCOM talk into this auxiliary (wbs-coms-aux<n>) is read now.",
           "type": "boolean"
         }
       }
@@ -380,7 +380,7 @@
           "minimum": 0.0
         },
         "level_db": {
-          "description": "The level, dB (−80 = OFF … +15; 0 = unity, the −15 mark).",
+          "description": "The level, decibels (−80 = OFF … +15; 0 = unity, the −15 mark).",
           "type": "number",
           "format": "double"
         },
@@ -399,7 +399,7 @@
       }
     },
     "Buses": {
-      "description": "The three transmitters of the rack. Why: GET gives MASTER, SUB and AUX by name.",
+      "description": "The three transmitters of the rack. Why: GET gives MASTER, SUB and auxiliary by name.",
       "type": "object",
       "required": [
         "aux",
@@ -474,7 +474,7 @@
           "$ref": "#/definitions/OutBus"
         },
         "n": {
-          "description": "SUB n or AUX n.",
+          "description": "SUB n or auxiliary n.",
           "type": "integer",
           "format": "uint",
           "minimum": 0.0
@@ -482,7 +482,7 @@
       }
     },
     "OutBus": {
-      "description": "The bus of a summing output. Why: the face tells SUB n from AUX n.",
+      "description": "The bus of a summing output. Why: the face tells SUB n from auxiliary n.",
       "type": "string",
       "enum": [
         "sub",

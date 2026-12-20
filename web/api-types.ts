@@ -12,7 +12,7 @@ export interface Faders {
   channels: FaderCh[];
   /** The eight M473 sub-groups. */
   groups: Group[];
-  /** The four AUX masters (M479). */
+  /** The four auxiliary masters (M479). */
   aux_masters: AuxMaster[];
   /** The eight GCA masters (M470G). */
   gcas: Gca[];
@@ -27,16 +27,16 @@ export interface FaderCh {
   /** The channel number, 1 … 128. */
   ch: number;
   stereo: boolean;
-  /** The MXL flow of the channel ("" for none). */
+  /** The MXL (Media eXchange Layer) flow of the channel ("" for none). */
   flow: string;
   label: string;
-  /** The SENSITIVITY trim of the input, dB (−20 … +20). */
+  /** The SENSITIVITY trim of the input, decibels (−20 … +20). */
   sens_db: number;
-  /** The EQ insert is in. */
+  /** The equaliser insert is in. */
   filt: boolean;
   /** The COMPRESSOR insert is in. */
   comp: boolean;
-  /** The EQ module of the channel (M462B.11 …). */
+  /** The equaliser module of the channel (M462B.11 …). */
   filt_module: string;
   /** The COMPRESSOR module of the channel (M466 …). */
   comp_module: string;
@@ -44,11 +44,11 @@ export interface FaderCh {
   ins: boolean;
   /** The flow of the INSERT send. */
   ins_send: string;
-  /** The ROUTER return of the INSERT point (INS CH n). */
+  /** The ROUTER return of the INSERT point (`INS CH n`). */
   ins_ret: string;
   /** What comes back on the INSERT return ("" for nothing). */
   ins_label: string;
-  /** The fader, dB (−80 = OFF … +15; 0 = unity, the −15 mark). */
+  /** The fader, decibels (−80 = OFF … +15; 0 = unity, the −15 mark). */
   level_db: number;
   /** PAN: −1 left … +1 right. */
   pan: number;
@@ -56,7 +56,7 @@ export interface FaderCh {
   push: number;
   /** PICK, the height (the field is still `pull`): −1 down … +1 up. */
   pull: number;
-  /** CH ON. */
+  /** Channel ON. */
   on: boolean;
   /** SOLO in place. */
   solo: boolean;
@@ -66,25 +66,25 @@ export interface FaderCh {
   m2: boolean;
   /** SUB 1 … 8. */
   subs: boolean[];
-  /** The GCA the strip is on: 1 … 8, 0 for none. */
+  /** The GCA (Group Control Amplifier) the strip is on: 1 … 8, 0 for none. */
   gca: number;
-  /** AUX 1 … 4. */
+  /** Auxiliary 1 … 4. */
   aux: Aux[];
   /** The peak of each channel of the strip, dBFS (−120 for silence). */
   dbfs: number[];
 }
 
-/** One AUX send of a strip or a sub-group. Why: the AUX keys and knobs of the M470A and the M473 draw from it. */
+/** One auxiliary send of a strip or a sub-group. Why: the auxiliary keys and knobs of the M470A and the M473 draw from it. */
 export interface Aux {
-  /** The send level, dB (−60 = OFF … +10). */
+  /** The send level, decibels (−60 = OFF … +10). */
   level_db: number;
-  /** PRE: before the fader (still × CH ON). */
+  /** PRE: before the fader (still × channel ON). */
   pre: boolean;
   /** The ON key of the send (off = silent). */
   on: boolean;
 }
 
-/** One M473 sub-group: a flow of any width, its level and ON onto M1 / M2 (folded to stereo) and the four AUX. Why: the SUMMING tab draws it. */
+/** One M473 sub-group: a flow of any width, its level and ON onto M1 / M2 (folded to stereo) and the four auxiliary sends. Why: the SUMMING tab draws it. */
 export interface Group {
   /** The sub-group number, 1 … 8. */
   group: number;
@@ -95,7 +95,7 @@ export interface Group {
   label: string;
   /** The number of channels of the flow (1 without a flow). */
   channels: number;
-  /** The EQ insert is in (M462B.31 …). */
+  /** The equaliser insert is in (M462B.31 …). */
   filt: boolean;
   /** The COMPRESSOR insert is in (M466.31 …). */
   comp: boolean;
@@ -104,27 +104,27 @@ export interface Group {
   /** The INSERT point is in. */
   ins: boolean;
   ins_send: string;
-  /** The ROUTER return of the INSERT point (INS SG n). */
+  /** The ROUTER return of the INSERT point (`INS SG n`). */
   ins_ret: string;
   /** What comes back on the INSERT return ("" for nothing). */
   ins_label: string;
-  /** The LEVEL, dB. */
+  /** The LEVEL, decibels. */
   level_db: number;
   on: boolean;
   m1: boolean;
   m2: boolean;
-  /** AUX 1 … 4. */
+  /** Auxiliary 1 … 4. */
   aux: Aux[];
   /** The peak of each channel, dBFS. */
   dbfs: number[];
 }
 
-/** An AUX master (M479). Why: the M479 face draws from it. */
+/** An auxiliary master (M479). Why: the M479 face draws from it. */
 export interface AuxMaster {
-  /** The level, dB (−60 = OFF … +10). */
+  /** The level, decibels (−60 = OFF … +10). */
   level_db: number;
   on: boolean;
-  /** The INTERCOM talk into this AUX (wbs-coms-aux<n>) is read now. */
+  /** The INTERCOM talk into this auxiliary (wbs-coms-aux<n>) is read now. */
   talk: boolean;
 }
 
@@ -132,14 +132,14 @@ export interface AuxMaster {
 export interface Gca {
   /** The GCA number, 1 … 8. */
   gca: number;
-  /** The level, dB (−80 = OFF … +15; 0 = unity, the −15 mark). */
+  /** The level, decibels (−80 = OFF … +15; 0 = unity, the −15 mark). */
   level_db: number;
   on: boolean;
   /** The strips on it, 1 … 128. */
   strips: number[];
 }
 
-/** The three transmitters of the rack. Why: GET gives MASTER, SUB and AUX by name. */
+/** The three transmitters of the rack. Why: GET gives MASTER, SUB and auxiliary by name. */
 export interface Buses {
   /** wbs-faders-master, 2 channels. */
   master: Bus;
@@ -161,23 +161,23 @@ export interface SumOut {
   flow: string;
   label: string;
   bus: OutBus;
-  /** SUB n or AUX n. */
+  /** SUB n or auxiliary n. */
   n: number;
 }
 
-/** The bus of a summing output. Why: the face tells SUB n from AUX n. */
+/** The bus of a summing output. Why: the face tells SUB n from auxiliary n. */
 export type OutBus = "sub" | "aux";
 
-/** The POST /api/faders body: one strip, one send of a strip, one sub-group, one send of a sub-group or one AUX master. Why: `post` applies exactly one of them; `group` wins over `aux_master`, and that over `ch`. */
+/** The POST /api/faders body: one strip, one send of a strip, one sub-group, one send of a sub-group or one auxiliary master. Why: `post` applies exactly one of them; `group` wins over `aux_master`, and that over `ch`. */
 export type FadersPost = ChSet | ChAuxSet | GroupSet | GroupAuxSet | AuxMasterSet | GcaSet;
 
 /** A change to one M470F strip: `ch` and the keys that change. Why: the M470F keys, knobs and fader send it. */
 export interface ChSet {
   /** The channel number, 1 … 128. */
   ch: number;
-  /** The MXL flow of the channel ("" for none). It cannot be an output of the rack. */
+  /** The MXL (Media eXchange Layer) flow of the channel ("" for none). It cannot be an output of the rack. */
   flow?: string;
-  /** The fader, dB (−80 = OFF … +15; 0 = unity, the −15 mark). */
+  /** The fader, decibels (−80 = OFF … +15; 0 = unity, the −15 mark). */
   level_db?: number;
   /** PAN: −1 left … +1 right. */
   pan?: number;
@@ -185,15 +185,15 @@ export interface ChSet {
   push?: number;
   /** PICK, the height (the key is still `pull`): −1 down … +1 up. */
   pull?: number;
-  /** The SENSITIVITY trim, dB (−20 … +20). */
+  /** The SENSITIVITY trim, decibels (−20 … +20). */
   sens_db?: number;
-  /** The EQ insert in or out. */
+  /** The equaliser insert in or out. */
   filt?: boolean;
   /** The COMPRESSOR insert in or out. */
   comp?: boolean;
   /** The INSERT point in or out. */
   ins?: boolean;
-  /** CH ON. */
+  /** Channel ON. */
   on?: boolean;
   /** SOLO in place. */
   solo?: boolean;
@@ -203,20 +203,20 @@ export interface ChSet {
   m2?: boolean;
   /** The SUB assigns. */
   subs?: SubsSet;
-  /** The GCA of the strip: 1 … 8, 0 for none. */
+  /** The GCA (Group Control Amplifier) of the strip: 1 … 8, 0 for none. */
   gca?: number;
 }
 
 /** The SUB assigns of a strip in a POST. Why: the face sends all eight; the parameter registry sets one at a time. */
 export type SubsSet = boolean[] | Record<string, boolean>;
 
-/** A change to one AUX send of a strip: `ch`, `aux` and the keys that change. Why: the M470A of the strip sends it. */
+/** A change to one auxiliary send of a strip: `ch`, `aux` and the keys that change. Why: the M470A of the strip sends it. */
 export interface ChAuxSet {
   /** The channel number, 1 … 128. */
   ch: number;
-  /** AUX 1 … 8. */
+  /** Auxiliary 1 … 8. */
   aux: number;
-  /** The send level, dB (−60 = OFF … +10). */
+  /** The send level, decibels (−60 = OFF … +10). */
   level_db?: number;
   /** PRE: before the fader. */
   pre?: boolean;
@@ -230,12 +230,12 @@ export interface GroupSet {
   group: number;
   /** The flow added beside the SUB bus ("" for none). It cannot be an output of the rack. */
   flow?: string;
-  /** The LEVEL, dB (−80 = OFF … +15; 0 = unity, the −15 mark). */
+  /** The LEVEL, decibels (−80 = OFF … +15; 0 = unity, the −15 mark). */
   level_db?: number;
   on?: boolean;
   m1?: boolean;
   m2?: boolean;
-  /** The EQ insert in or out. */
+  /** The equaliser insert in or out. */
   filt?: boolean;
   /** The COMPRESSOR insert in or out. */
   comp?: boolean;
@@ -243,13 +243,13 @@ export interface GroupSet {
   ins?: boolean;
 }
 
-/** A change to one AUX send of a sub-group: `group`, `aux` and the keys that change. Why: the M473 AUX keys send it. */
+/** A change to one auxiliary send of a sub-group: `group`, `aux` and the keys that change. Why: the M473 auxiliary keys send it. */
 export interface GroupAuxSet {
   /** The sub-group number, 1 … 8. */
   group: number;
-  /** AUX 1 … 8. */
+  /** Auxiliary 1 … 8. */
   aux: number;
-  /** The send level, dB (−60 = OFF … +10). */
+  /** The send level, decibels (−60 = OFF … +10). */
   level_db?: number;
   /** PRE: before the fader. */
   pre?: boolean;
@@ -257,11 +257,11 @@ export interface GroupAuxSet {
   on?: boolean;
 }
 
-/** A change to one AUX master (M479): `aux_master` 1 … 8 and the keys that change. Why: the M479 face sends it. */
+/** A change to one auxiliary master (M479): `aux_master` 1 … 8 and the keys that change. Why: the M479 face sends it. */
 export interface AuxMasterSet {
-  /** AUX 1 … 8. */
+  /** Auxiliary 1 … 8. */
   aux_master: number;
-  /** The level, dB (−60 = OFF … +10). */
+  /** The level, decibels (−60 = OFF … +10). */
   level_db?: number;
   on?: boolean;
 }
@@ -270,7 +270,7 @@ export interface AuxMasterSet {
 export interface GcaSet {
   /** GCA 1 … 8. */
   gca: number;
-  /** The level, dB (−80 = OFF … +15; 0 = unity, the −15 mark). */
+  /** The level, decibels (−80 = OFF … +15; 0 = unity, the −15 mark). */
   level_db?: number;
   on?: boolean;
 }
