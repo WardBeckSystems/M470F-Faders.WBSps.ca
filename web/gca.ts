@@ -1,6 +1,6 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * The GCA rack (SUMMING ▸ GCA): eight M470G GCA masters.
+ * The GCA (Group Control Amplifier) rack (SUMMING ▸ GCA): eight M470G GCA masters.
  *
  * Why: the user asked for it (user, 2026-12-13: "this is assigning it to a GCA.... there should be 8 GCA to start. it
  * then should assing to a new moguile that is in the Summing tab. the summing tab need s a new group called GCA. this
@@ -20,84 +20,84 @@ import { onState } from '../../src/state/statebase';
 import { faders, faderDecibels, faderPosition, faderMark } from './faders';
 import { esc, pgPos, MF_SCALE, dB, chName } from './M470F';
 
-/** The number of GCA masters (the TAP's GCAS). */
-export const GCAS = 8;
-/** The names of the GCAs on their tapes, kept in this browser (in the .WBS too). */
+/** The number of GCA masters (the TAP's group control amplifiers). */
+export const GROUP_CONTROL_AMPLIFIERS = 8;
+/** The names of the group control amplifiers on their tapes, kept in this browser (in the .WBS too). */
 export const gcaNames = tapeStore('xtm.gca');
 /** Gives the name of GCA `n`: its tape, or GCA n. */
-export const gcaName = (n: number) => gcaNames.text[String(n)] || `GCA ${n}`;
+export const gcaName = (amplifierNumber: number) => gcaNames.text[String(amplifierNumber)] || `GCA ${amplifierNumber}`;
 
-/** Gives the HTML of the M470G of GCA n. */
-export function m470gHtml(n: number): string {
-  const g = faders.gca(n);
-  const chs = g.strips.length
-    ? g.strips.map((c) => `<button type="button" class="wbs-key gca-ch active" data-gca-off="${c}" title="${esc(`${chName(c)} is on ${gcaName(n)}: push to take it off`)}">${c}</button>`).join('')
+/** Gives the HTML (HyperText Markup Language) of the M470G of GCA n. */
+export function m470gHtml(amplifierNumber: number): string {
+  const amplifier = faders.gca(amplifierNumber);
+  const strips = amplifier.strips.length
+    ? amplifier.strips.map((stripNumber) => `<button type="button" class="wbs-key gca-ch active" data-gca-off="${stripNumber}" title="${esc(`${chName(stripNumber)} is on ${gcaName(amplifierNumber)}: push to take it off`)}">${stripNumber}</button>`).join('')
     : '<span class="gca-none">NO CHANNELS</span>';
-  return `<section class="wbs-mod mf-mod sg-mod gca-mod${faders.online ? '' : ' ir-idle'}" data-gca-mod="${n}" aria-label="${esc(`M470G GCA ${n}`)}">
+  return `<section class="wbs-mod mf-mod sg-mod gca-mod${faders.online ? '' : ' ir-idle'}" data-gca-mod="${amplifierNumber}" aria-label="${esc(`M470G GCA ${amplifierNumber}`)}">
     <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M470G</span></div>
     <div class="mf-page gca-page">
       <div class="mf-foot-keys sg-top">
-        <button type="button" class="wr-chon mf-on${g.on ? ' lit' : ''}" data-gca-key="on" aria-pressed="${g.on}" title="ON: off mutes every strip on this GCA"${faders.online ? '' : ' disabled'}><span>ON</span></button>
+        <button type="button" class="wr-chon mf-on${amplifier.on ? ' lit' : ''}" data-gca-key="on" aria-pressed="${amplifier.on}" title="ON: off mutes every strip on this GCA"${faders.online ? '' : ' disabled'}><span>ON</span></button>
       </div>
-      <div class="gca-chs" title="The strips on this GCA (the GCA key of each M470F / M470R)">${chs}</div>
+      <div class="gca-chs" title="The strips on this GCA (the GCA key of each M470F / M470R)">${strips}</div>
       <div class="mf-fm gca-fm">
-        <div class="pgf mf-pg"${pgCapAttr(gcaNames.col[String(n)])} style="--pos:${pgPos(g.level_db)}">${MF_SCALE}<i class="pgf-slot" aria-hidden="true"></i>${PG_CAP}
-          <input type="range" class="pgf-range" data-gca="lvl" min="0" max="1" step="0.001" value="${pgPos(g.level_db).toFixed(3)}" aria-label="${esc(`GCA ${n} level`)}" title="${esc(`GCA ${n} ${faderMark(g.level_db)} (bottom = off; Ctrl + click or double-click: −15, unity)`)}"${faders.online ? '' : ' disabled'}></div>
+        <div class="pgf mf-pg"${pgCapAttr(gcaNames.col[String(amplifierNumber)])} style="--pos:${pgPos(amplifier.level_db)}">${MF_SCALE}<i class="pgf-slot" aria-hidden="true"></i>${PG_CAP}
+          <input type="range" class="pgf-range" data-gca="lvl" min="0" max="1" step="0.001" value="${pgPos(amplifier.level_db).toFixed(3)}" aria-label="${esc(`GCA ${amplifierNumber} level`)}" title="${esc(`GCA ${amplifierNumber} ${faderMark(amplifier.level_db)} (bottom = off; Ctrl + click or double-click: −15, unity)`)}"${faders.online ? '' : ' disabled'}></div>
       </div>
     </div>
-    ${maskingTape(gcaNames, String(n), `GCA ${n}`, { cls: 'mf-name', attrs: ` data-gca-name="${n}"` })}
-    <div class="wbs-mod-does">GCA ${n}</div>
+    ${maskingTape(gcaNames, String(amplifierNumber), `GCA ${amplifierNumber}`, { cls: 'mf-name', attrs: ` data-gca-name="${amplifierNumber}"` })}
+    <div class="wbs-mod-does">GCA ${amplifierNumber}</div>
   </section>`;
 }
 
-/** The GCA rack view. Why: the XTM mounts one view for each rack. */
+/** The GCA rack view. Why: the XTM (Ward-Beck XTM console) mounts one view for each rack. */
 export class GcaView {
   private held = false;
   private owed = false;
   private last = new Map<string, number>();
-  constructor(private el: HTMLElement) {}
+  constructor(private element: HTMLElement) {}
 
   build(): this {
     faders.onChange(() => this.render());
-    faders.watch(this.el);
-    onState((k) => /^xtm\.(faders|gca)|names/.test(k), () => this.render());
+    faders.watch(this.element);
+    onState((storageKey) => /^xtm\.(faders|gca)|names/.test(storageKey), () => this.render());
     this.render();
-    this.el.addEventListener('input', (e) => { const r = (e.target as HTMLElement).closest<HTMLInputElement>('input[data-gca]'); if (r) this.send(r, false); });
-    this.el.addEventListener('change', (e) => { const r = (e.target as HTMLElement).closest<HTMLInputElement>('input[data-gca]'); if (r) this.send(r, true); });
-    this.el.addEventListener('pointerdown', (e) => { if ((e.target as HTMLElement).closest('input[data-gca]')) this.held = true; });
-    for (const ev of ['pointerup', 'pointercancel'] as const) window.addEventListener(ev, () => { if (this.held) { this.held = false; if (this.owed) this.render(); } });
-    this.el.addEventListener('dblclick', (e) => {
-      const r = (e.target as HTMLElement).closest<HTMLInputElement>('input[data-gca]');
-      if (r) { r.value = String(faderPosition(0)); this.send(r, true); }
+    this.element.addEventListener('input', (inputEvent) => { const slider = (inputEvent.target as HTMLElement).closest<HTMLInputElement>('input[data-gca]'); if (slider) this.send(slider, false); });
+    this.element.addEventListener('change', (changeEvent) => { const slider = (changeEvent.target as HTMLElement).closest<HTMLInputElement>('input[data-gca]'); if (slider) this.send(slider, true); });
+    this.element.addEventListener('pointerdown', (pointerEvent) => { if ((pointerEvent.target as HTMLElement).closest('input[data-gca]')) this.held = true; });
+    for (const eventName of ['pointerup', 'pointercancel'] as const) window.addEventListener(eventName, () => { if (this.held) { this.held = false; if (this.owed) this.render(); } });
+    this.element.addEventListener('dblclick', (doubleClick) => {
+      const slider = (doubleClick.target as HTMLElement).closest<HTMLInputElement>('input[data-gca]');
+      if (slider) { slider.value = String(faderPosition(0)); this.send(slider, true); }
     });
-    this.el.addEventListener('click', (e) => {
-      const nm = (e.target as HTMLElement).closest<HTMLElement>('.mf-name[data-mtape]');
-      if (nm) { e.stopPropagation(); editTape(nm, gcaNames, () => this.render(), 16); return; }
-      const mod = (e.target as HTMLElement).closest<HTMLElement>('[data-gca-mod]');
-      if (!mod || !faders.online) return;
-      const n = +mod.dataset.gcaMod!;
-      const off = (e.target as HTMLElement).closest<HTMLElement>('[data-gca-off]');
+    this.element.addEventListener('click', (clickEvent) => {
+      const nameTape = (clickEvent.target as HTMLElement).closest<HTMLElement>('.mf-name[data-mtape]');
+      if (nameTape) { clickEvent.stopPropagation(); editTape(nameTape, gcaNames, () => this.render(), 16); return; }
+      const module = (clickEvent.target as HTMLElement).closest<HTMLElement>('[data-gca-mod]');
+      if (!module || !faders.online) return;
+      const amplifierNumber = +module.dataset.gcaMod!;
+      const off = (clickEvent.target as HTMLElement).closest<HTMLElement>('[data-gca-off]');
       if (off) { faders.set({ ch: +off.dataset.gcaOff!, gca: 0 }); this.render(); return; }
-      if ((e.target as HTMLElement).closest('[data-gca-key="on"]')) { faders.set({ gca: n, on: !faders.gca(n).on }); this.render(); }
+      if ((clickEvent.target as HTMLElement).closest('[data-gca-key="on"]')) { faders.set({ gca: amplifierNumber, on: !faders.gca(amplifierNumber).on }); this.render(); }
     });
-    shownFrames(this.el, () => {});
+    shownFrames(this.element, () => {});
     return this;
   }
 
-  /** Moves the fader at once and sends approx. 15 times a second (and on release). */
-  private send(r: HTMLInputElement, now: boolean): void {
-    const n = +r.closest<HTMLElement>('[data-gca-mod]')!.dataset.gcaMod!;
-    r.closest<HTMLElement>('.pgf')?.style.setProperty('--pos', r.value);
-    const t = performance.now();
-    if (!now && t - (this.last.get(String(n)) ?? 0) < 66) return;
-    this.last.set(String(n), t);
-    faders.set({ gca: n, level_db: faderDecibels(+r.value) });
+  /** Moves the fader at once and sends about 15 times a second (and on release). */
+  private send(slider: HTMLInputElement, now: boolean): void {
+    const amplifierNumber = +slider.closest<HTMLElement>('[data-gca-mod]')!.dataset.gcaMod!;
+    slider.closest<HTMLElement>('.pgf')?.style.setProperty('--pos', slider.value);
+    const time = performance.now();
+    if (!now && time - (this.last.get(String(amplifierNumber)) ?? 0) < 66) return;
+    this.last.set(String(amplifierNumber), time);
+    faders.set({ gca: amplifierNumber, level_db: faderDecibels(+slider.value) });
   }
 
   private render(): void {
     installPgDefs();
-    if (this.held || tapeBusy(this.el)) { this.owed = true; return; }
+    if (this.held || tapeBusy(this.element)) { this.owed = true; return; }
     this.owed = false;
-    patchRack(this.el, `<div class="wbs-bay mf-bay sg-bay gca-bay">${Array.from({ length: GCAS }, (_, i) => m470gHtml(i + 1)).join('')}</div>`);
+    patchRack(this.element, `<div class="wbs-bay mf-bay sg-bay gca-bay">${Array.from({ length: GROUP_CONTROL_AMPLIFIERS }, (_, amplifierIndex) => m470gHtml(amplifierIndex + 1)).join('')}</div>`);
   }
 }

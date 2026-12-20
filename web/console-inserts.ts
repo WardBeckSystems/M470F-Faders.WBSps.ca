@@ -6,118 +6,118 @@
  * Why a separate file: these racks show the faces of the FILTERS and COMPRESSOR racks, at the copies of the console.
  * src/app.ts mounts ConsoleEqView and SummingFxView.
  *
- * - CONSOLE EQ (user, 2026-12-10: "a rack of M462B for channels 1-8, M462A for 9-16, then … M462 for 17-24", "the EQs
- *   are inserted between the router and the fader"): sixteen racks of eight, the EQ insert of CH n. Module k of bank b
- *   is <model>.<11 + k>: M462B.11 … M462B.18, M462A.11 … .18, M462.11 … .18. CH 25-48 (2026-12-12, not placed) use
- *   the same three models at .51 … .58. CH 49-128 (2026-12-13: "Make the console 128 channels wide") use copy 100 + n,
+ * - CONSOLE equaliser (user, 2026-12-10: "a rack of M462B for channels 1-8, M462A for 9-16, then … M462 for 17-24", "the EQs
+ *   are inserted between the router and the fader"): sixteen racks of eight, the equaliser insert of channel n. Module k of bank b
+ *   is <model>.<11 + k>: M462B.11 … M462B.18, M462A.11 … .18, M462.11 … .18. Channel 25-48 (2026-12-12, not placed) use
+ *   the same three models at .51 … .58. Channel 49-128 (2026-12-13: "Make the console 128 channels wide") use copy 100 + n,
  *   the model going round M462B, M462A, M462 by bank (faders.ts filtId).
- * - SUMMING FX (user, 2026-12-10: "in the summing section, I would like a compressor and EQ for each summing", "M466M
- *   with those compressors"): the EQ M462B.<30 + n> of sub-group n, its compressor M466.<30 + n>, and the M466M meter
+ * - SUMMING effects (user, 2026-12-10: `"in the summing section, I would like a compressor and EQ for each summing"`, "M466M
+ *   with those compressors"): the equaliser M462B.<30 + n> of sub-group n, its compressor M466.<30 + n>, and the M466M meter
  *   of that compressor. Rack 1 has the eight EQs. Racks 2 and 3 have four M466 + M466M pairs each.
  *
- * The faces come through the XTM shell (src/modules/insert-faces.ts, src/modules/channels-bank.ts), not from the
+ * The faces come through the XTM (Ward-Beck XTM console) shell (src/modules/insert-faces.ts, src/modules/channels-bank.ts), not from the
  * Filters, Compressor or Channels repositories.
  */
 
 import { InsertRack, type InsertFace } from '../../src/modules/insert-rack';
 import { M462B, M462A, M462, M466, m466m, inY } from '../../src/modules/insert-faces';
-import { equaliserId as eqId, faders, CHANNELS } from './faders';
-import { names as chTapes, chName } from './M470F';
+import { equaliserId as equaliserId, faders, CHANNELS } from './faders';
+import { names as channelTapes, chName } from './M470F';
 import { maskingTape, tapeStore, type TapeStore } from '../../src/modules/masking-tape';
 import { channelsHtml, channelsClick, consoleViews, banksPerRow, GAP_HTML } from '../../src/modules/channels-bank';
 
 /** The names of the sub-groups: the tapes on the M473s (summing.ts uses the same store, xtm.summing). */
-const sgTapes = tapeStore('xtm.summing');
+const subGroupTapes = tapeStore('xtm.summing');
 /** Gives the name of sub-group `g`: its flow label, or GROUP g. Why: the tape shows it until the user writes a name. */
-const sgName = (g: number) => { const l = faders.group(g).label; return l ? l.toUpperCase().slice(0, 12) : `GROUP ${g}`; };
+const subGroupName = (groupNumber: number) => { const label = faders.group(groupNumber).label; return label ? label.toUpperCase().slice(0, 12) : `GROUP ${groupNumber}`; };
 
 /**
- * Gives an EQ face with a piece of masking tape in the gap above its EQ IN row. On a channel EQ (`ch` > 0), it also
+ * Gives an equaliser face with a piece of masking tape in the gap above its equaliser IN row. On a channel equaliser (`ch` > 0), it also
  * gives the ROUTER and FADER keys.
  *
- * Why: the user asked for it (user, 2026-12-10: "the EQ need masking tape as well that follows the channel", "and sub
+ * Why: the user asked for it (user, 2026-12-10: `"the EQ need masking tape as well that follows the channel"`, "and sub
  * group names"). The tape is the same as the tape of its channel (or sub-group), so a name written on one shows on both.
  */
-const taped = (f: InsertFace, store: TapeStore, id: string, fallback: () => string, ch = 0): InsertFace => {
-  const p = f.panel!;
-  // A channel EQ: the ROUTER and FADER keys left of the LF gain, the other two corners of the triangle (user, 2026-12-10:
-  // "router and fader on the eq", "it is a triangle now").
-  const nav = ch ? [{ kind: 'html' as const, key: 'nav', at: [+(p.w * 0.24).toFixed(2), inY(p) + 20] as [number, number], w: +(p.w * 0.36).toFixed(2) }] : [];
+const taped = (face: InsertFace, store: TapeStore, id: string, fallback: () => string, channel = 0): InsertFace => {
+  const panel = face.panel!;
+  // A channel equaliser: the ROUTER and FADER keys left of the LF gain, the other two corners of the triangle (user, 2026-12-10:
+  // `"router and fader on the EQ"`, "it is a triangle now").
+  const navigation = channel ? [{ kind: 'html' as const, key: 'nav', at: [+(panel.w * 0.24).toFixed(2), inY(panel) + 20] as [number, number], w: +(panel.w * 0.36).toFixed(2) }] : [];
   return {
-    ...f, tapes: store, tapeMax: 16,
-    panel: { ...p, items: [...p.items, { kind: 'html', key: 'tape', at: [p.w / 2, inY(p) + 9], w: p.w - 8 }, ...nav] },
-    html: (s) => ({
-      ...(f.html?.(s) ?? {}), tape: maskingTape(store, id, fallback(), { cls: 'ir-tape' }),
-      ...(ch ? { nav: `<div class="ceq-nav"><button type="button" class="mf-turn" data-ceq-to="fadersroute" data-ceq-ch="${ch}" title="ROUTER: this channel's routing (M470R)">ROUTER</button><button type="button" class="mf-turn" data-ceq-to="faders" data-ceq-ch="${ch}" title="FADER: this channel's fader (M470F)">FADER</button></div>` } : {}),
+    ...face, tapes: store, tapeMax: 16,
+    panel: { ...panel, items: [...panel.items, { kind: 'html', key: 'tape', at: [panel.w / 2, inY(panel) + 9], w: panel.w - 8 }, ...navigation] },
+    html: (state) => ({
+      ...(face.html?.(state) ?? {}), tape: maskingTape(store, id, fallback(), { cls: 'ir-tape' }),
+      ...(channel ? { nav: `<div class="ceq-nav"><button type="button" class="mf-turn" data-ceq-to="fadersroute" data-ceq-ch="${channel}" title="ROUTER: this channel's routing (M470R)">ROUTER</button><button type="button" class="mf-turn" data-ceq-to="faders" data-ceq-ch="${channel}" title="FADER: this channel's fader (M470F)">FADER</button></div>` } : {}),
     }),
   };
 };
 
-/** The banks of eight of the console, each with its EQ face and first channel: 1-24 the placement's, 25-128 the
+/** The banks of eight of the console, each with its equaliser face and first channel: 1-24 the placement's, 25-128 the
  *  user's own (filtId: copies .51 …, then 100 + n). The model goes round M462B, M462A, M462 by bank, as filtId. */
-const BANKS: [InsertFace, number][] = Array.from({ length: CHANNELS / 8 }, (_, b): [InsertFace, number] => [[M462B, M462A, M462][b % 3], 1 + 8 * b]);
-/** Gives the EQ id of sub-group `g`. Why: the same copy as group_insert_module of the TAP. */
-export const groupEqId = (g: number) => `M462B.${30 + g}`;
+const BANKS: [InsertFace, number][] = Array.from({ length: CHANNELS / 8 }, (_, bank): [InsertFace, number] => [[M462B, M462A, M462][bank % 3], 1 + 8 * bank]);
+/** Gives the equaliser id of sub-group `groupNumber`. Why: the same copy as group_insert_module of the TAP. */
+export const groupEqualiserId = (groupNumber: number) => `M462B.${30 + groupNumber}`;
 /** Gives the compressor id of sub-group `g`. */
-export const groupCompId = (g: number) => `M466.${30 + g}`;
+export const groupCompressorId = (groupNumber: number) => `M466.${30 + groupNumber}`;
 
 /** The places 1 … 8 in a bank. */
-const CH = [1, 2, 3, 4, 5, 6, 7, 8];
+const BANK_CHANNELS = [1, 2, 3, 4, 5, 6, 7, 8];
 /**
- * Gives the faces of the CONSOLE EQ racks: sixteen banks of eight EQs, `per` banks a row (a wide rack: user,
+ * Gives the faces of the CONSOLE equaliser racks: sixteen banks of eight EQs, `per` banks a row (a wide rack: user,
  * 2026-12-14, "fill it with the others"), each row's EQs then one blank and its CHANNELS module, as in the FADER ROUTE
- * rack (user, 2026-12-12: "the channel and eq selectors with the EQ as well"): its banks, then ROUTE · EQ (lit) · FADER.
+ * rack (user, 2026-12-12: `"the channel and EQ selectors with the EQ as well"`): its banks, then ROUTE · equaliser (lit) · FADER.
  */
-export const consoleEqFaces = (per = 1): InsertFace[] => BANKS.flatMap(([f, from], b) =>
-  CH.map((k) => {
-    const last = k === CH.length && ((b + 1) % per === 0 || b === BANKS.length - 1), lead = b - (b % per);
+export const consoleEqualiserFaces = (per = 1): InsertFace[] => BANKS.flatMap(([face, from], bank) =>
+  BANK_CHANNELS.map((bankChannel) => {
+    const last = bankChannel === BANK_CHANNELS.length && ((bank + 1) % per === 0 || bank === BANKS.length - 1), lead = bank - (bank % per);
     return {
-      ...taped({ ...f, id: eqId(from + k - 1), rackBreak: b > 0 && b % per === 0 && k === 1 }, chTapes, String(from + k - 1), () => chName(from + k - 1), from + k - 1),
+      ...taped({ ...face, id: equaliserId(from + bankChannel - 1), rackBreak: bank > 0 && bank % per === 0 && bankChannel === 1 }, channelTapes, String(from + bankChannel - 1), () => chName(from + bankChannel - 1), from + bankChannel - 1),
       ...(last ? { after: () => GAP_HTML + channelsHtml(lead, consoleViews('consoleeq'), per) } : {}),
     };
   }));
-/** The faces of the CONSOLE EQ racks at one bank a row (a strip turned to its EQ takes its face from here). */
-export const CONSOLE_EQ_FACES: InsertFace[] = consoleEqFaces(1);
+/** The faces of the CONSOLE equaliser racks at one bank a row (a strip turned to its equaliser takes its face from here). */
+export const CONSOLE_EQUALISER_FACES: InsertFace[] = consoleEqualiserFaces(1);
 
-/** The faces of the SUMMING FX racks: the eight sub-group EQs, then four M466 + M466M pairs in each of two racks. */
-export const SUMMING_FX_FACES: InsertFace[] = [
-  ...CH.map((g) => taped({ ...M462B, id: groupEqId(g) }, sgTapes, String(g), () => sgName(g))),
-  ...CH.flatMap((g): InsertFace[] => [{ ...M466, id: groupCompId(g), rackBreak: g === 1 || g === 5 }, m466m(groupCompId(g), { store: sgTapes, id: String(g), fallback: () => sgName(g) })]),
+/** The faces of the SUMMING effects racks: the eight sub-group EQs, then four M466 + M466M pairs in each of two racks. */
+export const SUMMING_EFFECTS_FACES: InsertFace[] = [
+  ...BANK_CHANNELS.map((groupNumber) => taped({ ...M462B, id: groupEqualiserId(groupNumber) }, subGroupTapes, String(groupNumber), () => subGroupName(groupNumber))),
+  ...BANK_CHANNELS.flatMap((groupNumber): InsertFace[] => [{ ...M466, id: groupCompressorId(groupNumber), rackBreak: groupNumber === 1 || groupNumber === 5 }, m466m(groupCompressorId(groupNumber), { store: subGroupTapes, id: String(groupNumber), fallback: () => subGroupName(groupNumber) })]),
 ];
 
-/** The CONSOLE EQ view. Why: the XTM mounts one view for each rack. */
+/** The CONSOLE equaliser view. Why: the XTM mounts one view for each rack. */
 export class ConsoleEqView {
-  constructor(private el: HTMLElement) {}
+  constructor(private element: HTMLElement) {}
   /** Builds the rack and handles the CHANNELS keys and the ROUTER / FADER keys. Why: the XTM calls it once. */
   build(): this {
     // the rack's width in modules (rack-ratio.ts): as many banks a row as it holds
-    const was = this.el.closest<HTMLElement>('[data-rack-across]')?.dataset.rackAcross;
+    const was = this.element.closest<HTMLElement>('[data-rack-across]')?.dataset.rackAcross;
     let per = was ? banksPerRow(+was) : 1;
-    const rack = new InsertRack(this.el, consoleEqFaces(per), 'CEQ').build();
-    document.addEventListener('rack-across', (e) => {
-      if (!(e.target as Element).contains(this.el)) return;
-      const p = banksPerRow(+((e as CustomEvent).detail?.n ?? 10));
-      if (p !== per) { per = p; rack.setFaces(consoleEqFaces(per)); }
+    const rack = new InsertRack(this.element, consoleEqualiserFaces(per), 'CEQ').build();
+    document.addEventListener('rack-across', (acrossEvent) => {
+      if (!(acrossEvent.target as Element).contains(this.element)) return;
+      const perRow = banksPerRow(+((acrossEvent as CustomEvent).detail?.n ?? 10));
+      if (perRow !== per) { per = perRow; rack.setFaces(consoleEqualiserFaces(per)); }
     });
-    // ROUTER / FADER on a channel EQ: that rack takes the place of this one, at the bank of the channel.
-    this.el.addEventListener('click', (e) => {
-      if (channelsClick(e, 'consoleeq')) return; // CHANNELS: the console banks, or this rack turns.
-      const k = (e.target as HTMLElement).closest<HTMLElement>('[data-ceq-to]');
-      if (!k) return;
-      e.stopPropagation();
-      const bank = Math.floor((+k.dataset.ceqCh! - 1) / 8);
-      window.dispatchEvent(new CustomEvent('xtm-rack-swap', { detail: { from: 'consoleeq', to: k.dataset.ceqTo, page: bank, bank } }));
+    // ROUTER / FADER on a channel equaliser: that rack takes the place of this one, at the bank of the channel.
+    this.element.addEventListener('click', (clickEvent) => {
+      if (channelsClick(clickEvent, 'consoleeq')) return; // CHANNELS: the console banks, or this rack turns.
+      const target = (clickEvent.target as HTMLElement).closest<HTMLElement>('[data-ceq-to]');
+      if (!target) return;
+      clickEvent.stopPropagation();
+      const bank = Math.floor((+target.dataset.ceqCh! - 1) / 8);
+      window.dispatchEvent(new CustomEvent('xtm-rack-swap', { detail: { from: 'consoleeq', to: target.dataset.ceqTo, page: bank, bank } }));
     }, true);
     return this;
   }
 }
 
-/** The SUMMING FX view. Why: the XTM mounts one view for each rack. */
+/** The SUMMING effects view. Why: the XTM mounts one view for each rack. */
 export class SummingFxView {
-  constructor(private el: HTMLElement) {}
+  constructor(private element: HTMLElement) {}
   /** Builds the rack. */
   build(): this {
-    new InsertRack(this.el, SUMMING_FX_FACES, 'SFX').build();
+    new InsertRack(this.element, SUMMING_EFFECTS_FACES, 'SFX').build();
     return this;
   }
 }

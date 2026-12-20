@@ -66,7 +66,7 @@ export function m473Html(n: number): string {
     </div>`).reverse().join('');
   const width = g.channels ? `${g.channels} CH` : '';
   const rx = insRx('sg', n, g); // Its INSERT return in the bottom screw.
-  return `<section class="wbs-mod mf-mod sg-mod${faders.online ? '' : ' ir-idle'}${rx.cls}" data-mf-mod="${n}" aria-label="${esc(`M473 sub group ${n}`)}">
+  return `<section class="wbs-mod mf-mod sg-mod${faders.online ? '' : ' ir-idle'}${rx.className}" data-mf-mod="${n}" aria-label="${esc(`M473 sub group ${n}`)}">
     <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M473</span></div>
     <div class="mf-page sg-page">
       <!-- INSERT and CH ON above the screen, the AUXes on the right above the meter, the fader the full height, the meter

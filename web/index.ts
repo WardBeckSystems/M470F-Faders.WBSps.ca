@@ -13,7 +13,7 @@
 
 import { patchRack } from '../../src/modules/rack-patch';
 import { InsertRack } from '../../src/modules/insert-rack';
-import { CONSOLE_EQ_FACES } from './console-inserts';
+import { CONSOLE_EQUALISER_FACES } from './console-inserts';
 import { StripMeters } from './strip-meter';
 import { racks } from '../../src/audio/engine/racks';
 import { shownFrames, isShown, onShown } from '../../src/modules/visible-loop';
@@ -165,7 +165,7 @@ export class FadersView {
       if (k === 'mic') { openBoardOf(mod); return; } // TRANSDUCER: the microphone, on the circuit board.
       if (k === 'gcas') { window.dispatchEvent(new CustomEvent('xtm-rack-swap', { detail: { from: this.rackKey, to: 'gca', page: 0 } })); return; }
       if (k === 'gca') { if (faders.online) faders.set({ ch: n, gca: ((c.gca ?? 0) + 1) % 9 }); this.render(); return; }
-      if (k === 'eq' && CONSOLE_EQ_FACES[n - 1]) {
+      if (k === 'eq' && CONSOLE_EQUALISER_FACES[n - 1]) {
         // Only this strip turns to its EQ (its CONSOLE EQ module, the same copy as the CONSOLE EQ rack); its ROUTER /
         // FADER keys turn it back (below).
         this.eq.add(n);
@@ -272,7 +272,7 @@ export class FadersView {
   /** Fills each new EQ stand-in with the strip's CONSOLE EQ module (an InsertRack of one, in the host's rack). */
   private eqMount(): void {
     this.el.querySelectorAll<HTMLElement>('.mf-eq-slot[data-mf-eq]:not([data-mf-eq-up])').forEach((h) => {
-      const n = +h.dataset.mfEq!, f = CONSOLE_EQ_FACES[n - 1];
+      const n = +h.dataset.mfEq!, f = CONSOLE_EQUALISER_FACES[n - 1];
       if (!f) return;
       h.dataset.mfEqUp = '1';
       new InsertRack(h, [{ ...f, rackBreak: false, after: undefined }], 'CEQ', { seen: this.el }).build();
@@ -328,7 +328,7 @@ export class FadersView {
     const mods = Array.from({ length: CHANNELS }, (_, i) => {
       // a strip turned to its EQ: a stand-in, filled with its EQ module once (eqMount); patchRack keeps it while it stays
       const n = i + 1;
-      let mod = this.eq.has(n) && CONSOLE_EQ_FACES[n - 1] ? `<div class="mf-eq-slot" data-mf-eq="${n}"></div>` : m470fHtml(n, this.routeRack !== this.route.has(n));
+      let mod = this.eq.has(n) && CONSOLE_EQUALISER_FACES[n - 1] ? `<div class="mf-eq-slot" data-mf-eq="${n}"></div>` : m470fHtml(n, this.routeRack !== this.route.has(n));
       mod = mod.replace(' data-rack-break="rack"', '');
       if (n > 1 && (n - 1) % row === 0) mod = mod.replace(/^<(\w+) /, '<$1 data-rack-break="rack" ');
       // the row's CHANNELS module too (XTM#170: its sixteen dot-matrix bank keys, 140 elements, were built on each of the

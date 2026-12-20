@@ -31,13 +31,13 @@ import { flowOptions } from '../../src/modules/flow-options';
 import { faders, FADER_OFF, FADER_MAXIMUM, faderPosition, faderMark, AUXILIARY_OFF, AUXILIARY_MAXIMUM, type FaderCh, SUBS, SENSITIVITY_MINIMUM, SENSITIVITY_MAXIMUM } from './faders';
 import { escapeHtml, decibelsText, key, winkKey, wink, winkRow } from './strip-keys';
 import { levelOf, panOf, pullOf, pushOf, channelName } from './placed';
-import { insKey, insRx } from './insert-return';
+import { insertKey, insertReturnSelect } from './insert-return';
 import { lostSource } from './lost-source';
 import { names, stackedTapes } from './tape-stack';
 
 export { escapeHtml as esc, decibelsText as dB, key, winkKey, wink, winkRow } from './strip-keys';
 export { placedLive, placed, levelOf, panOf, pullOf, pushOf, depthOf, channelName as chName } from './placed';
-export { insKey, insRx } from './insert-return';
+export { insertKey as insKey, insertReturnSelect as insRx } from './insert-return';
 export { names, tapeStack, setTapeStack, stackSource, STACK_MAXIMUM as STACK_MAX, type StackedTape } from './tape-stack';
 
 /** Gives an Elma knob with its range input and its label. Why: PAN, PUSH and PICK use the same knob. */
@@ -172,7 +172,7 @@ function routePage(c: FaderCh): string {
     </div>
     <!-- TRANSDUCER beside SENS (user, 2026-12-09: "beside the sens should be a button called Transducer, this should load the
          microphone selector from the data list"): opens this channel's microphone (mic-panel.ts), as holding the model number does -->
-    ${insKey(c, `INS CH ${c.ch}`)}
+    ${insertKey(c, `INS CH ${c.ch}`)}
     <div class="mf-sens mf-xdcr">
       ${winkKey('data-mf-key="mic"', false, 'amber', 'MIC', 'TRANSDUCER: pick this channel\'s microphone (maker, model, type, pattern) from the microphone list').replace(' disabled', '')}
       <span class="mf-lbl">TRANSDUCER</span>
@@ -191,8 +191,8 @@ function routePage(c: FaderCh): string {
 export function m470fHtml(n: number, route: boolean): string {
   const c = faders.ch(n);
   const name = c.stereo ? `ST ${n}` : channelName(n);
-  const rx = insRx('ch', n, c);
-  return `<section class="wbs-mod mf-mod${route ? ' mf-route' : ''}${faders.online ? '' : ' ir-idle'}${rx.cls}" data-mf-mod="${n}"${n > 1 && n % 8 === 1 ? ' data-rack-break="rack"' : ''} aria-label="${escapeHtml(`${route ? 'M470R assignment' : 'M470F fader'} ${name}`)}">
+  const rx = insertReturnSelect('ch', n, c);
+  return `<section class="wbs-mod mf-mod${route ? ' mf-route' : ''}${faders.online ? '' : ' ir-idle'}${rx.className}" data-mf-mod="${n}"${n > 1 && n % 8 === 1 ? ' data-rack-break="rack"' : ''} aria-label="${escapeHtml(`${route ? 'M470R assignment' : 'M470F fader'} ${name}`)}">
     <!-- M470F the fader, M470R its routing page (user, 2026-12-06: "M470F … f Fader", "then the M470R") -->
     <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i>${route ? '<span>M470R</span>' : '<span>M470F</span>'}</div>
     ${route ? routePage(c) : faderPage(c).replace('class="pgf mf-pg"', `class="pgf mf-pg"${pgCapAttr(names.col[String(n)])}`)}
