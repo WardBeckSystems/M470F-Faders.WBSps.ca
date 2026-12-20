@@ -335,9 +335,10 @@ export class FadersView {
       // 16 banks, 15 of them hidden: +1,500 elements at launch)
       const lead = bankOf(channelNumber - ((channelNumber - 1) % row)), banks = channelsHtml(lead, consoleViews(this.routeRack ? 'fadersroute' : 'faders'), per);
       return (this.drawn.has(bankOf(channelNumber)) ? moduleHtml : shellOf(moduleHtml))
-        // the blank before CHANNELS: the M526 CHANNEL STATUS on FADERS (user, 2026-12-19: "a channel status module called
-        // an M526"), the M524A COMPUTER STATUS on FADER ROUTE ("M524A should be a computer status module")
-        + ((channelNumber % row === 0 || channelNumber === CHANNELS) ? (this.drawn.has(lead) ? status(channelNumber - ((channelNumber - 1) % row)) : shellOf(status(channelNumber - ((channelNumber - 1) % row)))) + (this.drawn.has(lead) ? banks : shellOf(banks)) : '');
+        // after the strips, CHANNELS, then the status module at the end of the row (user, 2026-12-20: "flip positions
+        // here"): the M526 CHANNEL STATUS on FADERS (user, 2026-12-19: "a channel status module called an M526"), the
+        // M524A COMPUTER STATUS on FADER ROUTE ("M524A should be a computer status module")
+        + ((channelNumber % row === 0 || channelNumber === CHANNELS) ? (this.drawn.has(lead) ? banks : shellOf(banks)) + (this.drawn.has(lead) ? status(channelNumber - ((channelNumber - 1) % row)) : shellOf(status(channelNumber - ((channelNumber - 1) % row)))) : '');
     }).join('');
     // The same rack as the last time (the poll of a placement asks each second): build nothing (#66, a trace 2026-12-11:
     // the whole rack was built and fitted again at each poll, about 0.3 s each time).
