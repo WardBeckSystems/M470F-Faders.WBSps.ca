@@ -36,12 +36,22 @@ impl Plugin for FadersPlugin {
     }
 }
 
+/// The application, as it declares itself (wbs_plugin::shape). Why: the strips, the master and the insert sends are its flows.
+static APP: wbs_plugin::shape::App = wbs_plugin::shape::App { name: "FADERS", model: "M470F", domain: wbs_plugin::shape::Domain::Console, flows: &["wbs-faders-"] };
+/// The application, as it declares itself (wbs_plugin::shape). Why: the sub-group buses are the M473's (the longer prefix wins).
+static SUBS: wbs_plugin::shape::App = wbs_plugin::shape::App { name: "SUB", model: "M473", domain: wbs_plugin::shape::Domain::Summing, flows: &["wbs-faders-sub", "wbs-faders-s"] };
+/// The application, as it declares itself (wbs_plugin::shape). Why: the aux buses are the M479's (the longer prefix wins).
+static AUXES: wbs_plugin::shape::App = wbs_plugin::shape::App { name: "AUX", model: "M479", domain: wbs_plugin::shape::Domain::Summing, flows: &["wbs-faders-aux", "wbs-faders-a"] };
+
 /// Plugs the faders into the host: the route, the signal path, the parameters and the start.
 ///
 /// Why: the host calls it once when the Tap starts.
 pub fn plug() {
     wbs_plugin::register(&FadersPlugin);
     wbs_plugin::path::provide(hop);
+    wbs_plugin::shape::declare(&APP);
+    wbs_plugin::shape::declare(&SUBS);
+    wbs_plugin::shape::declare(&AUXES);
     wbs_plugin::params::declare(params());
     // The rack receives and transmits when the MXL engine is up (3 s after the start).
     wbs_plugin::spawn_named("faders-start", || {
@@ -478,5 +488,22 @@ mod tests {
         assert!(crate::send_live(true, -6.0));
         assert!(!crate::send_live(false, -6.0), "ON off");
         assert!(!crate::send_live(true, crate::AUX_RANGE[0]), "at the bottom");
+    }
+
+    #[test]
+    fn the_app_declares_itself() {
+        wbs_plugin::shape::declare(&super::APP);
+        wbs_plugin::shape::declare(&super::SUBS);
+        wbs_plugin::shape::declare(&super::AUXES);
+        let a = wbs_plugin::shape::app_of("wbs-faders-master").unwrap();
+        assert_eq!((a.name, a.domain.name()), ("FADERS", "CONSOLE"), "wbs-faders-master");
+        let a = wbs_plugin::shape::app_of("wbs-faders-filt-3").unwrap();
+        assert_eq!((a.name, a.domain.name()), ("FADERS", "CONSOLE"), "wbs-faders-filt-3");
+        let a = wbs_plugin::shape::app_of("wbs-faders-s3").unwrap();
+        assert_eq!((a.name, a.domain.name()), ("SUB", "SUMMING"), "wbs-faders-s3");
+        let a = wbs_plugin::shape::app_of("wbs-faders-sub").unwrap();
+        assert_eq!((a.name, a.domain.name()), ("SUB", "SUMMING"), "wbs-faders-sub");
+        let a = wbs_plugin::shape::app_of("wbs-faders-a2").unwrap();
+        assert_eq!((a.name, a.domain.name()), ("AUX", "SUMMING"), "wbs-faders-a2");
     }
 }
