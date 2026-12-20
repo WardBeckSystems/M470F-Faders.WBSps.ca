@@ -21,7 +21,7 @@
 
 import { InsertRack, type InsertFace } from '../../src/modules/insert-rack';
 import { M462B, M462A, M462, M466, m466m, inY } from '../../src/modules/insert-faces';
-import { filtId as eqId, faders, CHANNELS } from './faders';
+import { equaliserId as eqId, faders, CHANNELS } from './faders';
 import { names as chTapes, chName } from './M470F';
 import { maskingTape, tapeStore, type TapeStore } from '../../src/modules/masking-tape';
 import { channelsHtml, channelsClick, consoleViews, banksPerRow, GAP_HTML } from '../../src/modules/channels-bank';

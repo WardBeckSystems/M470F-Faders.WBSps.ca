@@ -6,12 +6,12 @@
  * meters should be the vertical vu needle meter... and into the other views .com and mxl it should be a bar graph
  * from ams81"). Used by M470F.ts, summing.ts and index.ts.
  *
- * - Ward-Beck.ca, McCurdy.ca: one vertical VU (the movement of the M466M / M467, in its one size: 22 × 80 mm on a
- *   55.49 mm panel). It shows the loudest channel of the strip (0 VU = −18 dBFS).
+ * - Ward-Beck.ca, McCurdy.ca: one vertical VU (Volume Unit) (the movement of the M466M / M467, in its one size: 22 × 80 millimetres on a
+ *   55.49 millimetres panel). It shows the loudest channel of the strip (0 VU = −18 dBFS).
  * - The other themes: the bars of the AMS-81, one micro POD-22 bar for each channel (Pod22Rack8 in `[data-meter-ch]`
  *   slots).
  *
- * The strip draws both. The CSS of the theme shows one (css/themes/wbs-ca.css and mccurdy-ca.css set
+ * The strip draws both. The CSS (Cascading Style Sheets) of the theme shows one (css/themes/wbs-ca.css and mccurdy-ca.css set
  * `--strip-meter: vu` and show `.strip-vu`). Only the meter that shows moves, in each frame.
  */
 
@@ -19,8 +19,8 @@ import { Pod22Rack8 } from '../../src/meters/pod22';
 import { installKnobDefs, moveVane, vuMeterSvg } from '../../src/modules/insert-rack';
 
 /** Gives the slots of the bars, one for each channel (`cls`: the classes of the host). Why: Pod22Rack8 fills them. */
-export const stripBars = (channels: number, cls: string, title = ''): string =>
-  `<div class="${cls} strip-bars"${title ? ` title="${title}"` : ''}>${Array.from({ length: Math.max(1, channels) }, (_, i) => `<div class="wr-mix-meter" data-meter-ch="${i}"></div>`).join('')}</div>`;
+export const stripBars = (channels: number, className: string, title = ''): string =>
+  `<div class="${className} strip-bars"${title ? ` title="${title}"` : ''}>${Array.from({ length: Math.max(1, channels) }, (_, barIndex) => `<div class="wr-mix-meter" data-meter-ch="${barIndex}"></div>`).join('')}</div>`;
 
 /** Gives the vertical VU. Why: the .ca themes show it in place of the bars. */
 export const stripVu = (): string => `<div class="strip-vu ir-vu" aria-hidden="true">${vuMeterSvg()}</div>`;
@@ -37,51 +37,51 @@ const vuTheme = (): boolean => {
 };
 
 /** One strip meter: its key, its bars, the SVGs of bars that stretch (the M470R's), its needle, its VU and its module. */
-interface Strip { key: string; rack: Pod22Rack8 | null; tall: HTMLCollectionOf<SVGSVGElement> | null; needle: Element | null; vu: HTMLElement | null; mod: HTMLElement }
+interface Strip { key: string; rack: Pod22Rack8 | null; tall: HTMLCollectionOf<SVGSVGElement> | null; needle: Element | null; vu: HTMLElement | null; module: HTMLElement }
 
 /** The meters of each strip below a root, after a render: `[data-strip-meter="<key>"]` holds `.strip-bars` and
  *  `.strip-vu`. Why: the FADERS and SUMMING views move all their meters in one paint. */
 export class StripMeters {
   private strips: Strip[] = [];
-  private ro: ResizeObserver | null = null;
+  private resizeObserver: ResizeObserver | null = null;
 
   /** Finds the meters below `root`. Call it after each render of `root`. */
   bind(root: HTMLElement): void {
     installKnobDefs();
-    this.strips = [...root.querySelectorAll<HTMLElement>('[data-strip-meter]')].map((m) => {
-      const bars = m.querySelector<HTMLElement>('.strip-bars');
-      const vuEl = m.querySelector<HTMLElement>('.strip-vu');
-      return { key: m.dataset.stripMeter!, rack: bars ? new Pod22Rack8(bars) : null, tall: bars?.classList.contains('mf-route-bars') ? bars.getElementsByTagName('svg') : null, needle: vuEl?.querySelector('.ir-vu-needle') ?? null, vu: vuEl, mod: m.closest<HTMLElement>('.wbs-mod') ?? m };
+    this.strips = [...root.querySelectorAll<HTMLElement>('[data-strip-meter]')].map((module) => {
+      const bars = module.querySelector<HTMLElement>('.strip-bars');
+      const vuElement = module.querySelector<HTMLElement>('.strip-vu');
+      return { key: module.dataset.stripMeter!, rack: bars ? new Pod22Rack8(bars) : null, tall: bars?.classList.contains('mf-route-bars') ? bars.getElementsByTagName('svg') : null, needle: vuElement?.querySelector('.ir-vu-needle') ?? null, vu: vuElement, module: module.closest<HTMLElement>('.wbs-mod') ?? module };
     });
     // The content box of each module comes from its ResizeObserver, after the layout of the page and before its paint.
-    // Nothing is read from the page here (XTM#66: the first size() of a render forced approx. 0.5 s of layout on a page
+    // Nothing is read from the page here (XTM (Ward-Beck XTM console)#66: the first size() of a render forced about 0.5 s of layout on a page
     // with 100k elements).
-    this.ro?.disconnect();
-    this.ro = new ResizeObserver((es) => es.forEach((e) => this.size(e.target as HTMLElement, e.contentRect.width)));
-    for (const st of this.strips) if (st.vu) this.ro.observe(st.mod);
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = new ResizeObserver((entries) => entries.forEach((entry) => this.size(entry.target as HTMLElement, entry.contentRect.width)));
+    for (const st of this.strips) if (st.vu) this.resizeObserver.observe(st.module);
   }
 
   /** Sets the one size of the VU: 22 / 55.49 of the panel of the module (its content box) wide, 80 / 55.49 tall. */
-  private size(mod: HTMLElement, w: number): void {
+  private size(module: HTMLElement, width: number): void {
     // Do nothing when the strip has the same width as before.
-    if (w <= 0 || mod.dataset.vuW === String(w)) return;
-    mod.dataset.vuW = String(w);
-    mod.style.setProperty('--strip-vu-w', `${((w * 22) / 55.49).toFixed(1)}px`);
-    mod.style.setProperty('--strip-vu-h', `${((w * 80) / 55.49).toFixed(1)}px`);
+    if (width <= 0 || module.dataset.vuW === String(width)) return;
+    module.dataset.vuW = String(width);
+    module.style.setProperty('--strip-vu-w', `${((width * 22) / 55.49).toFixed(1)}px`);
+    module.style.setProperty('--strip-vu-h', `${((width * 80) / 55.49).toFixed(1)}px`);
   }
 
   /** Moves each meter for one frame. `levels(key)`: the channels of the strip in dBFS, null when there is no TAP. */
   paint(levels: (key: string) => number[] | null): void {
     const needle = vuTheme();
-    for (const s of this.strips) {
-      const lv = levels(s.key);
+    for (const strip of this.strips) {
+      const levelsNow = levels(strip.key);
       if (needle) {
-        if (s.needle) moveVane(s.needle, lv && lv.length ? Math.max(...lv) + 18 : -30);
+        if (strip.needle) moveVane(strip.needle, levelsNow && levelsNow.length ? Math.max(...levelsNow) + 18 : -30);
       } else {
-        s.rack?.render(lv ? { peak: lv, rms: lv } : null);
+        strip.rack?.render(levelsNow ? { peak: levelsNow, rms: levelsNow } : null);
         // The M470R's bars fill the height beside its keys (faders.css .mf-route-bars): only their height stretches. The
-        // render draws the SVG, so the attribute is set after it.
-        if (s.tall) for (const g of s.tall) if (!g.hasAttribute('preserveAspectRatio')) g.setAttribute('preserveAspectRatio', 'none');
+        // render draws the SVG (Scalable Vector Graphics), so the attribute is set after it.
+        if (strip.tall) for (const graphic of strip.tall) if (!graphic.hasAttribute('preserveAspectRatio')) graphic.setAttribute('preserveAspectRatio', 'none');
       }
     }
   }

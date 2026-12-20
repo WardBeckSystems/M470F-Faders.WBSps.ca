@@ -8,8 +8,8 @@
  * - The M470F channels (user, 2026-12-09: "so i think we need to make 16 mono channels and routers"; now 128). Channel
  *   n is position n of the placement: its name and level.
  * - The eight M473 sub-groups of the SUMMING tab (summing.ts).
- * - Each strip has a fader, PAN and CH ON onto MASTER 1 / 2, the SUB buses (in pairs, PAN between them) and the four
- *   AUX sends (before or after the fader). The TAP transmits MASTER, SUB and AUX as three flows.
+ * - Each strip has a fader, PAN and channel ON onto MASTER 1 / 2, the SUB buses (in pairs, PAN between them) and the four
+ *   auxiliary sends (before or after the fader). The TAP transmits MASTER, SUB and auxiliary as three flows.
  *
  * This file polls GET /api/faders ten times a second while the rack shows. It shows a change at once and sends it. The
  * next poll gives the TAP's state.
@@ -25,19 +25,19 @@ import { tapBase } from '../../src/core/tap-base';
 const DAEMON = tapBase();
 
 /**
- * The types of GET /api/faders: Aux, FaderCh, Group, AuxMaster, Bus, Buses, SumOut, OutBus and the reply, Faders; and
+ * The types of GET /api/faders: `Aux`, `FaderCh`, `Group`, `AuxMaster`, `Bus`, `Buses`, `SumOut`, `OutBus` and the reply, `Faders`; and
  * of the POST body, FadersPost.
  *
  * Why: they come from the Rust structs of the TAP (rust/src/types.rs and body.rs → rust/schema/faders*.schema.json →
- * tools/gen-types.mjs of the XTM → api-types.ts). A field renamed in Rust then fails the type check here (#22).
+ * tools/gen-types.mjs of the XTM (Ward-Beck XTM console) → api-types.ts). A field renamed in Rust then fails the type check here (#22).
  */
 export type { Aux, FaderCh, Group, AuxMaster, Gca, Bus, Buses, SumOut, OutBus, Faders, FadersPost } from './api-types';
 import type { Aux, Bus, FaderCh, Faders, FadersPost, Gca, Group } from './api-types';
-/** An INSERT return: the ROUTER destination INS CH n / INS SG n (apps/router of the TAP, out 13 … 44). `inputs`: what
+/** An INSERT return: the ROUTER destination `INS CH n` / `INS SG n` (apps/router of the TAP, out 13 … 44). `inputs`: what
  *  is routed there. `channels` > 0 while its flow runs (no flow while nothing is routed). */
-export interface InsReturn { flow: string; label: string; inputs: string[]; channels: number }
-/** The owner of an INSERT return: a channel ('ch') or a sub-group ('sg'). */
-export type InsKind = 'ch' | 'sg';
+export interface InsertReturn { flow: string; label: string; inputs: string[]; channels: number }
+/** The owner of an INSERT return: a channel (`'ch'`) or a sub-group (`'sg'`). */
+export type InsertKind = 'ch' | 'sg';
 
 /**
  * The number of channels: 128, sixteen banks of eight (user, 2026-12-10: "I would like there to be 24 faders. 3 racks
@@ -48,35 +48,35 @@ export type InsKind = 'ch' | 'sg';
 export const CHANNELS = 128;
 /** The number of channels that a placement fills (25 … 128 are the user's own). */
 export const PLACED = 24;
-/** The console's width before 2026-12-13: CH 49 on take insert copies 100 + n (filtId, compId). */
+/** The console's width before 2026-12-13: channel 49 on take insert copies 100 + n (equaliserId, compressorId). */
 const WIDE = 48;
 /** The number of M473 sub-groups. */
 export const GROUPS = 8;
 /** The number of SUB buses, SUB 1-8 (user, 2026-12-06: "make 8 subs please"). */
 export const SUBS = 8;
-/** The range of SENS, the input trim: ±20 dB. */
-export const SENS_MIN = -20, SENS_MAX = 20;
+/** The range of SENSITIVITY, the input trim: ±20 decibels. */
+export const SENSITIVITY_MINIMUM = -20, SENSITIVITY_MAXIMUM = 20;
 /** Gives the id of copy `k` of model `m`: "M466" for 1, else "M466.k". Why: copy 1 of a rack module has no number. */
-const nth = (m: string, k: number) => (k === 1 ? m : `${m}.${k}`);
-/** Gives the EQ module of CH n, between the router and the fader (user, 2026-12-10): M462B.11 … .18 for CH 1-8,
- *  M462A.11 … .18 for 9-16, M462.11 … .18 for 17-24, then the same at .51 … .58 for 25-48. CH 49-128: copy 100 + n,
+const nth = (model: string, copy: number) => (copy === 1 ? model : `${model}.${copy}`);
+/** Gives the equaliser module of channel n, between the router and the fader (user, 2026-12-10): M462B.11 … .18 for channel 1-8,
+ *  M462A.11 … .18 for 9-16, M462.11 … .18 for 17-24, then the same at .51 … .58 for 25-48. Channel 49-128: copy 100 + n,
  *  the model going round by bank (M462B.149 … .156, M462A.157 …). Why: the same as insert_module of the TAP
  *  (Faders.WBSps.ca/rust names.rs); console-inserts.ts draws them. */
-export const filtId = (ch: number) => {
-  if (ch > WIDE) return `${['M462B', 'M462A', 'M462'][Math.floor((ch - 1) / 8) % 3]}.${100 + ch}`;
-  const k = (ch - 1) % PLACED;
-  return `${['M462B', 'M462A', 'M462'][Math.floor(k / 8)]}.${(ch > PLACED ? 51 : 11) + (k % 8)}`;
+export const equaliserId = (channel: number) => {
+  if (channel > WIDE) return `${['M462B', 'M462A', 'M462'][Math.floor((channel - 1) / 8) % 3]}.${100 + channel}`;
+  const placedIndex = (channel - 1) % PLACED;
+  return `${['M462B', 'M462A', 'M462'][Math.floor(placedIndex / 8)]}.${(channel > PLACED ? 51 : 11) + (placedIndex % 8)}`;
 };
-/** Gives the COMPRESSOR module of CH n: M466, M466.2 … .24, then M466.51 … .74 for 25-48 (.31 … .48 are the sub-groups'
+/** Gives the COMPRESSOR module of channel n: M466, M466.2 … .24, then M466.51 … .74 for 25-48 (.31 … .48 are the sub-groups'
  *  and the INTERCOM's), M466.149 … .228 for 49-128. Why: the same as insert_module of the TAP. */
-export const compId = (ch: number) => (ch > WIDE ? `M466.${100 + ch}` : ch > PLACED ? `M466.${50 + ch - PLACED}` : nth('M466', ch));
-/** The ranges of the fader and the AUX sends, dB. The bottom is off. Why: the same ranges as the TAP. */
-export const FADER_OFF = -80, FADER_MAX = 15, AUX_OFF = -60, AUX_MAX = 10;
+export const compressorId = (channel: number) => (channel > WIDE ? `M466.${100 + channel}` : channel > PLACED ? `M466.${50 + channel - PLACED}` : nth('M466', channel));
+/** The ranges of the fader and the auxiliary sends, decibels. The bottom is off. Why: the same ranges as the TAP. */
+export const FADER_OFF = -80, FADER_MAXIMUM = 15, AUXILIARY_OFF = -60, AUXILIARY_MAXIMUM = 10;
 /**
  * The taper of the P&G fader (user, 2026-12-07: "0 at the top", the photograph of the fader of the console): 0 at the
  * top, then the attenuation 5 10 15 20 30 40 50 60 70, down to ∞ (off, FADER_OFF). Each mark is where the scale of the
  * photograph has it (0 = the bottom of the travel, 1 = the top).
- * The levels here are the gain: the top (mark 0) is +15 dB and unity (0 dB) is the mark −15, where a fader starts
+ * The levels here are the gain: the top (mark 0) is +15 decibels and unity (0 decibels) is the mark −15, where a fader starts
  * (user, 2026-12-16: "across all things 0 is the top and -15 is unity and the starting point").
  * FADER_RANGE in Faders.WBSps.ca/rust is the same −80 … +15.
  *
@@ -88,22 +88,22 @@ export const FADER_TAPER: [number, number][] = [
 ];
 /** Gives the level as the scale of the fader reads it: 0 at the top, −15 at unity. Why: the words of a fader agree with
  *  its marks. */
-export const faderMark = (db: number): string => (db <= FADER_OFF ? 'OFF' : db === 0 ? '−15 dB (unity)' : db >= FADER_MAX ? '0 dB (full)' : `−${(FADER_MAX - db).toFixed(1)} dB`);
-/** Gives the position of the cap for a level in dB: 0 bottom … 1 top. Why: the faders draw the cap from the level. */
-export function faderPos(db: number): number {
-  const v = Math.max(FADER_OFF, Math.min(FADER_MAX, db));
-  for (let i = 1; i < FADER_TAPER.length; i++) {
-    const [d0, p0] = FADER_TAPER[i - 1], [d1, p1] = FADER_TAPER[i];
-    if (v >= d1) return p1 + ((v - d1) / (d0 - d1)) * (p0 - p1);
+export const faderMark = (decibels: number): string => (decibels <= FADER_OFF ? 'OFF' : decibels === 0 ? '−15 dB (unity)' : decibels >= FADER_MAXIMUM ? '0 dB (full)' : `−${(FADER_MAXIMUM - decibels).toFixed(1)} dB`);
+/** Gives the position of the cap for a level in decibels: 0 bottom … 1 top. Why: the faders draw the cap from the level. */
+export function faderPosition(decibels: number): number {
+  const clamped = Math.max(FADER_OFF, Math.min(FADER_MAXIMUM, decibels));
+  for (let taperIndex = 1; taperIndex < FADER_TAPER.length; taperIndex++) {
+    const [decibelsBelow, positionBelow] = FADER_TAPER[taperIndex - 1], [decibelsAbove, positionAbove] = FADER_TAPER[taperIndex];
+    if (clamped >= decibelsAbove) return positionAbove + ((clamped - decibelsAbove) / (decibelsBelow - decibelsAbove)) * (positionBelow - positionAbove);
   }
   return 0;
 }
-/** Gives the level in dB for a position of the cap, to 0.5 dB (the bottom is off). Why: a drag sets the level. */
-export function faderDb(pos: number): number {
-  const p = Math.max(0, Math.min(1, pos));
-  for (let i = 1; i < FADER_TAPER.length; i++) {
-    const [d0, p0] = FADER_TAPER[i - 1], [d1, p1] = FADER_TAPER[i];
-    if (p >= p1) return Math.round((d1 + ((p - p1) / (p0 - p1)) * (d0 - d1)) * 2) / 2;
+/** Gives the level in decibels for a position of the cap, to 0.5 decibels (the bottom is off). Why: a drag sets the level. */
+export function faderDecibels(position: number): number {
+  const clamped = Math.max(0, Math.min(1, position));
+  for (let taperIndex = 1; taperIndex < FADER_TAPER.length; taperIndex++) {
+    const [decibelsBelow, positionBelow] = FADER_TAPER[taperIndex - 1], [decibelsAbove, positionAbove] = FADER_TAPER[taperIndex];
+    if (clamped >= positionAbove) return Math.round((decibelsAbove + ((clamped - positionAbove) / (positionBelow - positionAbove)) * (decibelsBelow - decibelsAbove)) * 2) / 2;
   }
   return FADER_OFF;
 }
@@ -111,17 +111,17 @@ export function faderDb(pos: number): number {
 export const OWN = ['wbs-faders-master', 'wbs-faders-sub', 'wbs-faders-aux'];
 
 /** Gives channel `ch` with the defaults of the TAP. Why: the face draws the rack before the first poll. */
-const freshCh = (ch: number): FaderCh => ({
-  ch, stereo: false, flow: '', label: '', sens_db: 0, filt: true, comp: false, filt_module: '', comp_module: '', ins: false, ins_send: '', ins_ret: '', ins_label: '',
+const freshChannel = (channel: number): FaderCh => ({
+  ch: channel, stereo: false, flow: '', label: '', sens_db: 0, filt: true, comp: false, filt_module: '', comp_module: '', ins: false, ins_send: '', ins_ret: '', ins_label: '',
   level_db: 0, pan: 0, push: 0, pull: 0, on: true, solo: false, m1: true, m2: true,
-  subs: Array(SUBS).fill(false), gca: 0, aux: Array.from({ length: 8 }, () => 0).map(() => ({ level_db: AUX_OFF, pre: false, on: true })), dbfs: [],
+  subs: Array(SUBS).fill(false), gca: 0, aux: Array.from({ length: 8 }, () => 0).map(() => ({ level_db: AUXILIARY_OFF, pre: false, on: true })), dbfs: [],
 });
 /** Gives a bus without levels. */
 const freshBus = (flow: string): Bus => ({ flow, dbfs: [] });
 /** Gives sub-group `group` with the defaults of the TAP. */
 const freshGroup = (group: number): Group => ({
   group, sub: group, flow: '', label: '', channels: 0, filt: true, comp: true, filt_module: '', comp_module: '', ins: false, ins_send: '', ins_ret: '', ins_label: '',
-  level_db: 0, on: true, m1: true, m2: true, aux: Array.from({ length: 8 }, () => 0).map(() => ({ level_db: AUX_OFF, pre: false, on: true })), dbfs: [],
+  level_db: 0, on: true, m1: true, m2: true, aux: Array.from({ length: 8 }, () => 0).map(() => ({ level_db: AUXILIARY_OFF, pre: false, on: true })), dbfs: [],
 });
 
 /** The state of the console, its poll and its changes. Why: one client for all the racks of the console. */
@@ -136,19 +136,19 @@ class FadersClient {
   private timer = new ShownTimer(100, () => void this.poll());
   private busy = false;
   /** The INSERT returns as the ROUTER has them (GET /api/router, once a second while the faders show). */
-  ret: Record<InsKind, InsReturn[]> = { ch: [], sg: [] };
+  ret: Record<InsertKind, InsertReturn[]> = { ch: [], sg: [] };
   private polls = 0;
 
   /** Calls `cb` when the shape of the console changes. Why: the views draw their racks again. */
-  onChange(cb: () => void): void { this.listeners.add(cb); }
+  onChange(listener: () => void): void { this.listeners.add(listener); }
   /** Calls each listener. */
-  private emit(): void { this.listeners.forEach((cb) => cb()); }
+  private emit(): void { this.listeners.forEach((listener) => listener()); }
   /** Polls only while `el` shows. Why: a hidden view must not load the TAP ("lazy off screen"). */
-  watch(el: Element): void { this.timer.watch(el); }
+  watch(element: Element): void { this.timer.watch(element); }
 
   /** Gives channel `n`, or its defaults before the first poll. */
-  ch(n: number): FaderCh {
-    return this.s.channels.find((c) => c.ch === n) ?? freshCh(n);
+  ch(channelNumber: number): FaderCh {
+    return this.s.channels.find((channel) => channel.ch === channelNumber) ?? freshChannel(channelNumber);
   }
 
   /**
@@ -160,8 +160,8 @@ class FadersClient {
     if (this.busy) return;
     this.busy = true;
     try {
-      const d: Partial<Faders> = await (await fetch(`${DAEMON}/api/faders`, { cache: 'no-store' })).json();
-      this.s = { channels: d.channels ?? [], groups: d.groups ?? [], aux_masters: d.aux_masters ?? [], gcas: d.gcas ?? [], buses: d.buses ?? this.s.buses, outs: d.outs ?? [], error: d.error ?? '' };
+      const reply: Partial<Faders> = await (await fetch(`${DAEMON}/api/faders`, { cache: 'no-store' })).json();
+      this.s = { channels: reply.channels ?? [], groups: reply.groups ?? [], aux_masters: reply.aux_masters ?? [], gcas: reply.gcas ?? [], buses: reply.buses ?? this.s.buses, outs: reply.outs ?? [], error: reply.error ?? '' };
       this.online = true;
       this.stamp++;
     } catch {
@@ -173,25 +173,25 @@ class FadersClient {
     }
     if (this.polls++ % 10 === 0) await this.pollReturns();
     // Draw again only when a value other than the meters (and the fader in the hand) changed.
-    const shape = JSON.stringify([[this.ret.ch, this.ret.sg].map((l) => l.map((r) => [r.inputs, r.channels > 0])),this.s.channels.map((c) => [c.flow, c.label, c.on, c.solo, c.filt, c.comp, c.ins, c.ins_label, c.m1, c.m2, c.subs, c.gca, c.aux.map((a) => [a.pre, a.on])]),
-      this.s.groups.map((g) => [g.flow, g.label, g.channels, g.ins, g.ins_label, g.on, g.m1, g.m2, g.aux.map((a) => [a.pre, a.on])]), this.s.aux_masters.map((a) => a.on), this.s.error]);
+    const shape = JSON.stringify([[this.ret.ch, this.ret.sg].map((returns) => returns.map((insertReturn) => [insertReturn.inputs, insertReturn.channels > 0])),this.s.channels.map((channel) => [channel.flow, channel.label, channel.on, channel.solo, channel.filt, channel.comp, channel.ins, channel.ins_label, channel.m1, channel.m2, channel.subs, channel.gca, channel.aux.map((send) => [send.pre, send.on])]),
+      this.s.groups.map((group) => [group.flow, group.label, group.channels, group.ins, group.ins_label, group.on, group.m1, group.m2, group.aux.map((send) => [send.pre, send.on])]), this.s.aux_masters.map((master) => master.on), this.s.error]);
     if (shape !== this.shape) { this.shape = shape; this.emit(); }
   }
 
   /** Gets the INSERT returns of the ROUTER (an older TAP has none). Why: the INSERT RETURN screws show them. */
   private async pollReturns(): Promise<void> {
     try {
-      const d = await (await fetch(`${DAEMON}/api/router`, { cache: 'no-store' })).json();
-      const outs: any[] = Array.isArray(d?.outputs) ? d.outputs : [];
-      const of = (k: string) => outs.filter((o) => o?.kind === k).sort((a, b) => a.n - b.n)
-        .map((o) => ({ flow: String(o.flow ?? ''), label: String(o.label ?? ''), inputs: Array.isArray(o.inputs) ? o.inputs.map(String) : [], channels: +o.channels || 0 }));
+      const reply = await (await fetch(`${DAEMON}/api/router`, { cache: 'no-store' })).json();
+      const outputs: any[] = Array.isArray(reply?.outputs) ? reply.outputs : [];
+      const of = (kind: string) => outputs.filter((output) => output?.kind === kind).sort((first, second) => first.n - second.n)
+        .map((output) => ({ flow: String(output.flow ?? ''), label: String(output.label ?? ''), inputs: Array.isArray(output.inputs) ? output.inputs.map(String) : [], channels: +output.channels || 0 }));
       this.ret = { ch: of('ins_ch'), sg: of('ins_sg') };
     } catch { /* The router answers with the rest. */ }
   }
 
-  /** Gives INSERT return n of a strip ('ch') or a sub-group ('sg'), if the router of the TAP has it. */
-  insReturn(kind: InsKind, n: number): InsReturn | undefined {
-    return this.ret[kind][n - 1];
+  /** Gives INSERT return n of a strip (`'ch'`) or a sub-group (`'sg'`), if the router of the TAP has it. */
+  insReturn(kind: InsertKind, returnNumber: number): InsertReturn | undefined {
+    return this.ret[kind][returnNumber - 1];
   }
 
   /**
@@ -199,56 +199,56 @@ class FadersClient {
    *
    * Why: the INSERT RETURN screw of a module patches its return.
    */
-  setReturn(kind: InsKind, n: number, flow: string): void {
-    const r = this.insReturn(kind, n);
-    if (!this.online || !r) return;
-    r.inputs = flow ? [flow] : [];
+  setReturn(kind: InsertKind, returnNumber: number, flow: string): void {
+    const insertReturn = this.insReturn(kind, returnNumber);
+    if (!this.online || !insertReturn) return;
+    insertReturn.inputs = flow ? [flow] : [];
     this.stamp++;
     this.emit();
-    void fetch(`${DAEMON}/api/router`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ [`ins_${kind}`]: n, inputs: r.inputs }) })
+    void fetch(`${DAEMON}/api/router`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ [`ins_${kind}`]: returnNumber, inputs: insertReturn.inputs }) })
       .then(() => this.pollReturns()).catch(() => {});
   }
 
-  /** Gives GCA master `n` (M470G), or its defaults (0 dB, ON, no strips) before the first poll or on an older TAP. */
-  gca(n: number): Gca {
-    return this.s.gcas.find((g) => g.gca === n) ?? { gca: n, level_db: 0, on: true, strips: [] };
+  /** Gives GCA (Group Control Amplifier) master `n` (M470G), or its defaults (0 decibels, ON, no strips) before the first poll or on an older TAP. */
+  gca(amplifierNumber: number): Gca {
+    return this.s.gcas.find((amplifier) => amplifier.gca === amplifierNumber) ?? { gca: amplifierNumber, level_db: 0, on: true, strips: [] };
   }
 
   /** Gives sub-group `n`, or its defaults before the first poll. */
-  group(n: number): Group {
-    return this.s.groups.find((g) => g.group === n) ?? freshGroup(n);
+  group(groupNumber: number): Group {
+    return this.s.groups.find((group) => group.group === groupNumber) ?? freshGroup(groupNumber);
   }
 
-  /** Sends a change ({ch, …}, {ch, aux, …}, {group, …}, {group, aux, …} or {aux_master, …}) and shows it at once.
+  /** Sends a change (`{ch, …}`, `{ch, aux, …}`, `{group, …}`, `{group, aux, …}` or `{aux_master, …}`) and shows it at once.
    *  Why: the face must not wait for the next poll. The body's type (FadersPost) comes from the Rust POST body (#22). */
   set(body: FadersPost): void {
     if (!this.online) return;
     const post = () => void fetch(`${DAEMON}/api/faders`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => {});
     if ('gca' in body && !('ch' in body)) {
       // a GCA master (M470G): {gca, level_db?, on?}
-      const m = this.s.gcas.find((g) => g.gca === body.gca);
-      if (!m) return; // A TAP without the GCA masters.
-      { const { gca: _g, ...rest } = body; Object.assign(m, rest); }
+      const amplifier = this.s.gcas.find((amplifier) => amplifier.gca === body.gca);
+      if (!amplifier) return; // A TAP without the GCA masters.
+      { const { gca: _omittedAmplifier, ...rest } = body; Object.assign(amplifier, rest); }
       this.stamp++;
       post();
       return;
     }
     if ('aux_master' in body) {
-      const m = this.s.aux_masters[body.aux_master - 1];
-      if (!m) return; // A TAP without the M479 masters.
-      { const { aux_master: _m, ...rest } = body; Object.assign(m, rest); }
+      const master = this.s.aux_masters[body.aux_master - 1];
+      if (!master) return; // A TAP without the M479 masters.
+      { const { aux_master: _omittedMaster, ...rest } = body; Object.assign(master, rest); }
       this.stamp++;
       post();
       return;
     }
-    const c: { aux: Aux[] } | undefined = 'group' in body ? this.s.groups.find((x) => x.group === body.group) : this.s.channels.find((x) => x.ch === body.ch);
+    const owner: { aux: Aux[] } | undefined = 'group' in body ? this.s.groups.find((group) => group.group === body.group) : this.s.channels.find((channel) => channel.ch === body.ch);
     // Send only what this TAP has. An older TAP (12 channels, no sub-groups) answers 500 to the rest, and a drag sends one each frame.
-    if (!c) return;
+    if (!owner) return;
     if ('aux' in body) {
-      const { aux, ...rest } = body;
-      const { ch: _c, group: _g, ...keys } = rest as typeof rest & { ch?: number; group?: number };
-      Object.assign(c.aux[aux - 1], keys);
-    } else Object.assign(c, body);
+      const { aux: auxiliary, ...rest } = body;
+      const { ch: _omittedChannel, group: _omittedGroup, ...keys } = rest as typeof rest & { ch?: number; group?: number };
+      Object.assign(owner.aux[auxiliary - 1], keys);
+    } else Object.assign(owner, body);
     this.stamp++;
     post();
   }

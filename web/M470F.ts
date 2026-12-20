@@ -28,26 +28,26 @@ import { stripBars, stripVu } from './strip-meter';
 import { ELMA_GAIN, PAN_LAW, PUSH_LAW, PICK_LAW, pushRot } from '../../src/modules/elma-knob';
 import { PG_CAP, pgCapAttr } from '../../src/modules/pg-fader';
 import { flowOptions } from '../../src/modules/flow-options';
-import { faders, FADER_OFF, FADER_MAX, faderPos, faderMark, AUX_OFF, AUX_MAX, type FaderCh, SUBS, SENS_MIN, SENS_MAX } from './faders';
-import { esc, dB, key, winkKey, wink, winkRow } from './strip-keys';
-import { levelOf, panOf, pullOf, pushOf, chName } from './placed';
+import { faders, FADER_OFF, FADER_MAXIMUM, faderPosition, faderMark, AUXILIARY_OFF, AUXILIARY_MAXIMUM, type FaderCh, SUBS, SENSITIVITY_MINIMUM, SENSITIVITY_MAXIMUM } from './faders';
+import { escapeHtml, decibelsText, key, winkKey, wink, winkRow } from './strip-keys';
+import { levelOf, panOf, pullOf, pushOf, channelName } from './placed';
 import { insKey, insRx } from './insert-return';
 import { lostSource } from './lost-source';
 import { names, stackedTapes } from './tape-stack';
 
-export { esc, dB, key, winkKey, wink, winkRow } from './strip-keys';
-export { placedLive, placed, levelOf, panOf, pullOf, pushOf, depthOf, chName } from './placed';
+export { escapeHtml as esc, decibelsText as dB, key, winkKey, wink, winkRow } from './strip-keys';
+export { placedLive, placed, levelOf, panOf, pullOf, pushOf, depthOf, channelName as chName } from './placed';
 export { insKey, insRx } from './insert-return';
-export { names, tapeStack, setTapeStack, stackSource, STACK_MAX, type StackedTape } from './tape-stack';
+export { names, tapeStack, setTapeStack, stackSource, STACK_MAXIMUM as STACK_MAX, type StackedTape } from './tape-stack';
 
 /** Gives an Elma knob with its range input and its label. Why: PAN, PUSH and PICK use the same knob. */
 const knob = (c: FaderCh, k: string, v: number, min: number, max: number, rot: number, label: string, title: string) =>
   `<div class="mf-pan-col"><div class="wr-pan mf-pan" style="--rot:${rot}deg">${k === 'pan' ? PAN_LAW : k === 'push' ? PUSH_LAW : k === 'pull' ? PICK_LAW : ''}${ELMA_GAIN}
-      <input type="range" class="wr-mix-pan" data-mf="${k}" min="${min}" max="${max}" step="0.05" value="${v}" aria-label="${esc(`${c.ch} ${label}`)}" title="${esc(title)}"${faders.online ? '' : ' disabled'}></div>
+      <input type="range" class="wr-mix-pan" data-mf="${k}" min="${min}" max="${max}" step="0.05" value="${v}" aria-label="${escapeHtml(`${c.ch} ${label}`)}" title="${escapeHtml(title)}"${faders.online ? '' : ' disabled'}></div>
     <span class="mf-lbl">${label}</span></div>`;
 
 /** Gives the position of the cap for a level (faders.ts faderPos). */
-export const pgPos = faderPos;
+export const pgPos = faderPosition;
 /**
  * The silk round an AUX level knob (user, 2026-12-17: "this needs the lines and the halo"): the halo, an arc from the
  * bottom stop to the top one, eleven lines out from it (longer at the ends and the middle). `down`: a line from the
@@ -62,9 +62,9 @@ export function setAuxPage(p: number): void { auxPage = p === 1 ? 1 : 0; try { l
 /** The turns of the SENS pot, end to end (user, 2026-12-17: "this should be a 5 turn pot"). */
 export const SENS_TURNS = 5;
 /** Gives the knob angle of a SENS in dB: five whole turns from the bottom stop, its pointer at the top at both ends. */
-export const sensRot = (v: number) => ((Math.max(SENS_MIN, Math.min(SENS_MAX, v)) - SENS_MIN) / (SENS_MAX - SENS_MIN)) * 360 * SENS_TURNS;
+export const sensRot = (v: number) => ((Math.max(SENSITIVITY_MINIMUM, Math.min(SENSITIVITY_MAXIMUM, v)) - SENSITIVITY_MINIMUM) / (SENSITIVITY_MAXIMUM - SENSITIVITY_MINIMUM)) * 360 * SENS_TURNS;
 /** Gives the knob angle of an AUX level in dB, −135° … +135°. */
-export const auxRot = (v: number) => ((Math.max(AUX_OFF, Math.min(AUX_MAX, v)) - AUX_OFF) / (AUX_MAX - AUX_OFF)) * 270 - 135;
+export const auxRot = (v: number) => ((Math.max(AUXILIARY_OFF, Math.min(AUXILIARY_MAXIMUM, v)) - AUXILIARY_OFF) / (AUXILIARY_MAXIMUM - AUXILIARY_OFF)) * 270 - 135;
 /**
  * The marks of the scale of the M470F fader, drawn again from the fader of the console (user, 2026-12-07: "the fader
  * needs to really be redone … the fader cap is wrong sized", with a photograph of the P&G fader and a drawing of it).
@@ -73,7 +73,7 @@ export const auxRot = (v: number) => ((Math.max(AUX_OFF, Math.min(AUX_MAX, v)) -
  * each end where it rounds over, and a white line across the middle. The cap is 0.64 as wide as it is tall. Its line
  * sits on the mark: 0 at the top, −15 at unity, ∞ (off) at the bottom (faders.ts FADER_TAPER).
  */
-const MF_MARKS: [number, string][] = [0, -5, -10, -15, -20, -30, -40, -50, -60, -70].map((d) => [d + FADER_MAX, String(-d)] as [number, string]).concat([[FADER_OFF, '∞']]);
+const MF_MARKS: [number, string][] = [0, -5, -10, -15, -20, -30, -40, -50, -60, -70].map((d) => [d + FADER_MAXIMUM, String(-d)] as [number, string]).concat([[FADER_OFF, '∞']]);
 /** Gives the scale of the fader (its marks). Why: the M470F and the M473 show the same scale. */
 export const MF_SCALE = `<span class="pgf-scale" aria-hidden="true">${MF_MARKS.map(([db, t]) => `<b style="--at:${pgPos(db)}"${t === '∞' ? ' class="pgf-inf"' : ''}>${t}</b>`).join('')}</span>`;
 /** Gives the red input selector, two lines of `cols` letters: any MXL flow, but not the outputs of the rack. */
@@ -82,9 +82,9 @@ function pick(c: FaderCh, cols = 8): string {
   // "the console should be able to see any output - only condition no feedback possibilities").
   const { attr, opts } = flowOptions('faders-ch', () => false, c.flow, { title: (f) => `${f.domain} · ${f.channels} ch · ${f.id}` });
   const lost = lostSource(c.flow, c.label, cols);
-  const name = c.stereo ? `ST ${c.ch}` : chName(c.ch);
-  const title = faders.online ? lost.title && ` title="${esc(lost.title)}"` : ` disabled title="${NO_TAP_WHY}"`;
-  return `<select class="ir-rx-pick mf-pick"${attr} data-mf-ch="${c.ch}" data-dm-cols="${cols}" data-dm-rows="2"${cols === 4 ? ' data-dm-split="chars"' : ''} aria-label="${esc(`${name} source`)}"${title}><option value="">${faders.online ? `${name} —` : 'no TAP'}</option>${lost.option}${opts}</select>`;
+  const name = c.stereo ? `ST ${c.ch}` : channelName(c.ch);
+  const title = faders.online ? lost.title && ` title="${escapeHtml(lost.title)}"` : ` disabled title="${NO_TAP_WHY}"`;
+  return `<select class="ir-rx-pick mf-pick"${attr} data-mf-ch="${c.ch}" data-dm-cols="${cols}" data-dm-rows="2"${cols === 4 ? ' data-dm-split="chars"' : ''} aria-label="${escapeHtml(`${name} source`)}"${title}><option value="">${faders.online ? `${name} —` : 'no TAP'}</option>${lost.option}${opts}</select>`;
 }
 
 /** Gives the meter of the channel (strip-meter.ts): the bars of the AMS-81, one bar for each channel (stereo: two), or
@@ -124,7 +124,7 @@ function faderPage(c: FaderCh): string {
     <div class="mf-fm" data-strip-meter="${c.ch}">
       <div class="mf-solo">${key('data-mf-key="solo"', !!c.solo, 'amber', 'SOLO', 'SOLO: while any channel is soloed, the masters and subs carry only the soloed ones')}</div>
       <div class="pgf mf-pg" style="--pos:${pgPos(levelOf(c))}">${MF_SCALE}${MF_SCALE.replace('class="pgf-scale"', 'class="pgf-scale pgf-scale-r"')}<i class="pgf-slot" aria-hidden="true"></i>${PG_CAP}
-        <input type="range" class="pgf-range" data-mf="lvl" min="0" max="1" step="0.001" value="${pgPos(levelOf(c)).toFixed(3)}" aria-label="${esc(`${c.ch} level`)}" title="${esc(`Level ${faderMark(levelOf(c))} (bottom = off; Ctrl + click or double-click: −15, unity)`)}"${faders.online ? '' : ' disabled'}></div>
+        <input type="range" class="pgf-range" data-mf="lvl" min="0" max="1" step="0.001" value="${pgPos(levelOf(c)).toFixed(3)}" aria-label="${escapeHtml(`${c.ch} level`)}" title="${escapeHtml(`Level ${faderMark(levelOf(c))} (bottom = off; Ctrl + click or double-click: −15, unity)`)}"${faders.online ? '' : ' disabled'}></div>
       ${meterOf(c, 'mf-bars')}
     </div>
   </div>`;
@@ -148,7 +148,7 @@ function routePage(c: FaderCh): string {
       ${winkKey(`data-mf-key="aon${i + 1}"`, a.on !== false, 'green', 'ON', `AUX ${i + 1} ON`)}
       ${winkKey(`data-mf-key="pre${i + 1}"`, a.pre, 'amber', a.pre ? 'PRE' : 'PST', `AUX ${i + 1}: PRE (lit) before the fader, PST after it`)}
       <div class="wr-pan mf-auxknob" style="--rot:${auxRot(a.level_db)}deg">${auxSilk()}${ELMA_GAIN}
-        <input type="range" class="wr-mix-pan" data-mf="aux${i + 1}" min="${AUX_OFF}" max="${AUX_MAX}" step="0.5" value="${a.level_db}" aria-label="${esc(`AUX ${i + 1} send`)}" title="${esc(`AUX ${i + 1} ${dB(a.level_db, AUX_OFF)}`)}"${faders.online ? '' : ' disabled'}></div>
+        <input type="range" class="wr-mix-pan" data-mf="aux${i + 1}" min="${AUXILIARY_OFF}" max="${AUXILIARY_MAXIMUM}" step="0.5" value="${a.level_db}" aria-label="${escapeHtml(`AUX ${i + 1} send`)}" title="${escapeHtml(`AUX ${i + 1} ${decibelsText(a.level_db, AUXILIARY_OFF)}`)}"${faders.online ? '' : ' disabled'}></div>
       <span class="mf-lbl" title="AUX ${i + 1}">A${i + 1}</span>
     </div>`; }).join(''); // 1 2 3 4 from the top down (user, 2026-12-09: "the aux should be stack 1 2 3 4").
   return `<div class="mf-page mf-route-page">
@@ -167,7 +167,7 @@ function routePage(c: FaderCh): string {
     <div class="mf-sens-row">
     <div class="mf-sens">
       <div class="wr-pan mf-auxknob" style="--rot:${sensRot(c.sens_db ?? 0)}deg">${ELMA_GAIN}
-        <input type="range" class="wr-mix-pan" data-mf="sens" data-turns="${SENS_TURNS}" min="${SENS_MIN}" max="${SENS_MAX}" step="0.5" value="${c.sens_db ?? 0}" aria-label="${esc(`${c.ch} sensitivity`)}" title="${esc(`SENS ${(c.sens_db ?? 0) > 0 ? '+' : ''}${(c.sens_db ?? 0).toFixed(1)} dB (double-click: 0)`)}"${faders.online ? '' : ' disabled'}></div>
+        <input type="range" class="wr-mix-pan" data-mf="sens" data-turns="${SENS_TURNS}" min="${SENSITIVITY_MINIMUM}" max="${SENSITIVITY_MAXIMUM}" step="0.5" value="${c.sens_db ?? 0}" aria-label="${escapeHtml(`${c.ch} sensitivity`)}" title="${escapeHtml(`SENS ${(c.sens_db ?? 0) > 0 ? '+' : ''}${(c.sens_db ?? 0).toFixed(1)} dB (double-click: 0)`)}"${faders.online ? '' : ' disabled'}></div>
       <span class="mf-lbl">SENS</span>
     </div>
     <!-- TRANSDUCER beside SENS (user, 2026-12-09: "beside the sens should be a button called Transducer, this should load the
@@ -190,9 +190,9 @@ function routePage(c: FaderCh): string {
  */
 export function m470fHtml(n: number, route: boolean): string {
   const c = faders.ch(n);
-  const name = c.stereo ? `ST ${n}` : chName(n);
+  const name = c.stereo ? `ST ${n}` : channelName(n);
   const rx = insRx('ch', n, c);
-  return `<section class="wbs-mod mf-mod${route ? ' mf-route' : ''}${faders.online ? '' : ' ir-idle'}${rx.cls}" data-mf-mod="${n}"${n > 1 && n % 8 === 1 ? ' data-rack-break="rack"' : ''} aria-label="${esc(`${route ? 'M470R assignment' : 'M470F fader'} ${name}`)}">
+  return `<section class="wbs-mod mf-mod${route ? ' mf-route' : ''}${faders.online ? '' : ' ir-idle'}${rx.cls}" data-mf-mod="${n}"${n > 1 && n % 8 === 1 ? ' data-rack-break="rack"' : ''} aria-label="${escapeHtml(`${route ? 'M470R assignment' : 'M470F fader'} ${name}`)}">
     <!-- M470F the fader, M470R its routing page (user, 2026-12-06: "M470F … f Fader", "then the M470R") -->
     <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i>${route ? '<span>M470R</span>' : '<span>M470F</span>'}</div>
     ${route ? routePage(c) : faderPage(c).replace('class="pgf mf-pg"', `class="pgf mf-pg"${pgCapAttr(names.col[String(n)])}`)}

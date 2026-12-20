@@ -17,7 +17,7 @@ import { PG_CAP, installPgDefs, pgCapAttr } from '../../src/modules/pg-fader';
 import { shownFrames } from '../../src/modules/visible-loop';
 import { maskingTape, tapeStore, editTape, tapeBusy } from '../../src/modules/masking-tape';
 import { onState } from '../../src/state/statebase';
-import { faders, faderDb, faderPos, faderMark } from './faders';
+import { faders, faderDecibels, faderPosition, faderMark } from './faders';
 import { esc, pgPos, MF_SCALE, dB, chName } from './M470F';
 
 /** The number of GCA masters (the TAP's GCAS). */
@@ -68,7 +68,7 @@ export class GcaView {
     for (const ev of ['pointerup', 'pointercancel'] as const) window.addEventListener(ev, () => { if (this.held) { this.held = false; if (this.owed) this.render(); } });
     this.el.addEventListener('dblclick', (e) => {
       const r = (e.target as HTMLElement).closest<HTMLInputElement>('input[data-gca]');
-      if (r) { r.value = String(faderPos(0)); this.send(r, true); }
+      if (r) { r.value = String(faderPosition(0)); this.send(r, true); }
     });
     this.el.addEventListener('click', (e) => {
       const nm = (e.target as HTMLElement).closest<HTMLElement>('.mf-name[data-mtape]');
@@ -91,7 +91,7 @@ export class GcaView {
     const t = performance.now();
     if (!now && t - (this.last.get(String(n)) ?? 0) < 66) return;
     this.last.set(String(n), t);
-    faders.set({ gca: n, level_db: faderDb(+r.value) });
+    faders.set({ gca: n, level_db: faderDecibels(+r.value) });
   }
 
   private render(): void {

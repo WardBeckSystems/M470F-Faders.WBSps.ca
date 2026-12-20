@@ -17,7 +17,7 @@ import { CONSOLE_EQ_FACES } from './console-inserts';
 import { StripMeters } from './strip-meter';
 import { racks } from '../../src/audio/engine/racks';
 import { shownFrames, isShown, onShown } from '../../src/modules/visible-loop';
-import { faders, CHANNELS, SUBS, faderDb, faderPos, FADER_OFF } from './faders';
+import { faders, CHANNELS, SUBS, faderDecibels, faderPosition, FADER_OFF } from './faders';
 
 import { pushRot } from '../../src/modules/elma-knob';
 import { announce } from '../../src/app/announce';
@@ -128,7 +128,7 @@ export class FadersView {
       const r = (e.target as HTMLElement).closest<HTMLInputElement>('input[data-mf]');
       if (!r) return;
       // The fader to unity, its −15 mark; PAN, PUSH, PICK to the centre. An AUX send: off, or unity (0 dB) on CTRL + click (src/modules/ctrl-reset.ts).
-      r.value = r.dataset.mf!.startsWith('aux') ? ((e as MouseEvent & { unity?: boolean }).unity ? '0' : '-60') : r.dataset.mf === 'lvl' ? String(faderPos(0)) : '0';
+      r.value = r.dataset.mf!.startsWith('aux') ? ((e as MouseEvent & { unity?: boolean }).unity ? '0' : '-60') : r.dataset.mf === 'lvl' ? String(faderPosition(0)) : '0';
       this.send(r, true);
     });
     // ROUTER / FADER on a strip turned to its EQ: back to that face, this strip only (before the EQ face's own handler).
@@ -215,7 +215,7 @@ export class FadersView {
    */
   private send(r: HTMLInputElement, now: boolean): void {
     // The range of the fader is the position of the cap (0 … 1). The level comes from the P&G taper (faders.ts faderDb).
-    const n = +r.closest<HTMLElement>('[data-mf-mod]')!.dataset.mfMod!, k = r.dataset.mf!, v = k === 'lvl' ? faderDb(+r.value) : +r.value;
+    const n = +r.closest<HTMLElement>('[data-mf-mod]')!.dataset.mfMod!, k = r.dataset.mf!, v = k === 'lvl' ? faderDecibels(+r.value) : +r.value;
     if (k === 'lvl') r.closest<HTMLElement>('.pgf')?.style.setProperty('--pos', r.value);
     else if (k === 'push' || k === 'pull') r.closest<HTMLElement>('.wr-pan')?.style.setProperty('--rot', `${pushRot(v)}deg`);
     else if (k === 'pan') r.closest<HTMLElement>('.wr-pan')?.style.setProperty('--rot', `${v * 135}deg`);

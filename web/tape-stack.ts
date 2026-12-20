@@ -8,7 +8,7 @@
 
 import { maskingTape, tapeStore } from '../../src/modules/masking-tape';
 import { micTape } from './mic-panel';
-import { esc } from './strip-keys';
+import { escapeHtml } from './strip-keys';
 import { sourceName } from './lost-source';
 import { racks } from '../../src/audio/engine/racks';
 import { type FaderCh } from './faders';
@@ -16,11 +16,11 @@ import { type FaderCh } from './faders';
 /** The names of the channels on their tapes, kept in this browser (both FADERS racks share them). The names from
  *  before the tapes (xtm.faders.names) carry over. */
 export const names = (() => {
-  const t = tapeStore('xtm.faders');
-  if (!Object.keys(t.text).length) {
-    try { Object.assign(t.text, JSON.parse(localStorage.getItem('xtm.faders.names') || '{}')); } catch { /* none */ }
+  const tapes = tapeStore('xtm.faders');
+  if (!Object.keys(tapes.text).length) {
+    try { Object.assign(tapes.text, JSON.parse(localStorage.getItem('xtm.faders.names') || '{}')); } catch { /* none */ }
   }
-  return t;
+  return tapes;
 })();
 
 /**
@@ -36,20 +36,20 @@ export interface StackedTape { flow: string; label: string; text?: string; col?:
 /** The storage keys: the stacks, and the last source seen on each channel. */
 const STACK_KEY = 'xtm.faders.tapestack', FLOW_KEY = 'xtm.faders.tapeflow';
 /** The maximum number of tapes kept below the top tape. */
-export const STACK_MAX = 4;
-/** Reads a JSON record from localStorage ({} on an error). */
-const readJson = <T,>(k: string): Record<string, T> => { try { return JSON.parse(localStorage.getItem(k) || '{}') ?? {}; } catch { return {}; } };
+export const STACK_MAXIMUM = 4;
+/** Reads a JSON (JavaScript Object Notation) record from localStorage ({} on an error). */
+const readJson = <Value,>(storageKey: string): Record<string, Value> => { try { return JSON.parse(localStorage.getItem(storageKey) || '{}') ?? {}; } catch { return {}; } };
 /** Writes a JSON record to localStorage (nothing in a private window). */
-const writeJson = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window */ } };
+const writeJson = (storageKey: string, value: unknown) => { try { localStorage.setItem(storageKey, JSON.stringify(value)); } catch { /* private window */ } };
 /** Gives the stack of old tapes of channel n. */
-export const tapeStack = (n: number): StackedTape[] => readJson<StackedTape[]>(STACK_KEY)[String(n)] ?? [];
-/** Sets the stack of old tapes of channel n (max. STACK_MAX; empty removes it). */
-export function setTapeStack(n: number, s: StackedTape[]): void {
+export const tapeStack = (channelNumber: number): StackedTape[] => readJson<StackedTape[]>(STACK_KEY)[String(channelNumber)] ?? [];
+/** Sets the stack of old tapes of channel n (at most `STACK_MAXIMUM`; empty removes it). */
+export function setTapeStack(channelNumber: number, stack: StackedTape[]): void {
   const all = readJson<StackedTape[]>(STACK_KEY);
-  if (s.length) all[String(n)] = s.slice(-STACK_MAX); else delete all[String(n)];
+  if (stack.length) all[String(channelNumber)] = stack.slice(-STACK_MAXIMUM); else delete all[String(channelNumber)];
   writeJson(STACK_KEY, all);
 }
-/** Tells if a tape holds the start of its flow's id (98662B79-7725-43): the tapes of before XTM#161 wrote it. */
+/** Tells if a tape holds the start of its flow's id (98662B79-7725-43): the tapes of before XTM (Ward-Beck XTM console)#161 wrote it. */
 const idTape = (text: string | undefined, flow: string): boolean => !!text && /^[0-9a-f]{8}-/i.test(flow) && text === flow.toUpperCase().slice(0, 16);
 /**
  * Records the source of channel `c` now. A new source puts a new tape on top of the old one (with the name of the
@@ -57,46 +57,46 @@ const idTape = (text: string | undefined, flow: string): boolean => !!text && /^
  *
  * Why: index.ts calls it before each render, so that the tapes follow the sources.
  */
-export function stackSource(c: FaderCh): boolean {
-  const k = String(c.ch), flows = readJson<{ flow: string; label: string }>(FLOW_KEY), was = flows[k];
-  const name = sourceName(c.flow, c.label);
-  if (was && was.flow === c.flow) {
-    if (!idTape(names.text[k], c.flow)) return false;
-    if (name) names.text[k] = name.toUpperCase().slice(0, 16); else delete names.text[k];
+export function stackSource(channel: FaderCh): boolean {
+  const channelKey = String(channel.ch), flows = readJson<{ flow: string; label: string }>(FLOW_KEY), was = flows[channelKey];
+  const name = sourceName(channel.flow, channel.label);
+  if (was && was.flow === channel.flow) {
+    if (!idTape(names.text[channelKey], channel.flow)) return false;
+    if (name) names.text[channelKey] = name.toUpperCase().slice(0, 16); else delete names.text[channelKey];
     names.save();
     return true;
   }
-  if (c.flow && !name && !racks.flows.length) return false; // The list gives the name: wait for it.
-  flows[k] = { flow: c.flow, label: c.label };
+  if (channel.flow && !name && !racks.flows.length) return false; // The list gives the name: wait for it.
+  flows[channelKey] = { flow: channel.flow, label: channel.label };
   writeJson(FLOW_KEY, flows);
   if (!was) return false; // The first source seen: no tape to put a new tape on.
-  const stack = tapeStack(c.ch);
-  stack.push({ flow: was.flow, label: was.label, text: names.text[k], col: names.col[k], ink: names.ink[k] });
-  const back = stack.findIndex((t) => t.flow === c.flow && t !== stack[stack.length - 1]);
+  const stack = tapeStack(channel.ch);
+  stack.push({ flow: was.flow, label: was.label, text: names.text[channelKey], col: names.col[channelKey], ink: names.ink[channelKey] });
+  const back = stack.findIndex((tape) => tape.flow === channel.flow && tape !== stack[stack.length - 1]);
   if (back >= 0) {
-    const [t] = stack.splice(back, 1);
-    if (t.text) names.text[k] = t.text; else delete names.text[k];
-    if (t.col) names.col[k] = t.col; else delete names.col[k];
-    if (t.ink) names.ink[k] = t.ink; else delete names.ink[k];
+    const [moved] = stack.splice(back, 1);
+    if (moved.text) names.text[channelKey] = moved.text; else delete names.text[channelKey];
+    if (moved.col) names.col[channelKey] = moved.col; else delete names.col[channelKey];
+    if (moved.ink) names.ink[channelKey] = moved.ink; else delete names.ink[channelKey];
   } else {
     // The new tape shows the name of the new source (the item upstream that feeds it), never its id. With no name
     // known, it shows the name of the channel.
     const say = name.toUpperCase().slice(0, 16);
-    if (say) names.text[k] = say; else delete names.text[k];
-    delete names.col[k];
-    delete names.ink[k];
+    if (say) names.text[channelKey] = say; else delete names.text[channelKey];
+    delete names.col[channelKey];
+    delete names.ink[channelKey];
   }
   names.save();
-  setTapeStack(c.ch, stack);
+  setTapeStack(channel.ch, stack);
   return true;
 }
-/** Gives the strips of the old tapes on the left (the oldest at the far left), then the top tape and the mic sketch. */
-export function stackedTapes(n: number, name: string): string {
-  const under = tapeStack(n).slice(-STACK_MAX), k = under.length;
-  const strips = under.map((t, i) => {
-    const one = { text: { u: idTape(t.text, t.flow) ? t.label : t.text || t.label || '' }, col: { u: t.col ?? '' }, ink: { u: t.ink ?? '' }, save() {} };
-    return `<button type="button" class="mf-back" data-mf-back="${n}" data-mf-back-flow="${esc(t.flow)}" style="left:${i * 12}px" title="${esc(`BACK: ${t.label || t.flow || 'nothing'}`)}">${
-      maskingTape(one, 'u', '', { cls: 'mf-name mf-under', seed: `${n}.${t.flow}` }).replace(/ data-mtape="[^"]*"| role="button"| tabindex="0"| title="[^"]*"/g, '')}</button>`;
+/** Gives the strips of the old tapes on the left (the oldest at the far left), then the top tape and the microphone sketch. */
+export function stackedTapes(channelNumber: number, name: string): string {
+  const under = tapeStack(channelNumber).slice(-STACK_MAXIMUM), tapeCount = under.length;
+  const strips = under.map((tape, stripIndex) => {
+    const one = { text: { u: idTape(tape.text, tape.flow) ? tape.label : tape.text || tape.label || '' }, col: { u: tape.col ?? '' }, ink: { u: tape.ink ?? '' }, save() {} };
+    return `<button type="button" class="mf-back" data-mf-back="${channelNumber}" data-mf-back-flow="${escapeHtml(tape.flow)}" style="left:${stripIndex * 12}px" title="${escapeHtml(`BACK: ${tape.label || tape.flow || 'nothing'}`)}">${
+      maskingTape(one, 'u', '', { cls: 'mf-name mf-under', seed: `${channelNumber}.${tape.flow}` }).replace(/ data-mtape="[^"]*"| role="button"| tabindex="0"| title="[^"]*"/g, '')}</button>`;
   }).join('');
-  return `<div class="mf-tapes" style="--under:${k}">${strips}${maskingTape(names, String(n), name, { cls: 'mf-name', attrs: ` data-mf-name="${n}"` })}${micTape(n)}</div>`;
+  return `<div class="mf-tapes" style="--under:${tapeCount}">${strips}${maskingTape(names, String(channelNumber), name, { cls: 'mf-name', attrs: ` data-mf-name="${channelNumber}"` })}${micTape(channelNumber)}</div>`;
 }

@@ -31,7 +31,7 @@ import { shownFrames, drawWhenShown } from '../../src/modules/visible-loop';
 import { maskingTape, tapeStore, editTape, tapeBusy } from '../../src/modules/masking-tape';
 import { placement } from '../../src/modules/venue/current';
 import { onState } from '../../src/state/statebase';
-import { faders, GROUPS, FADER_OFF, AUX_OFF, AUX_MAX, faderDb, faderPos, faderMark, type Group } from './faders';
+import { faders, GROUPS, FADER_OFF, AUXILIARY_OFF, AUXILIARY_MAXIMUM, faderDecibels, faderPosition, faderMark, type Group } from './faders';
 import { lostSource } from './lost-source';
 import { esc, pgPos, auxRot, MF_SCALE, key, wink, winkKey, winkRow, dB, insKey, insRx, auxSilk, NO_TAP_WHY } from './M470F';
 import { announce } from '../../src/app/announce';
@@ -61,7 +61,7 @@ export function m473Html(n: number): string {
       ${winkKey(`data-mf-key="aon${i + 1}"`, a.on !== false, 'green', 'ON', `AUX ${i + 1} ON`)}
       ${winkKey(`data-mf-key="pre${i + 1}"`, a.pre, 'amber', a.pre ? 'PRE' : 'PST', `AUX ${i + 1}: PRE (lit) before the fader, PST after it`)}
       <div class="wr-pan mf-auxknob" style="--rot:${auxRot(a.level_db)}deg">${ELMA_GAIN}
-        <input type="range" class="wr-mix-pan" data-mf="aux${i + 1}" min="${AUX_OFF}" max="${AUX_MAX}" step="0.5" value="${a.level_db}" aria-label="${esc(`AUX ${i + 1} send`)}" title="${esc(`AUX ${i + 1} ${dB(a.level_db, AUX_OFF)}`)}"${faders.online ? '' : ' disabled'}></div>
+        <input type="range" class="wr-mix-pan" data-mf="aux${i + 1}" min="${AUXILIARY_OFF}" max="${AUXILIARY_MAXIMUM}" step="0.5" value="${a.level_db}" aria-label="${esc(`AUX ${i + 1} send`)}" title="${esc(`AUX ${i + 1} ${dB(a.level_db, AUXILIARY_OFF)}`)}"${faders.online ? '' : ' disabled'}></div>
       <span class="mf-lbl">${i + 1}</span>
     </div>`).reverse().join('');
   const width = g.channels ? `${g.channels} CH` : '';
@@ -109,7 +109,7 @@ export function m479Html(top = 4): string {
       <div class="sg-auxvu" data-am-vu="${n - 1}">${squareVuSvg(undefined, 'crop')}</div>
       ${winkKey(`data-mf-key="am${n}"`, a.on, 'green', 'ON', `AUX ${n} ON`)}
       <div class="wr-pan mf-auxknob" style="--rot:${auxRot(a.level_db)}deg">${auxSilk(true)}${ELMA_GAIN}
-        <input type="range" class="wr-mix-pan" data-mf="am${n}" min="${AUX_OFF}" max="${AUX_MAX}" step="0.5" value="${a.level_db}" aria-label="${esc(`AUX ${n} master`)}" title="${esc(`AUX ${n} ${dB(a.level_db, AUX_OFF)} (double-click: 0 dB)`)}"${faders.online ? '' : ' disabled'}></div>
+        <input type="range" class="wr-mix-pan" data-mf="am${n}" min="${AUXILIARY_OFF}" max="${AUXILIARY_MAXIMUM}" step="0.5" value="${a.level_db}" aria-label="${esc(`AUX ${n} master`)}" title="${esc(`AUX ${n} ${dB(a.level_db, AUXILIARY_OFF)} (double-click: 0 dB)`)}"${faders.online ? '' : ' disabled'}></div>
       <span class="mf-lbl">AUX ${n}</span>
       ${maskingTape(auxNames, String(n), '', { cls: 'mf-name sg-auxtape', attrs: ` data-am-name="${n}"` })}
     </div>`;
@@ -158,7 +158,7 @@ export class SummingView {
       const r = (e.target as HTMLElement).closest<HTMLInputElement>('input[data-mf]');
       if (!r) return;
       // An AUX send: off, or unity (0 dB) on CTRL + click (src/modules/ctrl-reset.ts).
-      r.value = r.dataset.mf!.startsWith('aux') ? ((e as MouseEvent & { unity?: boolean }).unity ? '0' : '-60') : r.dataset.mf!.startsWith('am') ? '0' : String(faderPos(0));
+      r.value = r.dataset.mf!.startsWith('aux') ? ((e as MouseEvent & { unity?: boolean }).unity ? '0' : '-60') : r.dataset.mf!.startsWith('am') ? '0' : String(faderPosition(0));
       this.send(r, true);
     });
     this.el.addEventListener('click', (e) => {
@@ -194,7 +194,7 @@ export class SummingView {
    * Why: the control must move without delay, but the TAP must not get a POST for each pixel.
    */
   private send(r: HTMLInputElement, now: boolean): void {
-    const n = +r.closest<HTMLElement>('[data-mf-mod]')!.dataset.mfMod!, k = r.dataset.mf!, v = k === 'lvl' ? faderDb(+r.value) : +r.value;
+    const n = +r.closest<HTMLElement>('[data-mf-mod]')!.dataset.mfMod!, k = r.dataset.mf!, v = k === 'lvl' ? faderDecibels(+r.value) : +r.value;
     const am = /^am(\d)$/.exec(k);
     if (am) {
       r.closest<HTMLElement>('.wr-pan')?.style.setProperty('--rot', `${auxRot(v)}deg`);

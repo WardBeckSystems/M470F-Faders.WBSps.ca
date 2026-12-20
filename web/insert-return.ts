@@ -10,8 +10,8 @@ import { lostSource } from './lost-source';
 import { racks } from '../../src/audio/engine/racks';
 import { flowOptions } from '../../src/modules/flow-options';
 import { rxScrew, rxSlotOpen, rxScrewClick } from '../../src/modules/insert-rack';
-import { faders, type InsKind } from './faders';
-import { esc, winkKey } from './strip-keys';
+import { faders, type InsertKind } from './faders';
+import { escapeHtml, winkKey } from './strip-keys';
 
 /**
  * Gives the INSERT key (user, 2026-12-10: "each M470A needs this patchable thing as well"): lit when in.
@@ -38,7 +38,7 @@ export function insKey(c: { ins?: boolean; ins_send?: string; ins_ret?: string; 
  * - Below it: the send, and what comes back.
  * - The screw is lit while a return is routed and runs. It is red while INS is in and nothing comes back.
  */
-export function insRx(kind: InsKind, n: number, c: { ins?: boolean; ins_send?: string; ins_label?: string }): { cls: string; html: string } {
+export function insRx(kind: InsertKind, n: number, c: { ins?: boolean; ins_send?: string; ins_label?: string }): { cls: string; html: string } {
   const id = `faders.${kind}.${n}`, dest = `INS ${kind === 'ch' ? 'CH' : 'SG'} ${n}`;
   const r = faders.insReturn(kind, n);
   const send = c.ins_send || `wbs-faders-${kind === 'ch' ? '' : 'g'}ins-${n}`;
@@ -55,9 +55,9 @@ export function insRx(kind: InsKind, n: number, c: { ins?: boolean; ins_send?: s
   return {
     cls: ` ir-slot${rxSlotOpen(id)}`,
     html: `<div class="wbs-mod-grp ir-rx mf-ins-rx" data-title="INSERT RETURN">
-      <select class="ir-rx-pick mf-pick"${ok ? attr : ''} data-mf-insret="${kind}:${n}" data-dm-cols="8" data-dm-rows="2" aria-label="${esc(`${dest}: the INSERT return`)}" title="${esc(lost.title || `${dest}: routed here, it comes back into the INSERT`)}"${ok ? '' : ' disabled'}><option value="">${ok ? `${dest} —` : faders.online ? 'no RETURNS' : 'no TAP'}</option>${lost.option}${ok ? opts : ''}</select>
-      <div class="ir-tx" title="${esc(`sends ${send}`)}">▶ ${esc(send)}</div>
-      <div class="ir-tx${err ? ' ir-tx-err' : ''}">${esc(back)}</div>
+      <select class="ir-rx-pick mf-pick"${ok ? attr : ''} data-mf-insret="${kind}:${n}" data-dm-cols="8" data-dm-rows="2" aria-label="${escapeHtml(`${dest}: the INSERT return`)}" title="${escapeHtml(lost.title || `${dest}: routed here, it comes back into the INSERT`)}"${ok ? '' : ' disabled'}><option value="">${ok ? `${dest} —` : faders.online ? 'no RETURNS' : 'no TAP'}</option>${lost.option}${ok ? opts : ''}</select>
+      <div class="ir-tx" title="${escapeHtml(`sends ${send}`)}">▶ ${escapeHtml(send)}</div>
+      <div class="ir-tx${err ? ' ir-tx-err' : ''}">${escapeHtml(back)}</div>
     </div>${screw}`,
   };
 }
@@ -71,6 +71,6 @@ if (typeof document !== 'undefined') {
     const t = (e.target as HTMLElement).closest?.<HTMLSelectElement>('select[data-mf-insret]');
     if (!t) return;
     const [kind, n] = t.dataset.mfInsret!.split(':');
-    faders.setReturn(kind as InsKind, +n, t.value);
+    faders.setReturn(kind as InsertKind, +n, t.value);
   });
 }
