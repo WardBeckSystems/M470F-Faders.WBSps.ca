@@ -376,12 +376,12 @@ export class FadersView {
    * Builds the strips of a bank whose empty panels are now on the shown tab. The paint loop calls it in each frame.
    *
    * Why: the rack (src/app/rack-ratio.ts) puts .rack-spill on the modules of the tabs that do not show. An empty panel
-   * without it is on screen, so its bank is built now (the panel has the module's place and width, so nothing moves).
+   * that a fit has had (data-rack-seen) and that is without it is on screen, so its bank is built now (the panel has the module's place and width, so nothing moves).
    */
   private drawShown(): void {
     if (!this.element.classList.contains('rack-fitted')) return; // before the first fit no tab is known
     let more = false;
-    this.element.querySelectorAll<HTMLElement>('[data-mf-shell]:not(.rack-spill)').forEach((shell) => {
+    this.element.querySelectorAll<HTMLElement>('[data-mf-shell][data-rack-seen]:not(.rack-spill)').forEach((shell) => {
       // a strip's panel, or a row's CHANNELS module (data-mf-bank: its first bank)
       const bank = shell.dataset.mfMod ? bankOf(+shell.dataset.mfMod) : +(shell.dataset.mfBank ?? 0);
       if (!this.drawn.has(bank)) { this.drawn.add(bank); more = true; }
