@@ -127,6 +127,7 @@
 //!
 //! The Tap keeps the settings in faders.json beside the log.
 
+mod mix_manifest;
 mod inserts;
 mod mix;
 mod names;
@@ -889,6 +890,7 @@ pub fn start() {
         return;
     }
     restore();
+    wbs_rackio::manifest::register("faders", mix_manifest::manifests);
     REVISION.fetch_add(1, Ordering::AcqRel);
     std::thread::Builder::new().name("faders".into()).spawn(worker).ok();
     // Wire the saved inserts (and the sends of the INSERT points) to their modules again, 2 s later, when the racks are up.
