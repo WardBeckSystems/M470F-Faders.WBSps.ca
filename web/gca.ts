@@ -45,7 +45,7 @@ export function m470gHtml(amplifierNumber: number): string {
           <input type="range" class="pgf-range" data-gca="lvl" min="0" max="1" step="0.001" value="${faderCapPosition(amplifier.level_db).toFixed(3)}" aria-label="${esc(`GCA ${amplifierNumber} level`)}" title="${esc(`GCA ${amplifierNumber} ${faderMark(amplifier.level_db)} (bottom = off; Ctrl + click or double-click: −15, unity)`)}"${faders.online ? '' : ' disabled'}></div>
       </div>
     </div>
-    ${maskingTape(gcaNames, String(amplifierNumber), `GCA ${amplifierNumber}`, { cls: 'mf-name', attrs: ` data-gca-name="${amplifierNumber}"` })}
+    ${maskingTape(gcaNames, String(amplifierNumber), `GCA ${amplifierNumber}`, { cls: 'mf-name', attributes: ` data-gca-name="${amplifierNumber}"` })}
     <div class="wbs-mod-does">GCA ${amplifierNumber}</div>
   </section>`;
 }

@@ -9,7 +9,7 @@
 import { lostSource } from './lost-source';
 import { racks } from '../../src/audio/engine/racks';
 import { flowOptions } from '../../src/modules/flow-options';
-import { rxScrew, rxSlotOpen, rxScrewClick } from '../../src/modules/insert-rack';
+import { receiverScrew, receiverSlotOpen, receiverScrewClick } from '../../src/modules/insert-rack';
 import { faders, type InsertKind } from './faders';
 import { escapeHtml, winkKey } from './strip-keys';
 
@@ -30,7 +30,7 @@ export function insertKey(owner: { ins?: boolean; ins_send?: string; ins_ret?: s
 
 /**
  * Gives the INSERT RETURN in the bottom screw of the module (user, 2026-12-10: "they should be shown on the screen in
- * the bottom screw inputs"), as the receivers of the insert racks (src/modules/insert-rack.ts rxScrew).
+ * the bottom screw inputs"), as the receivers of the insert racks (src/modules/insert-rack.ts receiverScrew).
  *
  * - A click on the screw opens it above the foot of the module.
  * - Its red selector is the ROUTER destination `INS CH n` / `INS SG n` (what the INPUTS router can route there; "—" for
@@ -51,9 +51,9 @@ export function insertReturnSelect(kind: InsertKind, returnNumber: number, owner
   const ok = faders.online && !!insertReturn;
   const back = !owner.ins ? 'INS out' : owner.ins_label && live ? `◀ ${owner.ins_label}` : 'dry: nothing comes back';
   const said = !faders.online ? 'needs the Ward-Beck Audio Tap' : !insertReturn ? 'this TAP\'s router has no insert returns' : current ? `${destination} ◀ ${current}` : `${destination}: nothing routed`;
-  const screw = rxScrew(id, `INSERT RETURN ${said}`, fault).replace('class="ir-rx-screw', `class="ir-rx-screw${live ? ' ir-rx-live' : ''}`);
+  const screw = receiverScrew(id, `INSERT RETURN ${said}`, fault).replace('class="ir-rx-screw', `class="ir-rx-screw${live ? ' ir-rx-live' : ''}`);
   return {
-    className: ` ir-slot${rxSlotOpen(id)}`,
+    className: ` ir-slot${receiverSlotOpen(id)}`,
     html: `<div class="wbs-mod-grp ir-rx mf-ins-rx" data-title="INSERT RETURN">
       <select class="ir-rx-pick mf-pick"${ok ? attribute : ''} data-mf-insret="${kind}:${returnNumber}" data-dm-cols="8" data-dm-rows="2" aria-label="${escapeHtml(`${destination}: the INSERT return`)}" title="${escapeHtml(lost.title || `${destination}: routed here, it comes back into the INSERT`)}"${ok ? '' : ' disabled'}><option value="">${ok ? `${destination} —` : faders.online ? 'no RETURNS' : 'no TAP'}</option>${lost.option}${ok ? options : ''}</select>
       <div class="ir-tx" title="${escapeHtml(`sends ${send}`)}">▶ ${escapeHtml(send)}</div>
@@ -65,7 +65,7 @@ export function insertReturnSelect(kind: InsertKind, returnNumber: number, owner
 // The screws and their selectors, on each M470F / M470R / M473 (one listener for the page).
 if (typeof document !== 'undefined') {
   document.addEventListener('click', (clickEvent) => {
-    if ((clickEvent.target as HTMLElement).closest?.('.mf-mod [data-ir-rx-screw]')) rxScrewClick(clickEvent);
+    if ((clickEvent.target as HTMLElement).closest?.('.mf-mod [data-ir-rx-screw]')) receiverScrewClick(clickEvent);
   });
   document.addEventListener('change', (changeEvent) => {
     const select = (changeEvent.target as HTMLElement).closest?.<HTMLSelectElement>('select[data-mf-insret]');

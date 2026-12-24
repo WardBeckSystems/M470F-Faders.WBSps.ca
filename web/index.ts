@@ -26,7 +26,7 @@ import { placement, placementLive, onPlacement, type PlaceLink } from '../../src
 import { onState } from '../../src/state/statebase';
 import { installPgDefs } from '../../src/modules/pg-fader';
 import { editTape, tapeBusy } from '../../src/modules/masking-tape';
-import { microphoneExtra, loadMics, anyMicrophone } from './mic-panel';
+import { microphoneExtra, loadMicrophones, anyMicrophone } from './mic-panel';
 import { boardSource, openBoardOf } from '../../src/modules/board-parts';
 import { channelsHtml, channelsClick, consoleViews, bankOf, BANK, banksPerRow } from '../../src/modules/channels-bank';
 import { m526Html } from '../../Status.WBSps.ca/web/m526';
@@ -309,7 +309,7 @@ export class FadersView {
   }
   private render(): void {
     installPgDefs();
-    if (anyMicrophone()) loadMics(() => this.render()); // The microphone sketches of the scribble strips (once: loadMics keeps it).
+    if (anyMicrophone()) loadMicrophones(() => this.render()); // The microphone sketches of the scribble strips (once: loadMicrophones keeps it).
     if (this.held || tapeBusy(this.element)) { this.owed = true; return; }
     // (#66: FADER ROUTE behind FADERS was drawn again with it, at each change from the TAP while it opened.)
     if (this.built && !isShown(this.element)) { this.owed = true; return; }

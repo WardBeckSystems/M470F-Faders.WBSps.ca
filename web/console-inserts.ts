@@ -4,7 +4,7 @@
  * (Faders.WBSps.ca/rust insert_module and the inserts of the sub-groups).
  *
  * Why a separate file: these racks show the faces of the FILTERS and COMPRESSOR racks, at the copies of the console.
- * src/app.ts mounts ConsoleEqView and SummingFxView.
+ * src/app.ts mounts ConsoleEqualiserView and SummingEffectsView.
  *
  * - CONSOLE equaliser (user, 2026-12-10: "a rack of M462B for channels 1-8, M462A for 9-16, then … M462 for 17-24", "the EQs
  *   are inserted between the router and the fader"): sixteen racks of eight, the equaliser insert of channel n. Module k of bank b
@@ -20,7 +20,7 @@
  */
 
 import { InsertRack, type InsertFace } from '../../src/modules/insert-rack';
-import { M462B, M462A, M462, M466, m466m, inY } from '../../src/modules/insert-faces';
+import { M462B, M462A, M462, M466, makeCompressorMeterFace, inRowHeight } from '../../src/modules/insert-faces';
 import { equaliserId as equaliserId, faders, CHANNELS } from './faders';
 import { names as channelTapes, chName } from './M470F';
 import { maskingTape, tapeStore, type TapeStore } from '../../src/modules/masking-tape';
@@ -42,10 +42,10 @@ const taped = (face: InsertFace, store: TapeStore, id: string, fallback: () => s
   const panel = face.panel!;
   // A channel equaliser: the ROUTER and FADER keys left of the LF gain, the other two corners of the triangle (user, 2026-12-10:
   // `"router and fader on the EQ"`, "it is a triangle now").
-  const navigation = channel ? [{ kind: 'html' as const, key: 'nav', at: [+(panel.w * 0.24).toFixed(2), inY(panel) + 20] as [number, number], w: +(panel.w * 0.36).toFixed(2) }] : [];
+  const navigation = channel ? [{ kind: 'html' as const, key: 'nav', at: [+(panel.w * 0.24).toFixed(2), inRowHeight(panel) + 20] as [number, number], w: +(panel.w * 0.36).toFixed(2) }] : [];
   return {
-    ...face, tapes: store, tapeMax: 16,
-    panel: { ...panel, items: [...panel.items, { kind: 'html', key: 'tape', at: [panel.w / 2, inY(panel) + 9], w: panel.w - 8 }, ...navigation] },
+    ...face, tapes: store, tapeMaximum: 16,
+    panel: { ...panel, items: [...panel.items, { kind: 'html', key: 'tape', at: [panel.w / 2, inRowHeight(panel) + 9], w: panel.w - 8 }, ...navigation] },
     html: (state) => ({
       ...(face.html?.(state) ?? {}), tape: maskingTape(store, id, fallback(), { cls: 'ir-tape' }),
       ...(channel ? { nav: `<div class="ceq-nav"><button type="button" class="mf-turn" data-ceq-to="fadersroute" data-ceq-ch="${channel}" title="ROUTER: this channel's routing (M470R)">ROUTER</button><button type="button" class="mf-turn" data-ceq-to="faders" data-ceq-ch="${channel}" title="FADER: this channel's fader (M470F)">FADER</button></div>` } : {}),
@@ -82,11 +82,11 @@ export const CONSOLE_EQUALISER_FACES: InsertFace[] = consoleEqualiserFaces(1);
 /** The faces of the SUMMING effects racks: the eight sub-group EQs, then four M466 + M466M pairs in each of two racks. */
 export const SUMMING_EFFECTS_FACES: InsertFace[] = [
   ...BANK_CHANNELS.map((groupNumber) => taped({ ...M462B, id: groupEqualiserId(groupNumber) }, subGroupTapes, String(groupNumber), () => subGroupName(groupNumber))),
-  ...BANK_CHANNELS.flatMap((groupNumber): InsertFace[] => [{ ...M466, id: groupCompressorId(groupNumber), rackBreak: groupNumber === 1 || groupNumber === 5 }, m466m(groupCompressorId(groupNumber), { store: subGroupTapes, id: String(groupNumber), fallback: () => subGroupName(groupNumber) })]),
+  ...BANK_CHANNELS.flatMap((groupNumber): InsertFace[] => [{ ...M466, id: groupCompressorId(groupNumber), rackBreak: groupNumber === 1 || groupNumber === 5 }, makeCompressorMeterFace(groupCompressorId(groupNumber), { store: subGroupTapes, id: String(groupNumber), fallback: () => subGroupName(groupNumber) })]),
 ];
 
 /** The CONSOLE equaliser view. Why: the XTM mounts one view for each rack. */
-export class ConsoleEqView {
+export class ConsoleEqualiserView {
   constructor(private element: HTMLElement) {}
   /** Builds the rack and handles the CHANNELS keys and the ROUTER / FADER keys. Why: the XTM calls it once. */
   build(): this {
@@ -113,7 +113,7 @@ export class ConsoleEqView {
 }
 
 /** The SUMMING effects view. Why: the XTM mounts one view for each rack. */
-export class SummingFxView {
+export class SummingEffectsView {
   constructor(private element: HTMLElement) {}
   /** Builds the rack. */
   build(): this {

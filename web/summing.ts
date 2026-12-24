@@ -88,7 +88,7 @@ export function m473Html(groupNumber: number): string {
         ${meterOf(group, esc(width))}
       </div>
     </div>
-    ${maskingTape(names, String(groupNumber), group.label ? group.label.toUpperCase().slice(0, 12) : `GROUP ${groupNumber}`, { cls: 'mf-name', attrs: ` data-sg-name="${groupNumber}"` })}
+    ${maskingTape(names, String(groupNumber), group.label ? group.label.toUpperCase().slice(0, 12) : `GROUP ${groupNumber}`, { cls: 'mf-name', attributes: ` data-sg-name="${groupNumber}"` })}
     <div class="wbs-mod-does">SUB GROUP</div>
     ${insertReturn.html}
   </section>`;
@@ -111,7 +111,7 @@ export function m479Html(top = 4): string {
       <div class="wr-pan mf-auxknob" style="--rot:${auxiliaryRotation(master.level_db)}deg">${auxiliarySilk(true)}${ELMA_GAIN}
         <input type="range" class="wr-mix-pan" data-mf="am${masterNumber}" min="${AUXILIARY_OFF}" max="${AUXILIARY_MAXIMUM}" step="0.5" value="${master.level_db}" aria-label="${esc(`AUX ${masterNumber} master`)}" title="${esc(`AUX ${masterNumber} ${dB(master.level_db, AUXILIARY_OFF)} (double-click: 0 dB)`)}"${faders.online ? '' : ' disabled'}></div>
       <span class="mf-lbl">AUX ${masterNumber}</span>
-      ${maskingTape(auxiliaryNames, String(masterNumber), '', { cls: 'mf-name sg-auxtape', attrs: ` data-am-name="${masterNumber}"` })}
+      ${maskingTape(auxiliaryNames, String(masterNumber), '', { cls: 'mf-name sg-auxtape', attributes: ` data-am-name="${masterNumber}"` })}
     </div>`;
   }).join('');
   return `<section class="wbs-mod mf-mod sg-mod sg-m479${faders.online ? '' : ' ir-idle'}" data-mf-mod="m479${top > 4 ? '.2' : ''}" aria-label="M479 aux summing ${top - 3}-${top}">

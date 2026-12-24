@@ -377,8 +377,8 @@ Crate [`wbs-faders`](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tr
 | `const consoleEqFaces` | [web/console-inserts.ts](web/console-inserts.ts) | Gives the faces of the CONSOLE EQ buckets: sixteen banks of eight EQs, `per` banks a row (a wide bucket), each row's EQs then one blank and its CHANNELS … |
 | `const CONSOLE_EQ_FACES` | [web/console-inserts.ts](web/console-inserts.ts) | The faces of the CONSOLE EQ buckets at one bank a row (a strip turned to its EQ takes its face from here). |
 | `const SUMMING_FX_FACES` | [web/console-inserts.ts](web/console-inserts.ts) | The faces of the SUMMING FX buckets: the eight sub-group EQs, then four M466 + M466M pairs in each of two buckets. |
-| `class ConsoleEqView` | [web/console-inserts.ts](web/console-inserts.ts) | The CONSOLE EQ view. |
-| `class SummingFxView` | [web/console-inserts.ts](web/console-inserts.ts) | The SUMMING FX view. |
+| `class ConsoleEqualiserView` | [web/console-inserts.ts](web/console-inserts.ts) | The CONSOLE EQ view. |
+| `class SummingEffectsView` | [web/console-inserts.ts](web/console-inserts.ts) | The SUMMING FX view. |
 | `const CHANNELS` | [web/faders.ts](web/faders.ts) | The number of channels: 128, sixteen banks of eight. |
 | `const PLACED` | [web/faders.ts](web/faders.ts) | The number of channels that a placement fills (25 … 128 are the user's own). |
 | `const GROUPS` | [web/faders.ts](web/faders.ts) | The number of M473 sub-groups. |
@@ -400,14 +400,14 @@ Crate [`wbs-faders`](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tr
 | `class GcaView` | [web/gca.ts](web/gca.ts) | The GCA bucket view. |
 | `class FadersView` | [web/index.ts](web/index.ts) | The FADERS or FADER ROUTE bucket view. |
 | `insKey(c, dest)` | [web/insert-return.ts](web/insert-return.ts) | Gives the INSERT key: lit when in. |
-| `insRx(kind, n, c)` | [web/insert-return.ts](web/insert-return.ts) | Gives the INSERT RETURN in the bottom screw of the module, as the receivers of the insert buckets (src/modules/insert-bucket.ts rxScrew). - A click on the … |
+| `insRx(kind, n, c)` | [web/insert-return.ts](web/insert-return.ts) | Gives the INSERT RETURN in the bottom screw of the module, as the receivers of the insert buckets (src/modules/insert-bucket.ts receiverScrew). - A click on the … |
 | `sourceName(flow, label)` | [web/lost-source.ts](web/lost-source.ts) | Gives the name of flow `flow`: `label` (the last one that the TAP knew), else its name in the list, else ''. |
 | `const sourceGone` | [web/lost-source.ts](web/lost-source.ts) | Tells if the list of flows is here and `flow` is not in it. |
 | `lostSource(flow, label, cols)` | [web/lost-source.ts](web/lost-source.ts) | Gives the option of a picked flow that the list does not have, and the tooltip of the selector ('' and '' when the list has it). |
-| `loadMics(then)` | [web/mic-panel.ts](web/mic-panel.ts) | Gets the catalogue once, and calls `then` when it is in. |
-| `setMic(n, c)` | [web/mic-panel.ts](web/mic-panel.ts) | Sets the mic of channel n from another place (the channel editor of the placement, src/modules/venue/editor.ts). |
+| `loadMicrophones(then)` | [web/mic-panel.ts](web/mic-panel.ts) | Gets the catalogue once, and calls `then` when it is in. |
+| `setMicrophone(n, c)` | [web/mic-panel.ts](web/mic-panel.ts) | Sets the mic of channel n from another place (the channel editor of the placement, src/modules/venue/editor.ts). |
 | `const chosenOf` | [web/mic-panel.ts](web/mic-panel.ts) | Gives the mic of channel n (maker, model, pattern), also before the catalogue is in. |
-| `const micCatalogue` | [web/mic-panel.ts](web/mic-panel.ts) | Gives the whole catalogue after loadMics ([] before). |
+| `const microphoneCatalogue` | [web/mic-panel.ts](web/mic-panel.ts) | Gives the whole catalogue after loadMicrophones ([] before). |
 | `const anyMic` | [web/mic-panel.ts](web/mic-panel.ts) | Tells if a channel has a mic. |
 | `micOf(n)` | [web/mic-panel.ts](web/mic-panel.ts) | Gives the mic of channel n from the catalogue, with its pattern (cardioid or the first one by default), or null. |
 | `const patName` | [web/mic-panel.ts](web/mic-panel.ts) | Gives the screen name of a polar pattern. |

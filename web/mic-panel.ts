@@ -35,7 +35,7 @@ let catalogue: Microphone[] | null = null;
 /** The fetch of the catalogue (null before the first call). */
 let loading: Promise<void> | null = null;
 /** Gets the catalogue once, and calls `then` when it is in. Why: the panels and the tapes need it, but only when shown. */
-export function loadMics(then: () => void): void {
+export function loadMicrophones(then: () => void): void {
   if (catalogue) return;
   loading ??= fetch(`${import.meta.env.BASE_URL}microphones.json`).then((response) => response.json() as Promise<Catalogue>)
     .then((file) => { catalogue = file.mics.map(([makerIndex, model, type, tube, body, patterns]) => ({ maker: file.makers[makerIndex]!, model, type, tube: !!tube, body, patterns })); })
@@ -56,14 +56,14 @@ const CHOSEN: Record<string, Chosen> = (() => { try { return JSON.parse(localSto
 /** Writes the microphones to localStorage. */
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(CHOSEN)); } catch {} };
 /** Sets the microphone of channel n from another place (the channel editor of the placement, src/modules/venue/editor.ts). Null clears it. */
-export function setMic(channelNumber: number, chosen: Chosen | null): void {
+export function setMicrophone(channelNumber: number, chosen: Chosen | null): void {
   if (chosen && chosen.maker && chosen.model) CHOSEN[channelNumber] = chosen; else delete CHOSEN[channelNumber];
   save();
 }
 /** Gives the microphone of channel n (maker, model, pattern), also before the catalogue is in. */
 export const chosenOf = (channelNumber: number): Chosen | null => CHOSEN[channelNumber] ?? null;
-/** Gives the whole catalogue after loadMics ([] before). */
-export const micCatalogue = (): Microphone[] => catalogue ?? [];
+/** Gives the whole catalogue after loadMicrophones ([] before). */
+export const microphoneCatalogue = (): Microphone[] => catalogue ?? [];
 /** Tells if a channel has a microphone. Then the catalogue loads at once, for the sketches on the scribble strips. */
 export const anyMicrophone = (): boolean => Object.keys(CHOSEN).length > 0;
 /** Gives the microphone of channel n from the catalogue, with its pattern (cardioid or the first one by default), or null. */
@@ -83,7 +83,7 @@ const PATTERN_NAME: Record<string, string> = {
   multi: 'MULTI PATTERN', xy: 'X/Y STEREO', blumlein: 'BLUMLEIN', ms: 'M/S STEREO', binaural: 'BINAURAL',
 };
 /** Gives the screen name of a polar pattern. */
-export const patName = (pattern: string) => PATTERN_NAME[pattern] ?? pattern.toUpperCase();
+export const patternName = (pattern: string) => PATTERN_NAME[pattern] ?? pattern.toUpperCase();
 
 /** Gives the drawing of the microphone in silk screen, with its pattern on it: the chosen pattern solid, the other patterns faint behind. */
 function drawing(channelNumber: number, microphone: (Microphone & { pattern: string }) | null): string {
@@ -102,7 +102,7 @@ export function microphoneTape(channelNumber: number): string {
   if (!microphone) return '';
   const body = svgOf(BODIES, microphone.body), pattern = svgOf(PATTERNS, microphone.pattern);
   if (!body) return '';
-  return `<span class="mf-tape-mic" aria-hidden="true" title="${`${microphone.maker} ${microphone.model} · ${patName(microphone.pattern)}`.replace(/"/g, '&quot;')}">${(renderPatterns as (bodyDrawing: string, patternDrawings: string[], options?: object) => string)(body, pattern ? [pattern] : [], { idPrefix: `mtape${channelNumber}` })}</span>`;
+  return `<span class="mf-tape-mic" aria-hidden="true" title="${`${microphone.maker} ${microphone.model} · ${patternName(microphone.pattern)}`.replace(/"/g, '&quot;')}">${(renderPatterns as (bodyDrawing: string, patternDrawings: string[], options?: object) => string)(body, pattern ? [pattern] : [], { idPrefix: `mtape${channelNumber}` })}</span>`;
 }
 
 /** Gives a screen as large as a ring screen, without steps: what the microphone is (TYPE, or its one PATTERN). */
@@ -115,7 +115,7 @@ export function microphoneExtra(channelNumber: number): Extra {
   return {
     params: true,
     parts() {
-      loadMics(boardChanged);
+      loadMicrophones(boardChanged);
       const microphone = microphoneOf(channelNumber);
       return {
         circuit: `<div class="mic-draw">${drawing(channelNumber, microphone)}</div>`,
@@ -155,7 +155,7 @@ const ringsOf = (channelNumber: number, step: string): StepOpt[] => {
   const chosen = CHOSEN[channelNumber], microphone = microphoneOf(channelNumber);
   if (step === 'maker') return asOptions(makers());
   if (step === 'model') return asOptions(modelsOf(chosen?.maker ?? makers()[0] ?? '').map((model) => model.model));
-  return asOptions(microphone?.patterns ?? [], patName);
+  return asOptions(microphone?.patterns ?? [], patternName);
 };
 
 /** Paints the screens with the microphone of the channel. Call it after the parts are drawn. */
@@ -164,7 +164,7 @@ export function paintMicrophonePanel(element: HTMLElement, channelNumber: number
   for (const group of element.querySelectorAll<HTMLElement>('.mic-set .dm-step')) {
     const step = group.dataset.step!;
     if (group.classList.contains('mic-ro')) {
-      const value = !microphone ? '-' : step === 'type' ? TYPE(microphone) : patName(microphone.pattern);
+      const value = !microphone ? '-' : step === 'type' ? TYPE(microphone) : patternName(microphone.pattern);
       paintStep(group, [[value, value, undefined, rowsOfEight(value)]], value, () => ({}), !!microphone);
       continue;
     }
