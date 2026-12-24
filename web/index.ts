@@ -21,7 +21,7 @@ import { faders, CHANNELS, SUBS, faderDecibels, faderPosition, FADER_OFF } from 
 
 import { pushRot } from '../../src/modules/elma-knob';
 import { announce } from '../../src/app/announce';
-import { m470fHtml, NO_TAP_WHY, setAuxiliaryPage, auxiliaryRotation, sensitivityRotation, names, levelOf, faderCapPosition, depthOf, panOf, pushOf, pullOf, placed, placedLive, tapeStack, setTapeStack, stackSource } from './M470F';
+import { m470fHtml, NO_TAP_WHY, setAuxiliaryPage, auxiliaryRotation, sensitivityRotation, names, levelOf, faderCapPosition, depthOf, panOf, pushOf, pullOf, placed, placedLive, tapeStack, setTapeStack, stackSource, sendOfPosition, sendPosition, paintSendKnob } from './M470F';
 import { placement, placementLive, onPlacement, type PlaceLink } from '../../src/modules/venue/current';
 import { onState } from '../../src/state/statebase';
 import { installPgDefs } from '../../src/modules/pg-fader';
@@ -128,7 +128,9 @@ export class FadersView {
       const slider = (doubleClick.target as HTMLElement).closest<HTMLInputElement>('input[data-mf]');
       if (!slider) return;
       // The fader to unity, its −15 mark; PAN, PUSH, PICK to the centre. An auxiliary send: off, or unity (0 decibels) on control + click (src/modules/ctrl-reset.ts).
-      slider.value = slider.dataset.mf!.startsWith('aux') ? ((doubleClick as MouseEvent & { unity?: boolean }).unity ? '0' : '-60') : slider.dataset.mf === 'lvl' ? String(faderPosition(0)) : '0';
+      const unity = (doubleClick as MouseEvent & { unity?: boolean }).unity;
+      // a send: the other tap at the same level, or 0 decibels on Control + click
+      slider.value = slider.dataset.mf!.startsWith('aux') ? String(unity ? (Math.sign(+slider.value) || 1) * sendPosition({ level_db: 0, pre: false }) : -+slider.value) : slider.dataset.mf === 'lvl' ? String(faderPosition(0)) : '0';
       this.send(slider, true);
     });
     // ROUTER / FADER on a strip turned to its equaliser: back to that face, this strip only (before the equaliser face's own handler).
@@ -191,7 +193,7 @@ export class FadersView {
       if (!faders.online) { if (keyName === 'on') announce(`Channel ${channelNumber}: no change. ${NO_TAP_WHY}`); return; }
       // A wink key winks when it is pushed, through the draws that follow (render).
       if (key.classList.contains('mf-wink')) this.winked = { channelNumber: channelNumber, keyName: keyName, at: performance.now() };
-      const sub = /^sub(\d)$/.exec(keyName), beforeFader = /^pre(\d)$/.exec(keyName), auxiliaryOn = /^aon(\d)$/.exec(keyName);
+      const sub = /^sub(\d)$/.exec(keyName), auxiliaryOn = /^aon(\d)$/.exec(keyName);
       if (keyName === 'on' || keyName === 'm1' || keyName === 'm2') {
         const now = !channel[keyName]; // set() changes c at once
         faders.set({ ch: channelNumber, [keyName]: now });
@@ -200,7 +202,6 @@ export class FadersView {
       else if (keyName === 'ins') faders.set({ ch: channelNumber, ins: !channel.ins });
       else if (sub) { const subs = Array.from({ length: SUBS }, (_, subIndex) => !!channel.subs[subIndex]); subs[+sub[1] - 1] = !subs[+sub[1] - 1]; faders.set({ ch: channelNumber, subs }); }
       else if (auxiliaryOn) faders.set({ ch: channelNumber, aux: +auxiliaryOn[1], on: channel.aux[+auxiliaryOn[1] - 1].on === false });
-      else if (beforeFader) faders.set({ ch: channelNumber, aux: +beforeFader[1], pre: !channel.aux[+beforeFader[1] - 1].pre });
       this.render();
     });
     shownFrames(this.element, () => this.paint());
@@ -219,7 +220,8 @@ export class FadersView {
     if (keyName === 'lvl') slider.closest<HTMLElement>('.pgf')?.style.setProperty('--pos', slider.value);
     else if (keyName === 'push' || keyName === 'pull') slider.closest<HTMLElement>('.wr-pan')?.style.setProperty('--rot', `${pushRot(value)}deg`);
     else if (keyName === 'pan') slider.closest<HTMLElement>('.wr-pan')?.style.setProperty('--rot', `${value * 135}deg`);
-    else slider.closest<HTMLElement>('.wr-pan')?.style.setProperty('--rot', `${keyName === 'sens' ? sensitivityRotation(value) : auxiliaryRotation(value)}deg`);
+    else if (keyName === 'sens') slider.closest<HTMLElement>('.wr-pan')?.style.setProperty('--rot', `${sensitivityRotation(value)}deg`);
+    else paintSendKnob(slider, this.held);
     const id = `${channelNumber}:${keyName}`, time = performance.now();
     if (!now && time - (this.last.get(id) ?? 0) < 66) return;
     this.last.set(id, time);
@@ -234,7 +236,7 @@ export class FadersView {
       const placement = placed(channelNumber);
       if (placement) { const [across, depth] = placement.xy(channelNumber); placement.setXY(channelNumber, keyName === 'pan' ? value : across, keyName === 'push' ? depthOf(value)! : depth); }
     } else if (keyName === 'pull') { faders.set({ ch: channelNumber, pull: value }); placedLive(channelNumber)?.setZ?.(channelNumber, -value); }
-    else if (auxiliaryMatch) faders.set({ ch: channelNumber, aux: +auxiliaryMatch[1], level_db: value });
+    else if (auxiliaryMatch) faders.set({ ch: channelNumber, aux: +auxiliaryMatch[1], ...sendOfPosition(+slider.value) });
     else if (keyName === 'sens') faders.set({ ch: channelNumber, sens_db: value });
   }
 
@@ -434,10 +436,12 @@ export class FadersView {
     if (!this.held) {
       for (const { slider, keyName, channelNumber, knob } of this.sliders) {
         const channel = faders.ch(channelNumber), auxiliaryMatch = /^aux(\d)$/.exec(keyName);
-        const value = keyName === 'pull' ? pullOf(channel) : keyName === 'sens' ? channel.sens_db ?? 0 : auxiliaryMatch ? channel.aux[+auxiliaryMatch[1] - 1]?.level_db : undefined;
+        const send = auxiliaryMatch ? channel.aux[+auxiliaryMatch[1] - 1] : undefined;
+        const value = keyName === 'pull' ? pullOf(channel) : keyName === 'sens' ? channel.sens_db ?? 0 : send ? +sendPosition(send).toFixed(3) : undefined;
         if (value === undefined || +slider.value === value) continue;
         slider.value = String(value);
-        knob?.style.setProperty('--rot', `${keyName === 'pull' ? pushRot(value) : keyName === 'sens' ? sensitivityRotation(value) : auxiliaryRotation(value)}deg`);
+        if (send) paintSendKnob(slider, true);
+        else knob?.style.setProperty('--rot', `${keyName === 'pull' ? pushRot(value) : sensitivityRotation(value)}deg`);
       }
       for (const { fader, channelNumber, slider } of this.caps) {
         const at = faderCapPosition(levelOf(faders.ch(channelNumber))).toFixed(3);

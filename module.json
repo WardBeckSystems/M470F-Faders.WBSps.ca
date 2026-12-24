@@ -54,7 +54,8 @@
         "PUSH ON until the key lights.",
         "PUSH M1 and M2 until both keys light.",
         "PUSH the fader twice, fast, for unity.",
-        "TURN an AUX knob for its send.",
+        "TURN AUX left: PRE. Right: POST.",
+        "PUSH its middle: send off or on.",
         "WATCH the meter move with the sound."
       ]
     },

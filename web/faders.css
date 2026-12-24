@@ -301,3 +301,44 @@ html.xtm-console-stacked #fadersStage .mf-fm > .mf-solo { position: static; }
 .mf-route .mf-aux .mf-silk { width: 150% !important; } /* the rows stand close: the silk tighter */
 .mf-route .mf-auxpage { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 0 6px; }
 .mf-route .mf-auxpage .wbs-key { min-height: 14px; height: 14px; padding: 0 2px; font-size: 0.55rem; }
+
+/* an auxiliary send: one knob, OFF at the bottom, PRE to the left (cyan), POST to the right (amber), with a push switch in
+   its middle (web/M470F.ts sendKnob; user, 2026-12-23) */
+.mf-send { position: relative; width: 36px; height: 36px; flex: none; }
+.mf-send .mf-auxknob, .mf-send .mf-auxknob .wr-elma { width: 30px !important; height: 30px !important; }
+.mf-send .mf-auxknob { position: absolute; left: 3px; top: 3px; }
+.mf-send-scale { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; fill: none; stroke-width: 6; stroke-linecap: round; }
+.mf-send-scale .mf-send-pre { stroke: #38bdf8; opacity: 0.3; }
+.mf-send-scale .mf-send-post { stroke: #f59e0b; opacity: 0.3; }
+.mf-send-scale .mf-send-zero { stroke: #9ca3af; stroke-width: 5; }
+.mf-send[data-on="true"][data-tap="pre"] .mf-send-pre, .mf-send[data-on="true"][data-tap="post"] .mf-send-post { opacity: 1; }
+.mf-send-push { all: unset; position: absolute; left: 11px; top: 11px; width: 14px; height: 14px; border-radius: 50%; box-sizing: border-box; z-index: 2; cursor: pointer; background: #17191c; border: 1px solid #6b7280; }
+.mf-send-push:focus-visible { outline: 2px solid #fff; }
+.mf-send[data-on="true"][data-tap="pre"] .mf-send-push { background: #38bdf8; border-color: #38bdf8; }
+.mf-send[data-on="true"][data-tap="post"] .mf-send-push { background: #f59e0b; border-color: #f59e0b; }
+.mf-send[data-on="false"] .mf-send-push { border: 2px solid #ef4444; }
+.mf-aux.mf-send-row { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.mf-route .mf-aux.mf-send-row { display: flex; padding: 0; }
+.sg-auxes .mf-aux.mf-send-row { display: flex; gap: 0; }
+/* eight knobs beside the screen: two columns of four, so that they end above the meter and stay large enough to push */
+.sg-mod .sg-auxes { display: grid; grid-template-columns: repeat(2, 28px); justify-content: center; align-content: start; gap: 0 2px; }
+.sg-mod .sg-auxes > .sg-aux-hd { grid-column: 1 / -1; text-align: center; }
+/* odd numbers left, even right, as the bus keys of the route page; each number in the lower corner, clear of the arcs */
+.sg-mod .sg-auxes { direction: rtl; }
+.sg-mod .sg-auxes .mf-aux { direction: ltr; }
+.sg-mod .sg-auxes .mf-aux .mf-lbl { top: auto; right: -1px; bottom: -1px; }
+/* four sends stand in the route page's rows and eight in the sub-group's column: small, so that they end above what
+   stands below them */
+:is(.sg-auxes, .mf-route) .mf-send { width: 28px; height: 28px; }
+:is(.sg-auxes, .mf-route) .mf-send .mf-auxknob, :is(.sg-auxes, .mf-route) .mf-send .mf-auxknob .wr-elma { width: 20px !important; height: 20px !important; }
+:is(.sg-auxes, .mf-route) .mf-send-push { left: 9px; top: 9px; width: 10px; height: 10px; }
+.mf-route .mf-aux.mf-send-row { grid-template-rows: none; min-height: 0; }
+
+/* channels 57-128: the M460's assign keys on the route page (web/M470F.ts assignBank; user, 2026-12-23) */
+.mf-assign-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; }
+.mf-assign-grid.mf-assign-sends { grid-template-columns: repeat(4, 1fr); margin-top: 3px; }
+.mf-assign { height: 16px; min-width: 0; padding: 0; border: 1.5px solid #0a0c0e; border-radius: 2px; font: 800 8px/1 'Helvetica Neue', Helvetica, Arial, sans-serif; white-space: nowrap; cursor: pointer; }
+.mf-assign-white { background: linear-gradient(180deg, #4b4f54, #31353a); color: #cfd5dc; }
+.mf-assign-white.lit { background: linear-gradient(180deg, #ffffff, #dde2e7); color: #101216; }
+.mf-assign-amber { background: linear-gradient(180deg, #4a4326, #2f2a17); color: #d6c88a; }
+.mf-assign-amber.lit { background: linear-gradient(180deg, #ffe24a, #e4ac0e); color: #161100; }

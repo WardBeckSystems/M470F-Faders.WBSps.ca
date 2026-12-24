@@ -33,7 +33,7 @@ import { placement } from '../../src/modules/venue/current';
 import { onState } from '../../src/state/statebase';
 import { faders, GROUPS, FADER_OFF, AUXILIARY_OFF, AUXILIARY_MAXIMUM, faderDecibels, faderPosition, faderMark, type Group } from './faders';
 import { lostSource } from './lost-source';
-import { esc, faderCapPosition, auxiliaryRotation, FADER_SCALE, key, wink, winkKey, winkRow, dB, insKey, insRx, auxiliarySilk, NO_TAP_WHY } from './M470F';
+import { esc, faderCapPosition, auxiliaryRotation, FADER_SCALE, key, wink, winkKey, winkRow, dB, insKey, insRx, auxiliarySilk, NO_TAP_WHY, sendKnob, sendOfPosition, sendPosition, paintSendKnob } from './M470F';
 import { announce } from '../../src/app/announce';
 
 /** The names of the sub-groups on their tapes, kept in this browser. */
@@ -57,11 +57,8 @@ const meterOf = (group: Group, title: string) => stripBars(group.channels, 'mf-b
 /** Gives the HTML (HyperText Markup Language) of the M473 of sub-group n. Why: SummingView draws the rack from these modules. */
 export function m473Html(groupNumber: number): string {
   const group = faders.group(groupNumber);
-  const auxiliaryHtml = group.aux.map((send, sendIndex) => `<div class="mf-aux">
-      ${winkKey(`data-mf-key="aon${sendIndex + 1}"`, send.on !== false, 'green', 'ON', `AUX ${sendIndex + 1} ON`)}
-      ${winkKey(`data-mf-key="pre${sendIndex + 1}"`, send.pre, 'amber', send.pre ? 'PRE' : 'PST', `AUX ${sendIndex + 1}: PRE (lit) before the fader, PST after it`)}
-      <div class="wr-pan mf-auxknob" style="--rot:${auxiliaryRotation(send.level_db)}deg">${ELMA_GAIN}
-        <input type="range" class="wr-mix-pan" data-mf="aux${sendIndex + 1}" min="${AUXILIARY_OFF}" max="${AUXILIARY_MAXIMUM}" step="0.5" value="${send.level_db}" aria-label="${esc(`AUX ${sendIndex + 1} send`)}" title="${esc(`AUX ${sendIndex + 1} ${dB(send.level_db, AUXILIARY_OFF)}`)}"${faders.online ? '' : ' disabled'}></div>
+  const auxiliaryHtml = group.aux.map((send, sendIndex) => `<div class="mf-aux mf-send-row">
+      ${sendKnob(send, sendIndex, faders.online)}
       <span class="mf-lbl">${sendIndex + 1}</span>
     </div>`).reverse().join('');
   const width = group.channels ? `${group.channels} CH` : '';
@@ -158,7 +155,9 @@ export class SummingView {
       const slider = (doubleClick.target as HTMLElement).closest<HTMLInputElement>('input[data-mf]');
       if (!slider) return;
       // An auxiliary send: off, or unity (0 decibels) on control + click (src/modules/ctrl-reset.ts).
-      slider.value = slider.dataset.mf!.startsWith('aux') ? ((doubleClick as MouseEvent & { unity?: boolean }).unity ? '0' : '-60') : slider.dataset.mf!.startsWith('am') ? '0' : String(faderPosition(0));
+      const unity = (doubleClick as MouseEvent & { unity?: boolean }).unity;
+      // a send: the other tap at the same level, or 0 decibels on Control + click
+      slider.value = slider.dataset.mf!.startsWith('aux') ? String(unity ? (Math.sign(+slider.value) || 1) * sendPosition({ level_db: 0, pre: false }) : -+slider.value) : slider.dataset.mf!.startsWith('am') ? '0' : String(faderPosition(0));
       this.send(slider, true);
     });
     this.element.addEventListener('click', (clickEvent) => {
@@ -171,14 +170,13 @@ export class SummingView {
       const am = /^am(\d)$/.exec(key.dataset.mfKey!);
       if (am) { const master = faders.s.aux_masters[+am[1] - 1]; faders.set({ aux_master: +am[1], on: !(master?.on ?? true) }); this.render(); return; }
       const groupNumber = +module.dataset.mfMod!, keyName = key.dataset.mfKey!, group = faders.group(groupNumber);
-      const beforeFader = /^pre(\d)$/.exec(keyName), auxiliaryOn = /^aon(\d)$/.exec(keyName);
+      const auxiliaryOn = /^aon(\d)$/.exec(keyName);
       if (keyName === 'on' || keyName === 'm1' || keyName === 'm2') {
         const now = !group[keyName]; // set() changes g at once
         faders.set({ group: groupNumber, [keyName]: now });
         if (keyName === 'on') announce(`Group ${groupNumber} ${now ? 'on' : 'off'}`); // XTM#176: heard, not only seen
       } else if (keyName === 'ins') faders.set({ group: groupNumber, ins: !group.ins });
       else if (auxiliaryOn) faders.set({ group: groupNumber, aux: +auxiliaryOn[1], on: group.aux[+auxiliaryOn[1] - 1].on === false });
-      else if (beforeFader) faders.set({ group: groupNumber, aux: +beforeFader[1], pre: !group.aux[+beforeFader[1] - 1].pre });
       this.render();
     });
     shownFrames(this.element, () => { this.paint(); this.paintMeters(); });
@@ -205,13 +203,13 @@ export class SummingView {
       return;
     }
     if (keyName === 'lvl') slider.closest<HTMLElement>('.pgf')?.style.setProperty('--pos', slider.value);
-    else slider.closest<HTMLElement>('.wr-pan')?.style.setProperty('--rot', `${auxiliaryRotation(value)}deg`);
+    else paintSendKnob(slider, this.held);
     const id = `${groupNumber}:${keyName}`, time = performance.now();
     if (!now && time - (this.last.get(id) ?? 0) < 66) return;
     this.last.set(id, time);
     const auxiliaryMatch = /^aux(\d)$/.exec(keyName);
     if (keyName === 'lvl') faders.set({ group: groupNumber, level_db: value });
-    else if (auxiliaryMatch) faders.set({ group: groupNumber, aux: +auxiliaryMatch[1], level_db: value });
+    else if (auxiliaryMatch) faders.set({ group: groupNumber, aux: +auxiliaryMatch[1], ...sendOfPosition(+slider.value) });
   }
 
   /** Draws the rack again, except while a control is held or a tape is edited. Why: a change of shape needs new modules. */

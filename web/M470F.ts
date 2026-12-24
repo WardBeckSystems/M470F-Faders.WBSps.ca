@@ -66,6 +66,57 @@ export const sensitivityRotation = (decibels: number) => ((Math.max(SENSITIVITY_
 /** Gives the knob angle of an auxiliary level in decibels, −135° … +135°. */
 export const auxiliaryRotation = (decibels: number) => ((Math.max(AUXILIARY_OFF, Math.min(AUXILIARY_MAXIMUM, decibels)) - AUXILIARY_OFF) / (AUXILIARY_MAXIMUM - AUXILIARY_OFF)) * 270 - 135;
 /**
+ * One knob for an auxiliary send, in place of the PRE / PST key, the level knob and the ON key (user, 2026-12-23): its
+ * place is −1 … +1. OFF at 6 o'clock (a detent), left of it PRE fader, right of it POST fader, more level the farther
+ * round. The push switch in the middle switches the send off and on again with its tap and level kept. A double-click
+ * flips PRE and POST at the same level; Control + click sets 0 decibels.
+ */
+/** One auxiliary send of a channel or a sub group, as the console holds it. */
+type Send = FaderCh['aux'][number];
+/** The half width of the OFF detent, as a place of the knob. */
+const SEND_DETENT = 0.05;
+/** Gives the place −1 … +1 of a send's knob. */
+export const sendPosition = (send: Pick<Send, 'level_db' | 'pre'>): number =>
+  (send.level_db <= AUXILIARY_OFF ? 0 : (send.pre ? -1 : 1) * Math.max(SEND_DETENT, Math.min(1, (send.level_db - AUXILIARY_OFF) / (AUXILIARY_MAXIMUM - AUXILIARY_OFF))));
+/** Gives what a place of the knob writes. In the detent the tap is left as it was, so that OFF never flips it. */
+export function sendOfPosition(position: number): Pick<Send, 'level_db'> & Partial<Send> {
+  if (Math.abs(position) < SEND_DETENT) return { level_db: AUXILIARY_OFF };
+  const level = AUXILIARY_OFF + Math.min(1, Math.abs(position)) * (AUXILIARY_MAXIMUM - AUXILIARY_OFF);
+  return { level_db: Math.round(level * 2) / 2, pre: position < 0 };
+}
+/** Gives the tap a place of the knob shows. */
+export const sendTap = (position: number): 'off' | 'pre' | 'post' => (Math.abs(position) < SEND_DETENT ? 'off' : position < 0 ? 'pre' : 'post');
+/** Gives the knob angle: 6 o'clock at OFF, the pointer to the left for PRE and to the right for POST. */
+export const sendRotation = (position: number): number => 180 - (Math.abs(position) < SEND_DETENT ? 0 : position) * 150;
+/** The scale round the knob: the PRE arc on the left, the POST arc on the right, the OFF mark at the bottom. */
+const SEND_SCALE = '<svg class="mf-send-scale" viewBox="-50 -50 100 100" aria-hidden="true"><path class="mf-send-pre" d="M-16 41.1A44 44 0 0 1 -29.4 -32.7"/><path class="mf-send-post" d="M16 41.1A44 44 0 0 0 29.4 -32.7"/><path class="mf-send-zero" d="M0 40V49"/></svg>';
+/** Gives the knob of one auxiliary send with its push switch. */
+export function sendKnob(send: Send, sendIndex: number, online: boolean): string {
+  const number = sendIndex + 1, position = sendPosition(send), tap = sendTap(position), on = send.on !== false;
+  const says = !on ? `off (kept: ${send.pre ? 'PRE' : 'POST'} ${decibelsText(send.level_db, AUXILIARY_OFF)})` : tap === 'off' ? 'OFF' : `${send.pre ? 'PRE' : 'POST'} ${decibelsText(send.level_db, AUXILIARY_OFF)}`;
+  return `<div class="mf-send" data-tap="${tap}" data-on="${on}">${SEND_SCALE}
+        <div class="wr-pan mf-auxknob" style="--rot:${sendRotation(position)}deg">${ELMA_GAIN}
+          <input type="range" class="wr-mix-pan" data-mf="aux${number}" min="-1" max="1" step="0.005" value="${position.toFixed(3)}" aria-label="${escapeHtml(`AUX ${number} send, PRE to the left, POST to the right`)}" title="${escapeHtml(`AUX ${number} ${says}. Left PRE, right POST; double-click: the other tap at the same level`)}"${online ? '' : ' disabled'}></div>
+        <button type="button" class="mf-send-push" data-mf-key="aon${number}" aria-pressed="${on}" title="${escapeHtml(`AUX ${number}: push to switch the send ${on ? 'off' : 'on'}`)}" aria-label="${escapeHtml(`AUX ${number} ON`)}"></button></div>`;
+}
+/**
+ * Draws a send knob at its slider's place while it turns (the rack is built again when the hand lets go), and gives that
+ * place. A wheel notch or an arrow key is narrower than the OFF detent: from OFF, one step goes to the detent's edge.
+ */
+export function paintSendKnob(slider: HTMLInputElement, held: boolean): number {
+  const send = slider.closest<HTMLElement>('.mf-send');
+  let position = +slider.value;
+  if (!send) return position;
+  if (!held && position && sendTap(position) === 'off' && send.dataset.tap === 'off') {
+    position = Math.sign(position) * SEND_DETENT;
+    slider.value = String(position);
+  }
+  send.dataset.tap = sendTap(position);
+  send.querySelector<HTMLElement>('.wr-pan')?.style.setProperty('--rot', `${sendRotation(position)}deg`);
+  return position;
+}
+
+/**
  * The marks of the scale of the M470F fader, drawn again from the fader of the console (user, 2026-12-07: "the fader
  * needs to really be redone … the fader cap is wrong sized", with a photograph of the P&G fader and a drawing of it).
  *
@@ -130,6 +181,23 @@ function faderPage(channel: FaderCh): string {
   </div>`;
 }
 
+/** From this channel on, the ROUTE page has the assign keys of the M460 (user, 2026-12-23: channels 1-56 M470, 57-128 M460). */
+export const M460_FIRST_CHANNEL = 57;
+/** Says whether send `sendIndex` (0 … 7) is a foldback on this channel: on the M460 strips sends 5-8 are FOLD BACK 5-8. */
+const foldBack = (channel: FaderCh, sendIndex: number) => channel.ch >= M460_FIRST_CHANNEL && sendIndex >= 4;
+/**
+ * Gives the M460 assign bank of a channel: rectangular white keys for the masters and the sub groups, amber keys for the
+ * auxiliary sends, the same buses as the M470R's keys.
+ */
+function assignBank(channel: FaderCh): string {
+  const assignKey = (keyName: string, on: boolean, text: string, tone: 'white' | 'amber') =>
+    `<button type="button" class="mf-assign mf-assign-${tone}${on ? ' lit' : ''}" data-mf-key="${keyName}" aria-pressed="${on}" title="${escapeHtml(`CH ${channel.ch}: ${text} assign`)}"${faders.online ? '' : ' disabled'}>${text}</button>`;
+  const buses = assignKey('m1', !!channel.m1, 'M1', 'white') + assignKey('m2', !!channel.m2, 'M2', 'white')
+    + Array.from({ length: SUBS }, (_, subIndex) => assignKey(`sub${subIndex + 1}`, !!channel.subs[subIndex], `SUB ${subIndex + 1}`, 'white')).join('');
+  const sends = channel.aux.map((send, sendIndex) => assignKey(`aon${sendIndex + 1}`, send.on !== false, `${foldBack(channel, sendIndex) ? 'FB' : 'A'}${sendIndex + 1}`, 'amber')).join('');
+  return `<div class="mf-assign-bank"><div class="mf-assign-grid">${buses}</div><div class="mf-assign-grid mf-assign-sends">${sends}</div></div>`;
+}
+
 /**
  * Gives the ROUTE page, with the layout of the M520 (user, 2026-12-06: "look at the M470A", "the WINK buttons are
  * needed", `"for the pre and the On button look at the M520 how the aux is done"`, "master is M1 and M2", "make 8
@@ -143,20 +211,17 @@ function routePage(channel: FaderCh): string {
   const subs = Array.from({ length: SUBS / 2 }, (_, pair) => SUBS / 2 - 1 - pair).map((pairNumber) => winkRow(String(2 * pairNumber + 1), sw(2 * pairNumber), sw(2 * pairNumber + 1), String(2 * pairNumber + 2))).join('');
   // Eight auxiliary sends on two pages of four (user, 2026-12-17: "8 auxiliaries"; four rows are all the strip holds): 1-4 or 5-8.
   const firstSend = auxiliaryPage * 4;
-  const pages = channel.aux.length > 4 ? `<div class="mf-auxpage">${[0, 1].map((page) => `<button type="button" class="wbs-key mf-auxpage-key${page === auxiliaryPage ? ' active' : ''}" data-mf-auxpage="${page}" aria-pressed="${page === auxiliaryPage}" title="AUX ${page * 4 + 1}-${page * 4 + 4} on the strips">A${page * 4 + 1}-${page * 4 + 4}</button>`).join('')}</div>` : '';
-  const auxiliaryHtml = pages + channel.aux.slice(firstSend, firstSend + 4).map((send, pageIndex) => { const sendIndex = firstSend + pageIndex; return `<div class="mf-aux">
-      ${winkKey(`data-mf-key="aon${sendIndex + 1}"`, send.on !== false, 'green', 'ON', `AUX ${sendIndex + 1} ON`)}
-      ${winkKey(`data-mf-key="pre${sendIndex + 1}"`, send.pre, 'amber', send.pre ? 'PRE' : 'PST', `AUX ${sendIndex + 1}: PRE (lit) before the fader, PST after it`)}
-      <div class="wr-pan mf-auxknob" style="--rot:${auxiliaryRotation(send.level_db)}deg">${auxiliarySilk()}${ELMA_GAIN}
-        <input type="range" class="wr-mix-pan" data-mf="aux${sendIndex + 1}" min="${AUXILIARY_OFF}" max="${AUXILIARY_MAXIMUM}" step="0.5" value="${send.level_db}" aria-label="${escapeHtml(`AUX ${sendIndex + 1} send`)}" title="${escapeHtml(`AUX ${sendIndex + 1} ${decibelsText(send.level_db, AUXILIARY_OFF)}`)}"${faders.online ? '' : ' disabled'}></div>
-      <span class="mf-lbl" title="AUX ${sendIndex + 1}">A${sendIndex + 1}</span>
+  const pages = channel.aux.length > 4 ? `<div class="mf-auxpage">${[0, 1].map((page) => `<button type="button" class="wbs-key mf-auxpage-key${page === auxiliaryPage ? ' active' : ''}" data-mf-auxpage="${page}" aria-pressed="${page === auxiliaryPage}" title="${foldBack(channel, page * 4) ? 'FOLD BACK' : 'AUX'} ${page * 4 + 1}-${page * 4 + 4} on the strips">${foldBack(channel, page * 4) ? 'FB' : 'A'}${page * 4 + 1}-${page * 4 + 4}</button>`).join('')}</div>` : '';
+  const auxiliaryHtml = pages + channel.aux.slice(firstSend, firstSend + 4).map((send, pageIndex) => { const sendIndex = firstSend + pageIndex; return `<div class="mf-aux mf-send-row">
+      ${sendKnob(send, sendIndex, faders.online)}
+      <span class="mf-lbl" title="${foldBack(channel, sendIndex) ? 'FOLD BACK' : 'AUX'} ${sendIndex + 1}">${foldBack(channel, sendIndex) ? 'FB' : 'A'}${sendIndex + 1}</span>
     </div>`; }).join(''); // 1 2 3 4 from the top down (user, 2026-12-09: `"the aux should be stack 1 2 3 4"`).
   return `<div class="mf-page mf-route-page">
     <!-- the channel's meter, vertical, right beside its routing (user, 2026-12-08) -->
     <div class="mf-route-top" data-strip-meter="${channel.ch}">
       <div class="mf-route-keys">
-        <div class="mf-winks">${winkRow('M1', wink('data-mf-key="m1"', channel.m1, 'MASTER 1 (left)', true), wink('data-mf-key="m2"', channel.m2, 'MASTER 2 (right)', 'green'), 'M2')}</div>
-        <div class="mf-winks mf-subs">${subs}</div>
+        ${channel.ch >= M460_FIRST_CHANNEL ? assignBank(channel) : `<div class="mf-winks">${winkRow('M1', wink('data-mf-key="m1"', channel.m1, 'MASTER 1 (left)', true), wink('data-mf-key="m2"', channel.m2, 'MASTER 2 (right)', 'green'), 'M2')}</div>
+        <div class="mf-winks mf-subs">${subs}</div>`}
         <!-- the input selector, the same as the fader's, right below SUB 1-2 (user, 2026-12-12): its first 8 characters on
              two rows of 4 ("first 8 chars across 2 rows of 4") -->
         <div class="mf-route-pick">${pick(channel, 4)}</div>
@@ -191,10 +256,11 @@ function routePage(channel: FaderCh): string {
 export function m470fHtml(channelNumber: number, route: boolean): string {
   const channel = faders.ch(channelNumber);
   const name = channel.stereo ? `ST ${channelNumber}` : channelName(channelNumber);
+  const routeModel = channelNumber >= M460_FIRST_CHANNEL ? 'M460' : 'M470R';
   const insertReturn = insertReturnSelect('ch', channelNumber, channel);
-  return `<section class="wbs-mod mf-mod${route ? ' mf-route' : ''}${faders.online ? '' : ' ir-idle'}${insertReturn.className}" data-mf-mod="${channelNumber}"${channelNumber > 1 && channelNumber % 8 === 1 ? ' data-rack-break="rack"' : ''} aria-label="${escapeHtml(`${route ? 'M470R assignment' : 'M470F fader'} ${name}`)}">
+  return `<section class="wbs-mod mf-mod${route ? ' mf-route' : ''}${faders.online ? '' : ' ir-idle'}${insertReturn.className}" data-mf-mod="${channelNumber}"${channelNumber > 1 && channelNumber % 8 === 1 ? ' data-rack-break="rack"' : ''} aria-label="${escapeHtml(`${route ? `${routeModel} assignment` : 'M470F fader'} ${name}`)}">
     <!-- M470F the fader, M470R its routing page (user, 2026-12-06: "M470F … f Fader", "then the M470R") -->
-    <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i>${route ? '<span>M470R</span>' : '<span>M470F</span>'}</div>
+    <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>${route ? routeModel : 'M470F'}</span></div>
     ${route ? routePage(channel) : faderPage(channel).replace('class="pgf mf-pg"', `class="pgf mf-pg"${pgCapAttr(names.col[String(channelNumber)])}`)}
     <!-- the channel's name, the user's to give (user, 2026-12-06: "yellow channel name here"; 2026-12-07: "this yellow
          should be a masking tape"; "two lines and a bit wider"): written, coloured or drawn on (src/modules/masking-tape.ts);
