@@ -43,7 +43,7 @@ export { names, tapeStack, setTapeStack, stackSource, STACK_MAXIMUM as STACK_MAX
 /** Gives an Elma knob with its range input and its label. Why: PAN, PUSH and PICK use the same knob. */
 const knob = (channel: FaderCh, key: string, value: number, minimum: number, maximum: number, rot: number, label: string, title: string) =>
   `<div class="mf-pan-col"><div class="wr-pan mf-pan" style="--rot:${rot}deg">${key === 'pan' ? PAN_LAW : key === 'push' ? PUSH_LAW : key === 'pull' ? PICK_LAW : ''}${ELMA_GAIN}
-      <input type="range" class="wr-mix-pan" data-mf="${key}" min="${minimum}" max="${maximum}" step="0.05" value="${value}" aria-label="${escapeHtml(`${channel.ch} ${label}`)}" title="${escapeHtml(title)}"${faders.online ? '' : ' disabled'}></div>
+      <input type="range" class="wr-mix-pan" data-mf="${key}"${key === 'pan' ? ' data-detents="0"' : ''} min="${minimum}" max="${maximum}" step="0.05" value="${value}" aria-label="${escapeHtml(`${channel.ch} ${label}`)}" title="${escapeHtml(title)}"${faders.online ? '' : ' disabled'}></div>
     <span class="mf-lbl">${label}</span></div>`;
 
 /** Gives the position of the cap for a level (faders.ts faderPos). */
@@ -90,13 +90,15 @@ export const sendTap = (position: number): 'off' | 'pre' | 'post' => (Math.abs(p
 export const sendRotation = (position: number): number => 180 - (Math.abs(position) < SEND_DETENT ? 0 : position) * 150;
 /** The scale round the knob: the PRE arc on the left, the POST arc on the right, the OFF mark at the bottom. */
 const SEND_SCALE = '<svg class="mf-send-scale" viewBox="-50 -50 100 100" aria-hidden="true"><path class="mf-send-pre" d="M-16 41.1A44 44 0 0 1 -29.4 -32.7"/><path class="mf-send-post" d="M16 41.1A44 44 0 0 0 29.4 -32.7"/><path class="mf-send-zero" d="M0 40V49"/></svg>';
+/** Where a send's drag stops: OFF, and unity (0 decibels) on the PRE side and the POST side. */
+const AUXILIARY_DETENTS = [-sendPosition({ level_db: 0, pre: false }), 0, sendPosition({ level_db: 0, pre: false })].map((position) => position.toFixed(3)).join(' ');
 /** Gives the knob of one auxiliary send with its push switch. */
 export function sendKnob(send: Send, sendIndex: number, online: boolean): string {
   const number = sendIndex + 1, position = sendPosition(send), tap = sendTap(position), on = send.on !== false;
   const says = !on ? `off (kept: ${send.pre ? 'PRE' : 'POST'} ${decibelsText(send.level_db, AUXILIARY_OFF)})` : tap === 'off' ? 'OFF' : `${send.pre ? 'PRE' : 'POST'} ${decibelsText(send.level_db, AUXILIARY_OFF)}`;
   return `<div class="mf-send" data-tap="${tap}" data-on="${on}">${SEND_SCALE}
         <div class="wr-pan mf-auxknob" style="--rot:${sendRotation(position)}deg">${ELMA_GAIN}
-          <input type="range" class="wr-mix-pan" data-mf="aux${number}" min="-1" max="1" step="0.005" value="${position.toFixed(3)}" aria-label="${escapeHtml(`AUX ${number} send, PRE to the left, POST to the right`)}" title="${escapeHtml(`AUX ${number} ${says}. Left PRE, right POST; double-click: the other tap at the same level`)}"${online ? '' : ' disabled'}></div>
+          <input type="range" class="wr-mix-pan" data-mf="aux${number}" data-detents="${AUXILIARY_DETENTS}" min="-1" max="1" step="0.005" value="${position.toFixed(3)}" aria-label="${escapeHtml(`AUX ${number} send, PRE to the left, POST to the right`)}" title="${escapeHtml(`AUX ${number} ${says}. Left PRE, right POST; double-click: the other tap at the same level`)}"${online ? '' : ' disabled'}></div>
         <button type="button" class="mf-send-push" data-mf-key="aon${number}" aria-pressed="${on}" title="${escapeHtml(`AUX ${number}: push to switch the send ${on ? 'off' : 'on'}`)}" aria-label="${escapeHtml(`AUX ${number} ON`)}"></button></div>`;
 }
 /**
@@ -175,7 +177,7 @@ function faderPage(channel: FaderCh): string {
     <div class="mf-fm" data-strip-meter="${channel.ch}">
       <div class="mf-solo">${key('data-mf-key="solo"', !!channel.solo, 'amber', 'SOLO', 'SOLO: while any channel is soloed, the masters and subs carry only the soloed ones')}</div>
       <div class="pgf mf-pg" style="--pos:${faderCapPosition(levelOf(channel))}">${FADER_SCALE}${FADER_SCALE.replace('class="pgf-scale"', 'class="pgf-scale pgf-scale-r"')}<i class="pgf-slot" aria-hidden="true"></i>${PG_CAP}
-        <input type="range" class="pgf-range" data-mf="lvl" min="0" max="1" step="0.001" value="${faderCapPosition(levelOf(channel)).toFixed(3)}" aria-label="${escapeHtml(`${channel.ch} level`)}" title="${escapeHtml(`Level ${faderMark(levelOf(channel))} (bottom = off; Ctrl + click or double-click: −15, unity)`)}"${faders.online ? '' : ' disabled'}></div>
+        <input type="range" class="pgf-range" data-mf="lvl" data-detents="${faderCapPosition(0).toFixed(3)}" min="0" max="1" step="0.001" value="${faderCapPosition(levelOf(channel)).toFixed(3)}" aria-label="${escapeHtml(`${channel.ch} level`)}" title="${escapeHtml(`Level ${faderMark(levelOf(channel))} (bottom = off; Ctrl + click or double-click: −15, unity)`)}"${faders.online ? '' : ' disabled'}></div>
       ${meterOf(channel, 'mf-bars')}
     </div>
   </div>`;

@@ -81,7 +81,7 @@ export function m473Html(groupNumber: number): string {
       <div class="mf-winks">${winkRow('M1', wink('data-mf-key="m1"', group.m1, 'MASTER 1 (left)', true), wink('data-mf-key="m2"', group.m2, 'MASTER 2 (right)', 'green'), 'M2')}</div>
       <div class="mf-fm sg-fm" data-strip-meter="${groupNumber}">
         <div class="pgf mf-pg"${pgCapAttr(names.col[String(groupNumber)])} style="--pos:${faderCapPosition(group.level_db)}">${FADER_SCALE}<i class="pgf-slot" aria-hidden="true"></i>${PG_CAP}
-          <input type="range" class="pgf-range" data-mf="lvl" min="0" max="1" step="0.001" value="${faderCapPosition(group.level_db).toFixed(3)}" aria-label="${esc(`group ${groupNumber} level`)}" title="${esc(`Level ${faderMark(group.level_db)} (bottom = off; Ctrl + click or double-click: −15, unity)`)}"${faders.online ? '' : ' disabled'}></div>
+          <input type="range" class="pgf-range" data-mf="lvl" data-detents="${faderCapPosition(0).toFixed(3)}" min="0" max="1" step="0.001" value="${faderCapPosition(group.level_db).toFixed(3)}" aria-label="${esc(`group ${groupNumber} level`)}" title="${esc(`Level ${faderMark(group.level_db)} (bottom = off; Ctrl + click or double-click: −15, unity)`)}"${faders.online ? '' : ' disabled'}></div>
         ${meterOf(group, esc(width))}
       </div>
     </div>

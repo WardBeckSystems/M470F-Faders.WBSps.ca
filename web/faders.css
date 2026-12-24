@@ -355,5 +355,10 @@ html.xtm-console-stacked #fadersStage .mf-fm > .mf-solo { position: static; }
 .mf-route .mf-aux.mf-send-row > * { pointer-events: auto; }
 .mf-route .mf-aux.mf-send-right { flex-direction: row-reverse; padding: 0 14px 0 0; }
 .mf-route .mf-aux.mf-send-row + .mf-send-row { margin-top: -24px; }
-.mf-route .mf-aux.mf-send-row .mf-lbl::before { flex: 0 0 14px; }
-.mf-route .mf-aux.mf-send-right .mf-lbl { flex-direction: row-reverse; padding: 0 0 0 4px; }
+/* each send's name stands over its own knob, with no silk line to it (user, 2026-12-24: "I want them to have the a# in the
+   space above the knob and eliminate the line"); the first row has the room for its name */
+.mf-route .mf-aux.mf-send-row { position: relative; }
+.mf-route .mf-aux.mf-send-row:first-of-type, .mf-route .mf-auxpage + .mf-send-row { margin-top: 8px; }
+.mf-route .mf-aux.mf-send-row .mf-lbl { position: absolute; z-index: 3; top: -5px; left: 14px; width: 56px; justify-content: center; padding: 0; pointer-events: none; }
+.mf-route .mf-aux.mf-send-right .mf-lbl { left: auto; right: 14px; }
+.mf-route .mf-aux.mf-send-row .mf-lbl::before { content: none; }
