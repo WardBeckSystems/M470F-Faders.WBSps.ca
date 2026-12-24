@@ -45,7 +45,7 @@ const auxiliaryNames = tapeStore('xtm.summing.aux');
 
 /** Gives the red input selector of sub-group `g`: SUB n only, or a flow added beside it. */
 function pick(group: Group): string {
-  const { attr: attribute, opts: options } = flowOptions('summing', () => false, group.flow); // every flow: the POOL MANAGER bars feedback
+  const { attribute: attribute, options: options } = flowOptions('summing', () => false, group.flow); // every flow: the POOL MANAGER bars feedback
   const lost = lostSource(group.flow, group.label, 4);
   return `<select class="ir-rx-pick mf-pick"${attribute} data-sg-group="${group.group}" data-dm-cols="4" data-dm-rows="2" aria-label="${esc(`SUB GROUP ${group.group}: SUB ${group.group} direct, plus a flow`)}" title="${esc(!faders.online ? 'Start the Ward-Beck Audio Tap: it does the summing' : lost.title || `SUB ${group.group} comes in directly; pick a flow to sum in beside it`)}"${faders.online ? '' : ' disabled'}><option value="">${faders.online ? `SUB ${group.group}` : 'no TAP'}</option>${lost.option}${options}</select>`;
 }

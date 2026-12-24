@@ -46,7 +46,7 @@ export function insertReturnSelect(kind: InsertKind, returnNumber: number, owner
   const live = !!insertReturn && insertReturn.inputs.length > 0 && insertReturn.channels > 0;
   const fault = !!owner.ins && !live;
   // Each flow that the router can take (never its own outputs, wbs-router-*).
-  const { attr: attribute, opts: options } = flowOptions('faders-insret', (flow) => flow.id.startsWith('wbs-router-'), current);
+  const { attribute: attribute, options: options } = flowOptions('faders-insret', (flow) => flow.id.startsWith('wbs-router-'), current);
   const lost = lostSource(current, '', 8);
   const ok = faders.online && !!insertReturn;
   const back = !owner.ins ? 'INS out' : owner.ins_label && live ? `◀ ${owner.ins_label}` : 'dry: nothing comes back';

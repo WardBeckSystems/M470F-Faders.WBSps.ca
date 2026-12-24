@@ -80,7 +80,7 @@ export const FADER_SCALE = `<span class="pgf-scale" aria-hidden="true">${FADER_M
 function pick(channel: FaderCh, columns = 8): string {
   // Every flow, the console's own outputs too: the POOL MANAGER bars the ones this channel feeds (user, 2026-12-14:
   // "the console should be able to see any output - only condition no feedback possibilities").
-  const { attr: attribute, opts: options } = flowOptions('faders-ch', () => false, channel.flow, { title: (flow) => `${flow.domain} · ${flow.channels} ch · ${flow.id}` });
+  const { attribute: attribute, options: options } = flowOptions('faders-ch', () => false, channel.flow, { title: (flow) => `${flow.domain} · ${flow.channels} ch · ${flow.id}` });
   const lost = lostSource(channel.flow, channel.label, columns);
   const name = channel.stereo ? `ST ${channel.ch}` : channelName(channel.ch);
   const title = faders.online ? lost.title && ` title="${escapeHtml(lost.title)}"` : ` disabled title="${NO_TAP_WHY}"`;
