@@ -349,6 +349,7 @@ export class FadersView {
     patchRack(this.element, html);
     this.equaliserMount();
     this.meters.bind(this.element);
+    this.findPainted();
     this.stamp = -1;
     // The key that was just pushed continues its wink where it was (faders.css .mf-wink-now).
     const winked = this.winked, elapsed = winked ? performance.now() - winked.at : 1e9;
@@ -381,12 +382,33 @@ export class FadersView {
   private drawShown(): void {
     if (!this.element.classList.contains('rack-fitted')) return; // before the first fit no tab is known
     let more = false;
-    this.element.querySelectorAll<HTMLElement>('[data-mf-shell][data-rack-seen]:not(.rack-spill)').forEach((shell) => {
+    for (const shell of this.shells) {
+      if (!shell.hasAttribute('data-rack-seen') || shell.classList.contains('rack-spill')) continue;
       // a strip's panel, or a row's CHANNELS module (data-mf-bank: its first bank)
       const bank = shell.dataset.mfMod ? bankOf(+shell.dataset.mfMod) : +(shell.dataset.mfBank ?? 0);
       if (!this.drawn.has(bank)) { this.drawn.add(bank); more = true; }
-    });
+    }
     if (more) this.render();
+  }
+
+  /** The empty panels of the rack. */
+  private shells: HTMLElement[] = [];
+  /** The knobs and the sliders that paint() moves, with their channel. */
+  private sliders: { slider: HTMLInputElement; keyName: string; channelNumber: number; knob: HTMLElement | null }[] = [];
+  /** The fader caps that paint() moves, with their channel. */
+  private caps: { fader: HTMLElement; channelNumber: number; slider: HTMLInputElement | null }[] = [];
+
+  /**
+   * Finds what paint() moves. render() calls it after each change of the rack.
+   *
+   * Why: paint() runs in each frame. A query of the rack (thousands of elements) in each frame cost more than the
+   * paint (XTM (Ward-Beck XTM console) #264).
+   */
+  private findPainted(): void {
+    const channelOf = (element: Element) => +element.closest<HTMLElement>('[data-mf-mod]')!.dataset.mfMod!;
+    this.shells = Array.from(this.element.querySelectorAll<HTMLElement>('[data-mf-shell]'));
+    this.sliders = Array.from(this.element.querySelectorAll<HTMLInputElement>('[data-mf-mod] input[data-mf]'), (slider) => ({ slider, keyName: slider.dataset.mf!, channelNumber: channelOf(slider), knob: slider.closest<HTMLElement>('.wr-pan') }));
+    this.caps = Array.from(this.element.querySelectorAll<HTMLElement>('[data-mf-mod] .pgf.mf-pg'), (fader) => ({ fader, channelNumber: channelOf(fader), slider: fader.querySelector<HTMLInputElement>('input[data-mf="lvl"]') }));
   }
 
   /** The banks a row of the rack holds (banksPerRow of its width). */
@@ -410,29 +432,26 @@ export class FadersView {
     // Each value is as the TAP has it, so that two windows on one TAP show the same (user, 2026-12-09: "say i have two
     // windows... and one local core... they should be mirrored no?"): caps, PAN / PUSH, PICK, SENS and the auxiliary knobs.
     if (!this.held) {
-      this.element.querySelectorAll<HTMLInputElement>('[data-mf-mod] input[data-mf]').forEach((slider) => {
-        const keyName = slider.dataset.mf!, channel = faders.ch(+slider.closest<HTMLElement>('[data-mf-mod]')!.dataset.mfMod!), auxiliaryMatch = /^aux(\d)$/.exec(keyName);
+      for (const { slider, keyName, channelNumber, knob } of this.sliders) {
+        const channel = faders.ch(channelNumber), auxiliaryMatch = /^aux(\d)$/.exec(keyName);
         const value = keyName === 'pull' ? pullOf(channel) : keyName === 'sens' ? channel.sens_db ?? 0 : auxiliaryMatch ? channel.aux[+auxiliaryMatch[1] - 1]?.level_db : undefined;
-        if (value === undefined || +slider.value === value) return;
+        if (value === undefined || +slider.value === value) continue;
         slider.value = String(value);
-        slider.closest<HTMLElement>('.wr-pan')?.style.setProperty('--rot', `${keyName === 'pull' ? pushRot(value) : keyName === 'sens' ? sensitivityRotation(value) : auxiliaryRotation(value)}deg`);
-      });
-    }
-    if (!this.held) {
-      this.element.querySelectorAll<HTMLElement>('[data-mf-mod] .pgf.mf-pg').forEach((fader) => {
-        const channelNumber = +fader.closest<HTMLElement>('[data-mf-mod]')!.dataset.mfMod!, at = faderCapPosition(levelOf(faders.ch(channelNumber))).toFixed(3);
+        knob?.style.setProperty('--rot', `${keyName === 'pull' ? pushRot(value) : keyName === 'sens' ? sensitivityRotation(value) : auxiliaryRotation(value)}deg`);
+      }
+      for (const { fader, channelNumber, slider } of this.caps) {
+        const at = faderCapPosition(levelOf(faders.ch(channelNumber))).toFixed(3);
         if (fader.style.getPropertyValue('--pos') !== at) {
           fader.style.setProperty('--pos', at);
-          const slider = fader.querySelector<HTMLInputElement>('input[data-mf="lvl"]');
           if (slider) slider.value = at;
         }
-      });
+      }
       // PAN and PUSH from the position (dragged on the map).
-      this.element.querySelectorAll<HTMLInputElement>('[data-mf-mod] input[data-mf="pan"], [data-mf-mod] input[data-mf="push"]').forEach((slider) => {
-        const channel = faders.ch(+slider.closest<HTMLElement>('[data-mf-mod]')!.dataset.mfMod!), push = slider.dataset.mf === 'push', value = push ? pushOf(channel) : panOf(channel), rot = `${(push ? pushRot(value) : value * 135).toFixed(1)}deg`;
-        const knob = slider.closest<HTMLElement>('.wr-pan');
+      for (const { slider, keyName, channelNumber, knob } of this.sliders) {
+        if (keyName !== 'pan' && keyName !== 'push') continue;
+        const channel = faders.ch(channelNumber), push = keyName === 'push', value = push ? pushOf(channel) : panOf(channel), rot = `${(push ? pushRot(value) : value * 135).toFixed(1)}deg`;
         if (knob && knob.style.getPropertyValue('--rot') !== rot) { knob.style.setProperty('--rot', rot); slider.value = String(value); }
-      });
+      }
     }
     // The meters of the strips in each frame (the vane of the VU (Volume Unit) and the bars have their own ballistics).
     this.meters.paint((channelKey) => (faders.online ? faders.ch(+channelKey).dbfs : null));

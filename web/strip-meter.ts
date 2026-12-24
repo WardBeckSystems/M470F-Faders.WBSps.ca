@@ -51,7 +51,7 @@ export class StripMeters {
     this.strips = [...root.querySelectorAll<HTMLElement>('[data-strip-meter]')].map((module) => {
       const bars = module.querySelector<HTMLElement>('.strip-bars');
       const vuElement = module.querySelector<HTMLElement>('.strip-vu');
-      return { key: module.dataset.stripMeter!, rack: bars ? new Pod22Rack8(bars) : null, tall: bars?.classList.contains('mf-route-bars') ? bars.getElementsByTagName('svg') : null, needle: vuElement?.querySelector('.ir-vu-needle') ?? null, vu: vuElement, module: module.closest<HTMLElement>('.wbs-mod') ?? module };
+      return { key: module.dataset.stripMeter!, rack: bars ? this.rackOf(bars) : null, tall: bars?.classList.contains('mf-route-bars') ? bars.getElementsByTagName('svg') : null, needle: vuElement?.querySelector('.ir-vu-needle') ?? null, vu: vuElement, module: module.closest<HTMLElement>('.wbs-mod') ?? module };
     });
     // The content box of each module comes from its ResizeObserver, after the layout of the page and before its paint.
     // Nothing is read from the page here (XTM (Ward-Beck XTM console)#66: the first size() of a render forced about 0.5 s of layout on a page
@@ -59,6 +59,26 @@ export class StripMeters {
     this.resizeObserver?.disconnect();
     this.resizeObserver = new ResizeObserver((entries) => entries.forEach((entry) => this.size(entry.target as HTMLElement, entry.contentRect.width)));
     for (const st of this.strips) if (st.vu) this.resizeObserver.observe(st.module);
+  }
+
+  /** The bar meters built in each host, with its slots and whether they stretch. */
+  private built = new WeakMap<HTMLElement, { rack: Pod22Rack8; slots: Element[]; stretched: boolean }>();
+
+  /**
+   * Gives the bar meter of a host: the one built before, when the host still has the same slots.
+   *
+   * Why: a draw of the rack keeps most modules. A new meter for each strip at each draw emptied and built all the
+   * bars again, and lost their held peaks (XTM (Ward-Beck XTM console) #264).
+   */
+  private rackOf(bars: HTMLElement): Pod22Rack8 {
+    const slots = Array.from(bars.querySelectorAll('[data-meter-ch]')), stretched = bars.classList.contains('mf-route-bars');
+    const kept = this.built.get(bars);
+    // All slots empty (not drawn yet: the VU theme) or all filled.
+    if (kept && kept.stretched === stretched && kept.slots.length === slots.length && kept.slots.every((slot, slotIndex) => slot === slots[slotIndex])
+      && slots.every((slot) => !slot.firstChild === !slots[0]!.firstChild)) return kept.rack;
+    const rack = new Pod22Rack8(bars);
+    this.built.set(bars, { rack, slots, stretched });
+    return rack;
   }
 
   /** Sets the one size of the VU: 22 / 55.49 of the panel of the module (its content box) wide, 80 / 55.49 tall. */
