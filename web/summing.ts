@@ -129,7 +129,8 @@ export class SummingView {
   /** True after the first sub-group was set to the mix of the placement. */
   private seeded = false;
 
-  constructor(private element: HTMLElement) {}
+  /** `redraw`: the rack that holds the M473s draws them (the SUMMING EQ · COMP rack); without it, this view draws its own rack. */
+  constructor(private element: HTMLElement, private redraw?: () => void) {}
 
   /** Connects the view to the TAP and the racks, and sets the event handlers. Why: the XTM calls it once. */
   build(): this {
@@ -227,7 +228,8 @@ export class SummingView {
       if (!done && mix && !faders.group(1).flow) faders.set({ group: 1, flow: mix });
     }
     // Only the modules that changed are drawn again (src/modules/rack-patch.ts).
-    patchRack(this.element, `<div class="wbs-bay mf-bay sg-bay">${Array.from({ length: GROUPS }, (_, groupIndex) => m473Html(groupIndex + 1)).join('')}${m479Html(4)}${m479Html(8)}</div>`);
+    if (this.redraw) this.redraw();
+    else patchRack(this.element, `<div class="wbs-bay mf-bay sg-bay">${Array.from({ length: GROUPS }, (_, groupIndex) => m473Html(groupIndex + 1)).join('')}${m479Html(4)}${m479Html(8)}</div>`);
     this.stamp = -1;
     this.meters.bind(this.element);
   }
