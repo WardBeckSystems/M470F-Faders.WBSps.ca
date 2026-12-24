@@ -362,3 +362,8 @@ html.xtm-console-stacked #fadersStage .mf-fm > .mf-solo { position: static; }
 .mf-route .mf-aux.mf-send-row .mf-lbl { position: absolute; z-index: 3; top: -5px; left: 14px; width: 56px; justify-content: center; padding: 0; pointer-events: none; }
 .mf-route .mf-aux.mf-send-right .mf-lbl { left: auto; right: 14px; }
 .mf-route .mf-aux.mf-send-row .mf-lbl::before { content: none; }
+/* M473: the VU lowered onto the tape (the wire looks, with no frame and no tape strip, lower it further), and the sends staggered, 1 3 5 7 half a row
+   below 2 4 6 8 (user, 2026-12-24: "lower the vu meter to colide with the tape. then stagger the auxes") */
+.sg-mod .sg-fm > .strip-vu { translate: 0 5%; } /* a framed meter: its frame meets the tape */
+.sg-mod .sg-auxes .mf-aux:nth-of-type(even) { translate: 0 50%; }
+.sg-mod .sg-auxes { margin-bottom: 14px; }
