@@ -190,8 +190,10 @@ const foldBack = (channel: FaderCh, sendIndex: number) => channel.ch >= M460_FIR
  * auxiliary sends, the same buses as the M470R's keys.
  */
 function assignBank(channel: FaderCh): string {
+  // Wink keys with their names on the lens (user, 2026-12-24: "these should be winks"): white for the buses, amber for the sends.
   const assignKey = (keyName: string, on: boolean, text: string, tone: 'white' | 'amber') =>
-    `<button type="button" class="mf-assign mf-assign-${tone}${on ? ' lit' : ''}" data-mf-key="${keyName}" aria-pressed="${on}" title="${escapeHtml(`CH ${channel.ch}: ${text} assign`)}"${faders.online ? '' : ' disabled'}>${text}</button>`;
+    winkKey(`data-mf-key="${keyName}"`, on, 'amber', text, `CH ${channel.ch}: ${text} assign`)
+      .replace('mf-wink-amber', `mf-assign mf-wink-${tone}`);
   const buses = assignKey('m1', !!channel.m1, 'M1', 'white') + assignKey('m2', !!channel.m2, 'M2', 'white')
     + Array.from({ length: SUBS }, (_, subIndex) => assignKey(`sub${subIndex + 1}`, !!channel.subs[subIndex], `SUB ${subIndex + 1}`, 'white')).join('');
   const sends = channel.aux.map((send, sendIndex) => assignKey(`aon${sendIndex + 1}`, send.on !== false, `${foldBack(channel, sendIndex) ? 'FB' : 'A'}${sendIndex + 1}`, 'amber')).join('');
@@ -212,7 +214,7 @@ function routePage(channel: FaderCh): string {
   // Eight auxiliary sends on two pages of four (user, 2026-12-17: "8 auxiliaries"; four rows are all the strip holds): 1-4 or 5-8.
   const firstSend = auxiliaryPage * 4;
   const pages = channel.aux.length > 4 ? `<div class="mf-auxpage">${[0, 1].map((page) => `<button type="button" class="wbs-key mf-auxpage-key${page === auxiliaryPage ? ' active' : ''}" data-mf-auxpage="${page}" aria-pressed="${page === auxiliaryPage}" title="${foldBack(channel, page * 4) ? 'FOLD BACK' : 'AUX'} ${page * 4 + 1}-${page * 4 + 4} on the strips">${foldBack(channel, page * 4) ? 'FB' : 'A'}${page * 4 + 1}-${page * 4 + 4}</button>`).join('')}</div>` : '';
-  const auxiliaryHtml = pages + channel.aux.slice(firstSend, firstSend + 4).map((send, pageIndex) => { const sendIndex = firstSend + pageIndex; return `<div class="mf-aux mf-send-row">
+  const auxiliaryHtml = pages + channel.aux.slice(firstSend, firstSend + 4).map((send, pageIndex) => { const sendIndex = firstSend + pageIndex; return `<div class="mf-aux mf-send-row mf-send-${sendIndex % 2 ? 'right' : 'left'}">
       ${sendKnob(send, sendIndex, faders.online)}
       <span class="mf-lbl" title="${foldBack(channel, sendIndex) ? 'FOLD BACK' : 'AUX'} ${sendIndex + 1}">${foldBack(channel, sendIndex) ? 'FB' : 'A'}${sendIndex + 1}</span>
     </div>`; }).join(''); // 1 2 3 4 from the top down (user, 2026-12-09: `"the aux should be stack 1 2 3 4"`).
