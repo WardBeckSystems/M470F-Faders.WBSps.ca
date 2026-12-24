@@ -388,7 +388,8 @@ export class FadersView {
       if (!shell.hasAttribute('data-rack-seen') || shell.classList.contains('rack-spill')) continue;
       // a strip's panel, or a row's CHANNELS module (data-mf-bank: its first bank)
       const bank = shell.dataset.mfMod ? bankOf(+shell.dataset.mfMod) : +(shell.dataset.mfBank ?? 0);
-      if (!this.drawn.has(bank)) { this.drawn.add(bank); more = true; }
+      // A bank asked for while a control was in the hand is still an empty panel here: render() held back, so ask again.
+      if (!this.drawn.has(bank) || this.owed) { this.drawn.add(bank); more = true; }
     }
     if (more) this.render();
   }
