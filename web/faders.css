@@ -255,6 +255,13 @@ html.xtm-console-stacked #fadersStage .mf-fm > .mf-pg { right: 0; }
 .mf-fm > .mf-solo { position: absolute; top: 0; left: calc(50% + 46px); z-index: 2; }
 .mf-fm > .mf-solo .mf-key { width: 30px; height: 24px; }
 .mf-fm > .mf-solo ~ .mf-bars { top: 30px; }
+/* the red 0 of a channel's bars level with REF on the fader's scale (user, 2026-12-25: "move the vu meter 0 red do
+   upward to align to it"). REF is --pgf-ref (pg-fader.css, 0.6315) up the cap's travel; the 0 is 54 of the 134 units of
+   the sixteen-segment bar (pod22-micro.ts), from its top. The cap here is 56 px wide (.mf-mod .pgf.mf-pg). */
+.mf-mod .mf-fm > .mf-bars:not(.sg-bars) { --mf-cap-height: calc(56px * 126 / 80.5); --mf-bars-top: 32px; top: var(--mf-bars-top); bottom: auto;
+  height: calc((var(--mf-cap-height) / 2 + (1 - 0.6315) * (100% - var(--mf-cap-height)) - var(--mf-bars-top)) * 134 / 54); }
+.mf-mod .mf-fm > .mf-bars:not(.sg-bars) .wr-mix-meter { height: 100%; }
+.mf-mod .mf-fm > .mf-bars:not(.sg-bars) svg { box-sizing: border-box; height: 100%; width: 14px; }
 html.xtm-console-stacked #fadersStage .mf-fm > .mf-solo { position: static; }
 /* M470B: a bank renamed in place (channels.ts renameOnDblClick): the channels, then the name being typed */
 .mf-banks [data-bank-key] .mf-bank-edit { width: 7ch; min-width: 0; font: inherit; text-transform: uppercase; background: #060606; color: #ff3b2f; border: 1px solid #000; padding: 0 2px; }

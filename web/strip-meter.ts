@@ -51,7 +51,7 @@ export class StripMeters {
     this.strips = [...root.querySelectorAll<HTMLElement>('[data-strip-meter]')].map((module) => {
       const bars = module.querySelector<HTMLElement>('.strip-bars');
       const vuElement = module.querySelector<HTMLElement>('.strip-vu');
-      return { key: module.dataset.stripMeter!, rack: bars ? this.rackOf(bars) : null, tall: bars?.classList.contains('mf-route-bars') ? bars.getElementsByTagName('svg') : null, needle: vuElement?.querySelector('.ir-vu-needle') ?? null, vu: vuElement, module: module.closest<HTMLElement>('.wbs-mod') ?? module };
+      return { key: module.dataset.stripMeter!, rack: bars ? this.rackOf(bars) : null, tall: bars?.classList.contains('mf-bars') && !bars.classList.contains('sg-bars') ? bars.getElementsByTagName('svg') : null, needle: vuElement?.querySelector('.ir-vu-needle') ?? null, vu: vuElement, module: module.closest<HTMLElement>('.wbs-mod') ?? module };
     });
     // The content box of each module comes from its ResizeObserver, after the layout of the page and before its paint.
     // Nothing is read from the page here (XTM (Ward-Beck XTM console)#66: the first size() of a render forced about 0.5 s of layout on a page
@@ -76,7 +76,9 @@ export class StripMeters {
     // All slots empty (not drawn yet: the VU theme) or all filled.
     if (kept && kept.stretched === stretched && kept.slots.length === slots.length && kept.slots.every((slot, slotIndex) => slot === slots[slotIndex])
       && slots.every((slot) => !slot.firstChild === !slots[0]!.firstChild)) return kept.rack;
-    const rack = new Pod22Rack8(bars);
+    // the channel's bars are the POD-22's sixteen segments (user, 2026-12-25: "use the lower resolution pod 22 vertical
+    // one for the channel LED indicators")
+    const rack = new Pod22Rack8(bars, 8, false, bars.classList.contains('mf-bars'));
     this.built.set(bars, { rack, slots, stretched });
     return rack;
   }
@@ -99,7 +101,7 @@ export class StripMeters {
         if (strip.needle) moveVane(strip.needle, levelsNow && levelsNow.length ? Math.max(...levelsNow) + 18 : -30);
       } else {
         strip.rack?.render(levelsNow ? { peak: levelsNow, rms: levelsNow } : null);
-        // The M470R's bars fill the height beside its keys (faders.css .mf-route-bars): only their height stretches. The
+        // The bars of a channel are stretched to their place (faders.css .mf-route-bars, .mf-fm > .mf-bars): only their height. The
         // render draws the SVG (Scalable Vector Graphics), so the attribute is set after it.
         if (strip.tall) for (const graphic of strip.tall) if (!graphic.hasAttribute('preserveAspectRatio')) graphic.setAttribute('preserveAspectRatio', 'none');
       }
