@@ -17,11 +17,11 @@ import { CONSOLE_EQUALISER_FACES } from './console-inserts';
 import { StripMeters } from './strip-meter';
 import { racks } from '../../src/audio/engine/racks';
 import { shownFrames, isShown, onShown } from '../../src/modules/visible-loop';
-import { faders, CHANNELS, SUBS, faderDecibels, faderPosition, FADER_OFF } from './faders';
+import { faders, CHANNELS, SUBS, faderDecibels, faderPosition, FADER_OFF, PLACED } from './faders';
 
 import { pushRot } from '../../src/modules/elma-knob';
 import { announce } from '../../src/app/announce';
-import { m470fHtml, NO_TAP_WHY, setAuxiliaryPage, auxiliaryRotation, sensitivityRotation, names, levelOf, faderCapPosition, depthOf, panOf, pushOf, pullOf, placed, placedLive, tapeStack, setTapeStack, stackSource, sendOfPosition, sendPosition, paintSendKnob } from './M470F';
+import { m470fHtml, NO_TAP_WHY, setAuxiliaryPage, auxiliaryRotation, sensitivityRotation, names, levelOf, faderCapPosition, depthOf, panOf, pushOf, pullOf, placed, placedLive, followTap, tapeStack, setTapeStack, stackSource, sendOfPosition, sendPosition, paintSendKnob } from './M470F';
 import { placement, placementLive, onPlacement, type PlaceLink } from '../../src/modules/venue/current';
 import { onState } from '../../src/state/statebase';
 import { installPgDefs } from '../../src/modules/pg-fader';
@@ -435,6 +435,7 @@ export class FadersView {
     // Each value is as the TAP has it, so that two windows on one TAP show the same (user, 2026-12-09: "say i have two
     // windows... and one local core... they should be mirrored no?"): caps, PAN / PUSH, PICK, SENS and the auxiliary knobs.
     if (!this.held) {
+      if (faders.online) for (let channelNumber = 1; channelNumber <= PLACED; channelNumber++) followTap(faders.ch(channelNumber));
       for (const { slider, keyName, channelNumber, knob } of this.sliders) {
         const channel = faders.ch(channelNumber), auxiliaryMatch = /^aux(\d)$/.exec(keyName);
         const send = auxiliaryMatch ? channel.aux[+auxiliaryMatch[1] - 1] : undefined;

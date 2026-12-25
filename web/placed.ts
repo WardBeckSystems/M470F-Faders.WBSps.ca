@@ -15,6 +15,29 @@ import { PLACED, FADER_OFF, FADER_MAXIMUM, type FaderCh } from './faders';
 export const placedLive = (channelNumber: number) => (channelNumber <= PLACED ? placementLive() : null);
 /** Gives the placement if channel n is one of its channels. Why: a change on the fader moves the position too. */
 export const placed = (channelNumber: number) => (channelNumber <= PLACED ? placement() : null);
+/** What the Tap had for each mapped channel at the last look. */
+const atTap = new Map<number, { level: number; pan: number; push: number; pull: number }>();
+
+/**
+ * Moves the map with a channel when the Tap's fader, PAN, PUSH or PICK changes. Why: a mapped channel is drawn from the
+ * map, so a change made at the Tap (automation playback, a snapshot recall, a control protocol, another window) left the
+ * console standing still (user, 2026-12-25: "even when safe off it did not adjust the console"). The first look only
+ * learns the values: opening a console moves nothing.
+ */
+export function followTap(channel: FaderCh): void {
+  const now = { level: channel.level_db, pan: channel.pan, push: channel.push ?? 0, pull: channel.pull ?? 0 };
+  const before = atTap.get(channel.ch);
+  atTap.set(channel.ch, now);
+  const place = placedLive(channel.ch);
+  if (!place || !before) return;
+  if (now.level !== before.level) place.setLevel(channel.ch, now.level <= FADER_OFF ? -60 : now.level);
+  if (now.pan !== before.pan || now.push !== before.push) {
+    const [across, depth] = place.xy(channel.ch), [far, near] = place.depth;
+    place.setXY(channel.ch, now.pan !== before.pan ? now.pan : across, now.push !== before.push ? far + ((1 - now.push) * (near - far)) / 2 : depth);
+  }
+  if (now.pull !== before.pull) place.setZ?.(channel.ch, -now.pull);
+}
+
 /** Gives the level of the channel as the fader shows it: the level of position n of the placement (−60 off … +10, the
  *  top of the fader is +15), else the level of the channel (user, 2026-12-09: "these channels should reflect the
  *  placement names", "and the levels"). */
