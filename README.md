@@ -385,7 +385,7 @@ Crate [`wbs-faders`](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tr
 | `const FADER_SCALE` | [web/M470F.ts](web/M470F.ts) | Gives the scale of the fader (its marks). |
 | `const NO_TAP_WHY` | [web/M470F.ts](web/M470F.ts) | Why a mixing key does nothing without the TAP (its title, so its description; the source picker says the same). |
 | `const M460_FIRST_CHANNEL` | [web/M470F.ts](web/M470F.ts) | From this channel on, the ROUTE page has the assign keys of the M460. |
-| `m470fHtml(channelNumber, route)` | [web/M470F.ts](web/M470F.ts) | Gives the HTML (HyperText Markup Language) of the module of channel n: the M470F (FADER page) or, with `route`, the M470R (ROUTE page). |
+| `faderModuleHtml(channelNumber, route)` | [web/M470F.ts](web/M470F.ts) | Gives the HTML (HyperText Markup Language) of the module of channel n: the M470F (FADER page) or, with `route`, the M470R (ROUTE page). |
 | `const groupEqualiserId` | [web/console-inserts.ts](web/console-inserts.ts) | Gives the equaliser id of sub-group `groupNumber`. |
 | `const groupCompressorId` | [web/console-inserts.ts](web/console-inserts.ts) | Gives the compressor id of sub-group `g`. |
 | `const consoleEqualiserFaces` | [web/console-inserts.ts](web/console-inserts.ts) | Gives the faces of the CONSOLE equaliser buckets: sixteen banks of eight EQs, `per` banks a row (a wide bucket), each row's EQs then one blank and its CHANNELS … |

@@ -22,7 +22,7 @@ import { chooseAutomation } from './automation-keys';
 
 import { pushRot } from '../../src/modules/elma-knob';
 import { announce } from '../../src/app/announce';
-import { m470fHtml, NO_TAP_WHY, setAuxiliaryPage, auxiliaryRotation, sensitivityRotation, names, levelOf, faderCapPosition, depthOf, panOf, pushOf, pullOf, placed, placedLive, followTap, movingAtTap, tapeStack, setTapeStack, stackSource, sendOfPosition, sendPosition, paintSendKnob } from './M470F';
+import { faderModuleHtml, NO_TAP_WHY, setAuxiliaryPage, auxiliaryRotation, sensitivityRotation, names, levelOf, faderCapPosition, depthOf, panOf, pushOf, pullOf, placed, placedLive, followTap, movingAtTap, tapeStack, setTapeStack, stackSource, sendOfPosition, sendPosition, paintSendKnob } from './M470F';
 import { placement, placementLive, onPlacement, type PlaceLink } from '../../src/modules/venue/current';
 import { onState } from '../../src/state/statebase';
 import { installPgDefs } from '../../src/modules/pg-fader';
@@ -333,7 +333,7 @@ export class FadersView {
     const mods = Array.from({ length: CHANNELS }, (_, channelIndex) => {
       // a strip turned to its equaliser: a stand-in, filled with its equaliser module once (equaliserMount); patchRack keeps it while it stays
       const channelNumber = channelIndex + 1;
-      let moduleHtml = this.eq.has(channelNumber) && CONSOLE_EQUALISER_FACES[channelNumber - 1] ? `<div class="mf-eq-slot" data-mf-eq="${channelNumber}"></div>` : m470fHtml(channelNumber, this.routeRack !== this.route.has(channelNumber));
+      let moduleHtml = this.eq.has(channelNumber) && CONSOLE_EQUALISER_FACES[channelNumber - 1] ? `<div class="mf-eq-slot" data-mf-eq="${channelNumber}"></div>` : faderModuleHtml(channelNumber, this.routeRack !== this.route.has(channelNumber));
       moduleHtml = moduleHtml.replace(' data-rack-break="rack"', '');
       if (channelNumber > 1 && (channelNumber - 1) % row === 0) moduleHtml = moduleHtml.replace(/^<(\w+) /, '<$1 data-rack-break="rack" ');
       // the row's CHANNELS module too (XTM#170: its sixteen dot-matrix bank keys, 140 elements, were built on each of the

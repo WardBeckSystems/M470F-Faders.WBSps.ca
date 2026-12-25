@@ -218,11 +218,10 @@ function routePage(channel: FaderCh): string {
   // Eight auxiliary sends on two pages of four (user, 2026-12-17: "8 auxiliaries"; four rows are all the strip holds): 1-4 or 5-8.
   const firstSend = auxiliaryPage * 4;
   // One key for the two pages, named for the other one (user, 2026-12-25: "only have one button to toggle"). The knobs
-  // stand zigzag, 1-4 from the left and 5-8 from the right; the key takes the fifth place, under the third knob.
-  const side = (place: number): string => (place + auxiliaryPage) % 2 ? 'right' : 'left';
+  // stand two by two, 1 · 2 over 3 · 4 (5 · 6 over 7 · 8); the key stands between the columns.
   const otherPage = 1 - auxiliaryPage, otherName = `${foldBack(channel, otherPage * 4) ? 'FB' : 'A'}${otherPage * 4 + 1}-${otherPage * 4 + 4}`;
-  const pageKey = channel.aux.length > 4 ? `<div class="mf-auxpage mf-send-${side(4)}"><button type="button" class="wbs-key mf-auxpage-key" data-mf-auxpage="${otherPage}" title="${otherName} on the strips">${otherName}</button></div>` : '';
-  const auxiliaryHtml = channel.aux.slice(firstSend, firstSend + 4).map((send, pageIndex) => { const sendIndex = firstSend + pageIndex; return `<div class="mf-aux mf-send-row mf-send-${side(pageIndex)}">
+  const pageKey = channel.aux.length > 4 ? `<div class="mf-auxpage"><button type="button" class="wbs-key mf-auxpage-key" data-mf-auxpage="${otherPage}" title="${otherName} on the strips">${otherName}</button></div>` : '';
+  const auxiliaryHtml = channel.aux.slice(firstSend, firstSend + 4).map((send, pageIndex) => { const sendIndex = firstSend + pageIndex; return `<div class="mf-aux mf-send-row">
       ${sendKnob(send, sendIndex, faders.online)}
       <span class="mf-lbl" title="${foldBack(channel, sendIndex) ? 'FOLD BACK' : 'AUX'} ${sendIndex + 1}">${foldBack(channel, sendIndex) ? 'FB' : 'A'}${sendIndex + 1}</span>
     </div>`; }).join('') + pageKey; // 1 2 3 4 from the top down (user, 2026-12-09: `"the aux should be stack 1 2 3 4"`).
@@ -263,7 +262,7 @@ function routePage(channel: FaderCh): string {
  * Why: the user asked for a fader module with two pages (user, 2026-12-06: "a rack of faders from the AMS81 … those
  * should be called M470F for fader", "each should have two pages"). index.ts draws the racks from these modules.
  */
-export function m470fHtml(channelNumber: number, route: boolean): string {
+export function faderModuleHtml(channelNumber: number, route: boolean): string {
   const channel = faders.ch(channelNumber);
   const name = channel.stereo ? `ST ${channelNumber}` : channelName(channelNumber);
   const routeModel = channelNumber >= M460_FIRST_CHANNEL ? 'M460' : 'M470R';

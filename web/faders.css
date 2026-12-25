@@ -334,9 +334,8 @@ html body .sg-mod .sg-fm > .mf-automation { left: auto; right: 30px; top: 34%; w
 .mf-silk .mf-silk-halo { stroke-width: 1.2; opacity: 0.8; }
 .mf-auxknob .wr-elma { position: relative; z-index: 1; }
 .mf-route .mf-aux .mf-silk { width: 150% !important; } /* the rows stand close: the silk tighter */
-.mf-route .mf-auxpage { display: flex; justify-content: flex-start; margin-top: -24px; padding: 0 8px; }
-.mf-route .mf-auxpage.mf-send-right { justify-content: flex-end; }
-.mf-route .mf-auxpage .wbs-key { width: 58px; min-height: 16px; height: 16px; padding: 0 2px; font-size: 0.55rem; }
+.mf-route .mf-auxpage { grid-column: 2; grid-row: 1 / span 2; align-self: center; display: flex; justify-content: center; }
+.mf-route .mf-auxpage .wbs-key { width: 42px; min-height: 16px; height: 16px; padding: 0 2px; font-size: 0.55rem; }
 
 /* an auxiliary send: one knob, OFF at the bottom, PRE to the left (cyan), POST to the right (amber), with a push switch in
    its middle (web/M470F.ts sendKnob; user, 2026-12-23) */
@@ -380,24 +379,22 @@ html body .sg-mod .sg-fm > .mf-automation { left: auto; right: 30px; top: 34%; w
 /* the assign names stay readable with the shutter closed */
 .mf-wink.mf-assign:not(.lit) .mf-lens { filter: none; background: #26221f; }
 .mf-wink.mf-assign:not(.lit) .mf-lens > b { opacity: 1; color: #e6eaee; }
-/* the route page's sends at twice the size, staggered: 1 and 3 to the left, 2 and 4 to the right, each with its name on
-   the opposite side (user, 2026-12-24: "these knobs should be 2X in size", "staggered with labers on opposite side").
-   The rows lap over one another, as the knobs never stand one above the other. */
-.mf-route .mf-send { width: 56px; height: 56px; }
-.mf-route .mf-send .mf-auxknob, .mf-route .mf-send .mf-auxknob .wr-elma { width: 40px !important; height: 40px !important; }
-.mf-route .mf-send .mf-auxknob { left: 8px; top: 8px; }
-.mf-route .mf-send-push { left: 19px; top: 19px; width: 18px; height: 18px; }
-.mf-route .mf-aux.mf-send-row { justify-content: flex-start; padding: 0 0 0 14px; gap: 4px; pointer-events: none; }
-.mf-route .mf-aux.mf-send-row > * { pointer-events: auto; }
-.mf-route .mf-aux.mf-send-right { flex-direction: row-reverse; padding: 0 14px 0 0; }
-.mf-route .mf-aux.mf-send-row + .mf-send-row { margin-top: -24px; }
-/* each send's name stands over its own knob, with no silk line to it (user, 2026-12-24: "I want them to have the a# in the
-   space above the knob and eliminate the line"); the first row has the room for its name */
-.mf-route .mf-aux.mf-send-row { position: relative; }
-.mf-route .mf-aux.mf-send-row:first-of-type { margin-top: 8px; }
-.mf-route .mf-aux.mf-send-row .mf-lbl { position: absolute; z-index: 3; top: -5px; left: 14px; width: 56px; justify-content: center; padding: 0; pointer-events: none; }
-.mf-route .mf-aux.mf-send-right .mf-lbl { left: auto; right: 14px; }
+/* the route page's sends at twice the size (user, 2026-12-24: "these knobs should be 2X in size"), two by two: 1 · 2 over
+   3 · 4, evenly spaced, each with its name in the space above its knob, clear of the arcs and the LED (light emitting
+   diode) ring, with no silk line to it (user, 2026-12-24: "I want them to have the a# in the space above the knob and
+   eliminate the line"). The page key stands between the two columns, so that it takes no height; where the strip is
+   short the knobs shrink together rather than run into the row below. */
+.mf-route .mf-auxes { container-type: size; min-height: 96px; grid-template-columns: 1fr auto 1fr; grid-auto-rows: auto; align-content: space-evenly; gap: 4px 0; }
+.mf-route .mf-aux.mf-send-row { grid-column: 1; grid-row: 1; flex-direction: column-reverse; justify-content: center; gap: 2px; padding: 0; }
+.mf-route .mf-aux.mf-send-row:nth-of-type(even) { grid-column: 3; }
+.mf-route .mf-aux.mf-send-row:nth-of-type(n + 3) { grid-row: 2; }
+.mf-route .mf-aux.mf-send-row .mf-lbl { justify-content: center; padding: 0; }
 .mf-route .mf-aux.mf-send-row .mf-lbl::before { content: none; }
+.mf-route .mf-send { --send-size: min(56px, calc((100cqh - 28px) / 2)); width: var(--send-size); height: var(--send-size); }
+.mf-route .mf-send .mf-auxknob, .mf-route .mf-send .mf-auxknob .wr-elma { width: calc(var(--send-size) * 0.714) !important; height: calc(var(--send-size) * 0.714) !important; }
+.mf-route .mf-send .mf-auxknob { left: calc(var(--send-size) * 0.143); top: calc(var(--send-size) * 0.143); }
+.mf-route .mf-send-push { left: calc(var(--send-size) * 0.34); top: calc(var(--send-size) * 0.34); width: calc(var(--send-size) * 0.32); height: calc(var(--send-size) * 0.32); }
+
 /* M473: the VU lowered onto the tape (the wire looks, with no frame and no tape strip, lower it further), and the sends staggered, 1 3 5 7 half a row
    below 2 4 6 8 (user, 2026-12-24: "lower the vu meter to colide with the tape. then stagger the auxes") */
 .sg-mod .sg-fm > .strip-vu { translate: 0 5%; } /* a framed meter: its frame meets the tape */
