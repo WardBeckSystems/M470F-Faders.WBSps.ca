@@ -10,6 +10,7 @@
     "25": "Profile Disabled Report"
   },
   "models": [
+    "M460",
     "M470F",
     "M470G",
     "M470R",
@@ -18,6 +19,7 @@
   ],
   "names": [
     "Fader Module",
+    "M460 Assignment Module",
     "Assignment Module",
     "Submaster Module",
     "AUX Summing Module",
