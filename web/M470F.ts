@@ -31,12 +31,13 @@ import { flowOptions } from '../../src/modules/flow-options';
 import { faders, FADER_OFF, FADER_MAXIMUM, faderPosition, faderMark, AUXILIARY_OFF, AUXILIARY_MAXIMUM, type FaderCh, SUBS, SENSITIVITY_MINIMUM, SENSITIVITY_MAXIMUM } from './faders';
 import { escapeHtml, decibelsText, key, winkKey, wink, winkRow } from './strip-keys';
 import { levelOf, panOf, pullOf, pushOf, channelName } from './placed';
+import { automationKeys } from './automation-keys';
 import { insertKey, insertReturnSelect } from './insert-return';
 import { lostSource } from './lost-source';
 import { names, stackedTapes } from './tape-stack';
 
 export { escapeHtml as esc, decibelsText as dB, key, winkKey, wink, winkRow } from './strip-keys';
-export { placedLive, placed, levelOf, panOf, pullOf, pushOf, depthOf, followTap, channelName as chName } from './placed';
+export { placedLive, placed, levelOf, panOf, pullOf, pushOf, depthOf, followTap, movingAtTap, channelName as chName } from './placed';
 export { insertKey as insKey, insertReturnSelect as insRx } from './insert-return';
 export { names, tapeStack, setTapeStack, stackSource, STACK_MAXIMUM as STACK_MAX, type StackedTape } from './tape-stack';
 
@@ -176,6 +177,7 @@ function faderPage(channel: FaderCh): string {
     </div>
     <div class="mf-fm" data-strip-meter="${channel.ch}">
       <div class="mf-solo">${key('data-mf-key="solo"', !!channel.solo, 'amber', 'SOLO', 'SOLO: while any channel is soloed, the masters and subs carry only the soloed ones')}</div>
+      ${automationKeys(channel.ch)}
       <div class="pgf mf-pg" style="--pos:${faderCapPosition(levelOf(channel))}">${FADER_SCALE}${FADER_SCALE.replace('class="pgf-scale"', 'class="pgf-scale pgf-scale-r"')}<i class="pgf-slot" aria-hidden="true"></i>${PG_CAP}
         <input type="range" class="pgf-range" data-mf="lvl" data-detents="${faderCapPosition(0).toFixed(3)}" min="0" max="1" step="0.001" value="${faderCapPosition(levelOf(channel)).toFixed(3)}" aria-label="${escapeHtml(`${channel.ch} level`)}" title="${escapeHtml(`Level ${faderMark(levelOf(channel))} (bottom = off; Ctrl + click or double-click: −15, unity)`)}"${faders.online ? '' : ' disabled'}></div>
       ${meterOf(channel, 'mf-bars')}

@@ -255,10 +255,23 @@ html.xtm-console-stacked #fadersStage .mf-fm > .mf-pg { right: 0; }
 .mf-fm > .mf-solo { position: absolute; top: 0; left: calc(50% + 46px); z-index: 2; }
 .mf-fm > .mf-solo .mf-key { width: 30px; height: 24px; }
 .mf-fm > .mf-solo ~ .mf-bars { top: 30px; }
+/* TOUCH, LATCH, OFF and SAFE under SOLO, and the meter under them (user, 2026-12-25). */
+.mf-fm > .mf-automation { position: absolute; top: 28px; left: calc(50% + 39px); z-index: 2; display: flex; flex-direction: column; gap: 2px; width: 44px; }
+.mf-fm > .mf-automation .mf-automation-key { width: 100%; height: 20px; min-width: 0; padding: 0; font-size: 0.55rem; }
+.mf-fm > .mf-automation .mf-automation-key[aria-pressed="true"] { background: #22c55e; color: #06210f; text-shadow: none; }
+.mf-fm > .mf-automation .mf-automation-key[data-mf-automation="safe"][aria-pressed="true"] { background: #f59e0b; color: #111; }
+html.xtm-console-stacked #fadersStage .mf-fm > .mf-automation { position: static; flex-direction: row; width: auto; }
+/* The themes stand the meter at the foot of the strip: SOLO goes to the top of that column, the four keys under it
+ * (user, 2026-12-25: "the solo button should move up"). */
+html body[class*="theme-"] .mf-fm > .mf-solo { top: 0; bottom: auto; }
+html body[class*="theme-"] .mf-fm > .mf-automation { left: auto; right: 0; top: 28px; width: var(--strip-vu-w, 61px); }
+/* A cap that the Tap moves glides between the looks at the Tap. */
+.mf-glide > .pgf-cap { transition: top 0.11s linear; }
+.mf-glide:active > .pgf-cap { transition: none; }
 /* the red 0 of a channel's bars level with REF on the fader's scale (user, 2026-12-25: "move the vu meter 0 red do
    upward to align to it"). REF is --pgf-ref (pg-fader.css, 0.6315) up the cap's travel; the 0 is 54 of the 134 units of
    the sixteen-segment bar (pod22-micro.ts), from its top. The cap here is 56 px wide (.mf-mod .pgf.mf-pg). */
-.mf-mod .mf-fm > .mf-bars:not(.sg-bars) { --mf-cap-height: calc(56px * 126 / 80.5); --mf-bars-top: 32px; top: var(--mf-bars-top); bottom: auto;
+.mf-mod .mf-fm > .mf-bars:not(.sg-bars) { --mf-cap-height: calc(56px * 126 / 80.5); --mf-bars-top: 120px; top: var(--mf-bars-top); bottom: auto;
   height: calc((var(--mf-cap-height) / 2 + (1 - 0.6315) * (100% - var(--mf-cap-height)) - var(--mf-bars-top)) * 134 / 54); }
 .mf-mod .mf-fm > .mf-bars:not(.sg-bars) .wr-mix-meter { height: 100%; }
 .mf-mod .mf-fm > .mf-bars:not(.sg-bars) svg { box-sizing: border-box; height: 100%; width: 14px; }
