@@ -215,11 +215,15 @@ function routePage(channel: FaderCh): string {
   const subs = Array.from({ length: SUBS / 2 }, (_, pair) => SUBS / 2 - 1 - pair).map((pairNumber) => winkRow(String(2 * pairNumber + 1), sw(2 * pairNumber), sw(2 * pairNumber + 1), String(2 * pairNumber + 2))).join('');
   // Eight auxiliary sends on two pages of four (user, 2026-12-17: "8 auxiliaries"; four rows are all the strip holds): 1-4 or 5-8.
   const firstSend = auxiliaryPage * 4;
-  const pages = channel.aux.length > 4 ? `<div class="mf-auxpage">${[0, 1].map((page) => `<button type="button" class="wbs-key mf-auxpage-key${page === auxiliaryPage ? ' active' : ''}" data-mf-auxpage="${page}" aria-pressed="${page === auxiliaryPage}" title="${foldBack(channel, page * 4) ? 'FOLD BACK' : 'AUX'} ${page * 4 + 1}-${page * 4 + 4} on the strips">${foldBack(channel, page * 4) ? 'FB' : 'A'}${page * 4 + 1}-${page * 4 + 4}</button>`).join('')}</div>` : '';
-  const auxiliaryHtml = pages + channel.aux.slice(firstSend, firstSend + 4).map((send, pageIndex) => { const sendIndex = firstSend + pageIndex; return `<div class="mf-aux mf-send-row mf-send-${sendIndex % 2 ? 'right' : 'left'}">
+  // One key for the two pages, named for the other one (user, 2026-12-25: "only have one button to toggle"). The knobs
+  // stand zigzag, 1-4 from the left and 5-8 from the right; the key takes the fifth place, under the third knob.
+  const side = (place: number): string => (place + auxiliaryPage) % 2 ? 'right' : 'left';
+  const otherPage = 1 - auxiliaryPage, otherName = `${foldBack(channel, otherPage * 4) ? 'FB' : 'A'}${otherPage * 4 + 1}-${otherPage * 4 + 4}`;
+  const pageKey = channel.aux.length > 4 ? `<div class="mf-auxpage mf-send-${side(4)}"><button type="button" class="wbs-key mf-auxpage-key" data-mf-auxpage="${otherPage}" title="${otherName} on the strips">${otherName}</button></div>` : '';
+  const auxiliaryHtml = channel.aux.slice(firstSend, firstSend + 4).map((send, pageIndex) => { const sendIndex = firstSend + pageIndex; return `<div class="mf-aux mf-send-row mf-send-${side(pageIndex)}">
       ${sendKnob(send, sendIndex, faders.online)}
       <span class="mf-lbl" title="${foldBack(channel, sendIndex) ? 'FOLD BACK' : 'AUX'} ${sendIndex + 1}">${foldBack(channel, sendIndex) ? 'FB' : 'A'}${sendIndex + 1}</span>
-    </div>`; }).join(''); // 1 2 3 4 from the top down (user, 2026-12-09: `"the aux should be stack 1 2 3 4"`).
+    </div>`; }).join('') + pageKey; // 1 2 3 4 from the top down (user, 2026-12-09: `"the aux should be stack 1 2 3 4"`).
   return `<div class="mf-page mf-route-page">
     <!-- the channel's meter, vertical, right beside its routing (user, 2026-12-08) -->
     <div class="mf-route-top" data-strip-meter="${channel.ch}">

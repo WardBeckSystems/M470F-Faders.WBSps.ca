@@ -299,8 +299,9 @@ html.xtm-console-stacked #fadersStage .mf-fm > .mf-solo { position: static; }
 .mf-silk .mf-silk-halo { stroke-width: 1.2; opacity: 0.8; }
 .mf-auxknob .wr-elma { position: relative; z-index: 1; }
 .mf-route .mf-aux .mf-silk { width: 150% !important; } /* the rows stand close: the silk tighter */
-.mf-route .mf-auxpage { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 0 6px; }
-.mf-route .mf-auxpage .wbs-key { min-height: 14px; height: 14px; padding: 0 2px; font-size: 0.55rem; }
+.mf-route .mf-auxpage { display: flex; justify-content: flex-start; margin-top: -24px; padding: 0 8px; }
+.mf-route .mf-auxpage.mf-send-right { justify-content: flex-end; }
+.mf-route .mf-auxpage .wbs-key { width: 58px; min-height: 16px; height: 16px; padding: 0 2px; font-size: 0.55rem; }
 
 /* an auxiliary send: one knob, OFF at the bottom, PRE to the left (cyan), POST to the right (amber), with a push switch in
    its middle (web/M470F.ts sendKnob; user, 2026-12-23) */
@@ -358,7 +359,7 @@ html.xtm-console-stacked #fadersStage .mf-fm > .mf-solo { position: static; }
 /* each send's name stands over its own knob, with no silk line to it (user, 2026-12-24: "I want them to have the a# in the
    space above the knob and eliminate the line"); the first row has the room for its name */
 .mf-route .mf-aux.mf-send-row { position: relative; }
-.mf-route .mf-aux.mf-send-row:first-of-type, .mf-route .mf-auxpage + .mf-send-row { margin-top: 8px; }
+.mf-route .mf-aux.mf-send-row:first-of-type { margin-top: 8px; }
 .mf-route .mf-aux.mf-send-row .mf-lbl { position: absolute; z-index: 3; top: -5px; left: 14px; width: 56px; justify-content: center; padding: 0; pointer-events: none; }
 .mf-route .mf-aux.mf-send-right .mf-lbl { left: auto; right: 14px; }
 .mf-route .mf-aux.mf-send-row .mf-lbl::before { content: none; }
