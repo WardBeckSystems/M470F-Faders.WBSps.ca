@@ -1,6 +1,6 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * The automation keys of a channel strip: TOUCH, LATCH, OFF and SAFE (user, 2026-12-25: "there should be safe touch
+ * The automation keys of a channel or sub group strip: TOUCH, LATCH, OFF and SAFE (user, 2026-12-25: "there should be safe touch
  * latch off button enable here"). The browser's storage carries the choice to the automation editor and back.
  */
 
@@ -17,10 +17,12 @@ function chosen(): Record<string, string> {
   try { return JSON.parse(localStorage.getItem(STORAGE) ?? '{}') as Record<string, string>; } catch { return {}; }
 }
 
-const identifierOf = (channelNumber: number): string => `CH${String(channelNumber).padStart(3, '0')}`;
+/** The identifiers of the editor's tracks (AudioAutomation.WBSps.ca/web/sources/console.ts). */
+export const channelIdentifier = (channelNumber: number): string => `CH${String(channelNumber).padStart(3, '0')}`;
+export const groupIdentifier = (groupNumber: number): string => `GRP${groupNumber}`;
 
-export function automationKeys(channelNumber: number): string {
-  const identifier = identifierOf(channelNumber), mode = chosen()[identifier] ?? 'touch';
+export function automationKeys(identifier: string): string {
+  const mode = chosen()[identifier] ?? 'touch';
   return `<div class="mf-automation" data-automation="${identifier}">${KEYS.map(([value, lettering, title]) =>
     `<button type="button" class="wbs-key mf-automation-key" data-mf-automation="${value}" aria-pressed="${value === mode}" title="${title}">${lettering}</button>`).join('')}</div>`;
 }

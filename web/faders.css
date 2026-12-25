@@ -274,6 +274,9 @@ html body .mf-fm > .mf-automation button.mf-automation-key:not(#wf):not(#wf):not
   border-width: 1px !important; border-radius: 2px !important; color: #fff; text-shadow: none; }
 html body .mf-fm > .mf-automation button.mf-automation-key[aria-pressed="true"]:not(#wf):not(#wf):not(#wf) { background: #22c55e !important; color: #000 !important; }
 html body .mf-fm > .mf-automation button.mf-automation-key[data-mf-automation="safe"][aria-pressed="true"]:not(#wf):not(#wf):not(#wf) { background: #f59e0b !important; }
+/* A sub group's auxiliary knobs stand over the right side of its fader, so its keys go under them, in the column
+ * between the fader and the meter (user, 2026-12-25: "in this spce the latch write safe should be here for automation"). */
+html body .sg-mod .sg-fm > .mf-automation { left: auto; right: 30px; top: 34%; width: 30px; }
 /* A cap that the Tap moves glides between the looks at the Tap. */
 .mf-glide > .pgf-cap { transition: top 0.11s linear; }
 .mf-glide:active > .pgf-cap { transition: none; }

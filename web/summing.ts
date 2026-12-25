@@ -21,6 +21,7 @@
  */
 
 import { patchRack } from '../../src/modules/rack-patch';
+import { automationKeys, chooseAutomation, groupIdentifier } from './automation-keys';
 import { ELMA_KNOB, ELMA_GAIN } from '../../src/modules/elma-knob';
 import { StripMeters, stripBars, stripVu } from './strip-meter';
 import { PG_CAP, installPgDefs, pgCapAttr } from '../../src/modules/pg-fader';
@@ -83,6 +84,7 @@ export function m473Html(groupNumber: number): string {
         <div class="pgf mf-pg"${pgCapAttr(names.col[String(groupNumber)])} style="--pos:${faderCapPosition(group.level_db)}">${FADER_SCALE}<i class="pgf-slot" aria-hidden="true"></i>${PG_CAP}
           <input type="range" class="pgf-range" data-mf="lvl" data-detents="${faderCapPosition(0).toFixed(3)}" min="0" max="1" step="0.001" value="${faderCapPosition(group.level_db).toFixed(3)}" aria-label="${esc(`group ${groupNumber} level`)}" title="${esc(`Level ${faderMark(group.level_db)} (bottom = off; Ctrl + click or double-click: −15, unity)`)}"${faders.online ? '' : ' disabled'}></div>
         ${meterOf(group, esc(width))}
+        ${automationKeys(groupIdentifier(groupNumber))}
       </div>
     </div>
     ${maskingTape(names, String(groupNumber), group.label ? group.label.toUpperCase().slice(0, 12) : `GROUP ${groupNumber}`, { cls: 'mf-name', attributes: ` data-sg-name="${groupNumber}"` })}
@@ -164,6 +166,8 @@ export class SummingView {
     this.element.addEventListener('click', (clickEvent) => {
       const nameTape = (clickEvent.target as HTMLElement).closest<HTMLElement>('.mf-name[data-mtape]');
       if (nameTape) { clickEvent.stopPropagation(); editTape(nameTape, nameTape.dataset.amName ? auxiliaryNames : names, () => this.render(), 16); return; }
+      const automation = (clickEvent.target as HTMLElement).closest<HTMLElement>('[data-mf-automation]');
+      if (automation) { clickEvent.stopPropagation(); chooseAutomation(automation); return; }
       const key = (clickEvent.target as HTMLElement).closest<HTMLElement>('[data-mf-key]');
       const module = key?.closest<HTMLElement>('[data-mf-mod]');
       if (!key || !module) return;
