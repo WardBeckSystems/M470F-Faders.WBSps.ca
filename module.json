@@ -20,6 +20,24 @@
       ]
     },
     {
+      "model": "M460",
+      "name": "M460 Assignment Module",
+      "foot": "ASSIGNMENT",
+      "does": "THE M460 BUS ASSIGN KEYS AND AUX SENDS OF ONE CHANNEL, CHANNELS 57-128",
+      "view": "fadersroute",
+      "archive": null,
+      "from": "M460",
+      "core": { "repo": "WardBeckSystems/M470F-Faders.WBSps.ca", "path": "rust/src", "crate": "wbs-faders" },
+      "engine": { "plugin": "faders", "device": "ch*" },
+      "io": { "in": "audio", "out": "audio" },
+      "guide": [
+        "PICK the source at the screen.",
+        "PUSH a white key to assign.",
+        "TURN SENS to trim the input.",
+        "WATCH the meter move with the sound."
+      ]
+    },
+    {
       "model": "M470R",
       "name": "Assignment Module",
       "does": "THE BUSES AND AUX SENDS OF ONE CHANNEL",
