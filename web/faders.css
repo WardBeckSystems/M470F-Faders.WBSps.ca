@@ -260,11 +260,12 @@ html.xtm-console-stacked #fadersStage .mf-fm > .mf-pg { right: 0; }
 .mf-fm > .mf-automation .mf-automation-key { width: 100%; height: 20px; min-width: 0; padding: 0; font-size: 0.55rem; }
 .mf-fm > .mf-automation .mf-automation-key[aria-pressed="true"] { background: #22c55e; color: #06210f; text-shadow: none; }
 .mf-fm > .mf-automation .mf-automation-key[data-mf-automation="safe"][aria-pressed="true"] { background: #f59e0b; color: #111; }
-html.xtm-console-stacked #fadersStage .mf-fm > .mf-automation { position: static; flex-direction: row; width: auto; }
 /* The themes stand the meter at the foot of the strip: SOLO goes to the top of that column, the four keys under it
  * (user, 2026-12-25: "the solo button should move up"). */
-html body[class*="theme-"] .mf-fm > .mf-solo { top: 0; bottom: auto; }
-html body[class*="theme-"] .mf-fm > .mf-automation { left: auto; right: 0; top: 28px; width: var(--strip-vu-w, 61px); }
+/* At the right edge of the strip, clear of the fader's right-hand scale (user, 2026-12-25: "touch and all the automation
+ * should be move right"). */
+html body[class*="theme-"] .mf-fm > .mf-solo { top: 0; bottom: auto; left: auto; right: -4px; }
+html body[class*="theme-"] .mf-fm > .mf-automation { left: auto; right: -4px; top: 28px; width: 30px; }
 /* Small (user, 2026-12-25: "much smaller"). The three identifiers that match nothing outrank the key styles of every
  * theme, WIREFRAME's too, which otherwise made large grey blocks with no lettering. */
 html body .mf-fm > .mf-automation { align-items: center; gap: 2px; }
@@ -279,11 +280,14 @@ html body .mf-fm > .mf-automation button.mf-automation-key[data-mf-automation="s
 /* the red 0 of a channel's bars level with REF on the fader's scale (user, 2026-12-25: "move the vu meter 0 red do
    upward to align to it"). REF is --pgf-ref (pg-fader.css, 0.6315) up the cap's travel; the 0 is 54 of the 134 units of
    the sixteen-segment bar (pod22-micro.ts), from its top. The cap here is 56 px wide (.mf-mod .pgf.mf-pg). */
-.mf-mod .mf-fm > .mf-bars:not(.sg-bars) { --mf-cap-height: calc(56px * 126 / 80.5); --mf-bars-top: 120px; top: var(--mf-bars-top); bottom: auto;
-  height: calc((var(--mf-cap-height) / 2 + (1 - 0.6315) * (100% - var(--mf-cap-height)) - var(--mf-bars-top)) * 134 / 54); }
+/* The bars start 90 px over REF, never under the automation keys and never lower than 120 px: with a fixed start a short
+ * strip left the meter a few pixels tall (user, 2026-12-25: "that vu looks weird"). */
+.mf-mod .mf-fm > .mf-bars:not(.sg-bars) { --mf-cap-height: calc(56px * 126 / 80.5);
+  --mf-zero: calc(var(--mf-cap-height) / 2 + (1 - 0.6315) * (100% - var(--mf-cap-height)));
+  --mf-bars-top: clamp(60px, calc(var(--mf-zero) - 90px), 120px); top: var(--mf-bars-top); bottom: auto;
+  height: calc((var(--mf-zero) - var(--mf-bars-top)) * 134 / 54); }
 .mf-mod .mf-fm > .mf-bars:not(.sg-bars) .wr-mix-meter { height: 100%; }
 .mf-mod .mf-fm > .mf-bars:not(.sg-bars) svg { box-sizing: border-box; height: 100%; width: 14px; }
-html.xtm-console-stacked #fadersStage .mf-fm > .mf-solo { position: static; }
 /* M470B: a bank renamed in place (channels.ts renameOnDblClick): the channels, then the name being typed */
 .mf-banks [data-bank-key] .mf-bank-edit { width: 7ch; min-width: 0; font: inherit; text-transform: uppercase; background: #060606; color: #ff3b2f; border: 1px solid #000; padding: 0 2px; }
 /* The strip's four keys (ROUTE / FADER · EQ · GCA · GCAS) in one row above the tape (user, 2026-12-14: "the yellow
