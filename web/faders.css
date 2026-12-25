@@ -265,6 +265,14 @@ html.xtm-console-stacked #fadersStage .mf-fm > .mf-automation { position: static
  * (user, 2026-12-25: "the solo button should move up"). */
 html body[class*="theme-"] .mf-fm > .mf-solo { top: 0; bottom: auto; }
 html body[class*="theme-"] .mf-fm > .mf-automation { left: auto; right: 0; top: 28px; width: var(--strip-vu-w, 61px); }
+/* Small (user, 2026-12-25: "much smaller"). The three identifiers that match nothing outrank the key styles of every
+ * theme, WIREFRAME's too, which otherwise made large grey blocks with no lettering. */
+html body .mf-fm > .mf-automation { align-items: center; gap: 2px; }
+html body .mf-fm > .mf-automation button.mf-automation-key:not(#wf):not(#wf):not(#wf) {
+  width: 30px; height: 11px !important; min-height: 0; padding: 0; margin: 0; font-size: 7px; line-height: 9px;
+  border-width: 1px !important; border-radius: 2px !important; color: #fff; text-shadow: none; }
+html body .mf-fm > .mf-automation button.mf-automation-key[aria-pressed="true"]:not(#wf):not(#wf):not(#wf) { background: #22c55e !important; color: #000 !important; }
+html body .mf-fm > .mf-automation button.mf-automation-key[data-mf-automation="safe"][aria-pressed="true"]:not(#wf):not(#wf):not(#wf) { background: #f59e0b !important; }
 /* A cap that the Tap moves glides between the looks at the Tap. */
 .mf-glide > .pgf-cap { transition: top 0.11s linear; }
 .mf-glide:active > .pgf-cap { transition: none; }
