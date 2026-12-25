@@ -379,3 +379,11 @@ html.xtm-console-stacked #fadersStage .mf-fm > .mf-solo { position: static; }
 .sg-mod .sg-auxes > .sg-aux-hd { margin-bottom: -24px; }
 .sg-mod .sg-auxes .mf-aux:nth-of-type(even) { translate: 0 100%; }
 .sg-mod .sg-auxes { margin-bottom: 28px; }
+
+/* the scale beside a channel's bars, as the computer's meters have (user, 2026-12-25: "there should be a scale on it") */
+.mf-bar-scale { position: relative; flex: none; align-self: stretch; width: 15px; }
+.mf-bar-scale b { position: absolute; left: 0; transform: translateY(-50%); font: 700 8px/1 'Helvetica Neue', Helvetica, Arial, sans-serif; white-space: nowrap; }
+.mf-bar-scale .mf-mark-red { color: #ff4a3d; }
+.mf-bar-scale .mf-mark-amber { color: #f0a020; }
+.mf-bar-scale .mf-mark-green { color: #2fbf6a; }
+.mf-route-bars { padding: 0; }

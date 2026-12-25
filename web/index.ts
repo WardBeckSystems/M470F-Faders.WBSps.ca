@@ -460,8 +460,27 @@ export class FadersView {
     }
     // The meters of the strips in each frame (the vane of the VU (Volume Unit) and the bars have their own ballistics).
     this.meters.paint((channelKey) => (faders.online ? faders.ch(+channelKey).dbfs : null));
+    this.paintSources();
     if (faders.stamp === this.stamp) return;
     this.stamp = faders.stamp;
+  }
+  /** When each channel last carried sound, milliseconds (performance.now). */
+  private sounded = new Map<number, number>();
+  /**
+   * Turns a channel's source screen green while its flow carries sound, red otherwise (user, 2026-12-25: "browser tab
+   * here on channel 2 should be in green dot matrix as the signal is there": an ACTIVE flow that is non zero and non
+   * null, and flowing bits). The Tap says -120 for digital silence (and for no frames at all); green is kept for two
+   * seconds after the last sound, so that a pause does not flicker. The screen follows at its next sync (dot-select.ts).
+   */
+  private paintSources(): void {
+    const now = performance.now();
+    this.element.querySelectorAll<HTMLSelectElement>('select.mf-pick[data-mf-ch]').forEach((select) => {
+      const channelNumber = +select.dataset.mfCh!, channel = faders.ch(channelNumber);
+      const connected = faders.online && !!channel.flow;
+      if (connected && channel.dbfs.some((level) => level > -119)) this.sounded.set(channelNumber, now);
+      const ink = connected && now - (this.sounded.get(channelNumber) ?? -Infinity) < 2000 ? 'green' : 'red';
+      if ((select.dataset.dmInk ?? 'red') !== ink) select.dataset.dmInk = ink;
+    });
   }
   /** The meter of each strip, by theme (strip-meter.ts). */
   private meters = new StripMeters();

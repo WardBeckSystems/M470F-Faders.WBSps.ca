@@ -18,9 +18,17 @@
 import { Pod22Rack8 } from '../../src/meters/pod22';
 import { installKnobDefs, moveVane, vuMeterSvg } from '../../src/modules/insert-rack';
 
+/**
+ * The scale of a channel's bars: each mark, the number of its segment from the top (of the sixteen, pod22-micro.ts) and
+ * its colour. HTML (HyperText Markup Language) beside the bars, not in their drawing: the bars stretch, the numbers must not.
+ */
+const SCALE: [string, number, string][] = [['PK', 0, 'red'], ['+6', 3, 'amber'], ['0', 6, 'red'], ['-6', 9, 'amber'], ['-12', 12, 'green'], ['-36', 15, 'green']];
+/** A segment's middle, percent of the bar's height: 6 + 8 × its number, of 134 units. */
+const scaleHtml = `<span class="mf-bar-scale" aria-hidden="true">${SCALE.map(([mark, segment, colour]) => `<b class="mf-mark-${colour}" style="top:${(((6 + 8 * segment) / 134) * 100).toFixed(2)}%">${mark}</b>`).join('')}</span>`;
+
 /** Gives the slots of the bars, one for each channel (`cls`: the classes of the host). Why: Pod22Rack8 fills them. */
 export const stripBars = (channels: number, className: string, title = ''): string =>
-  `<div class="${className} strip-bars"${title ? ` title="${title}"` : ''}>${Array.from({ length: Math.max(1, channels) }, (_, barIndex) => `<div class="wr-mix-meter" data-meter-ch="${barIndex}"></div>`).join('')}</div>`;
+  `<div class="${className} strip-bars"${title ? ` title="${title}"` : ''}>${Array.from({ length: Math.max(1, channels) }, (_, barIndex) => `<div class="wr-mix-meter" data-meter-ch="${barIndex}"></div>`).join('')}${/\bmf-bars\b/.test(className) && !/\bsg-bars\b/.test(className) ? scaleHtml : ''}</div>`;
 
 /** Gives the vertical VU. Why: the .ca themes show it in place of the bars. */
 export const stripVu = (): string => `<div class="strip-vu ir-vu" aria-hidden="true">${vuMeterSvg()}</div>`;
