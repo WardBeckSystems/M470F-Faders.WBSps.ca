@@ -22,14 +22,15 @@ import { chooseAutomation } from './automation-keys';
 
 import { pushRot } from '../../src/modules/elma-knob';
 import { announce } from '../../src/app/announce';
-import { faderModuleHtml, NO_TAP_WHY, setAuxiliaryPage, auxiliaryRotation, sensitivityRotation, names, levelOf, faderCapPosition, depthOf, panOf, pushOf, pullOf, placed, placedLive, followTap, movingAtTap, tapeStack, setTapeStack, stackSource, sendOfPosition, sendPosition, paintSendKnob } from './M470F';
+import { positionOf, faderModuleHtml, NO_TAP_WHY, setAuxiliaryPage, auxiliaryRotation, sensitivityRotation, names, levelOf, faderCapPosition, depthOf, panOf, pushOf, pullOf, placed, placedLive, followTap, movingAtTap, tapeStack, setTapeStack, stackSource, sendOfPosition, sendPosition, paintSendKnob } from './M470F';
 import { placement, placementLive, onPlacement, type PlaceLink } from '../../src/modules/venue/current';
 import { onState } from '../../src/state/statebase';
 import { installPgDefs } from '../../src/modules/pg-fader';
 import { editTape, tapeBusy } from '../../src/modules/masking-tape';
 import { microphoneExtra, loadMicrophones, anyMicrophone } from './mic-panel';
 import { boardSource, openBoardOf } from '../../src/modules/board-parts';
-import { channelsHtml, channelsClick, consoleViews, bankOf, BANK, banksPerRow } from '../../src/modules/channels-bank';
+import { channelsHtml, channelsClick, consoleViews, bankOf, BANK, banksPerRow, setBanksAvailable } from '../../src/modules/channels-bank';
+import { bankInUse, SHOWS_EVENT } from '../../src/core/shows';
 import { m526Html } from '../../Status.WBSps.ca/web/m526';
 import { m524aHtml, wireM524a } from '../../Status.WBSps.ca/web/m524a';
 
@@ -93,6 +94,8 @@ export class FadersView {
     // Channel n is position n of the placement: its name and level. The placement is polled while the faders show.
     this.follow();
     onPlacement(() => this.follow());
+    // a show on or off the air, or another one shown: the blocks of channels in use change with it
+    window.addEventListener(SHOWS_EVENT, () => this.renderSoon());
     // A name or a tape changed in another window (the statebase). Only the keys of the faders, of the placement and the
     // names (user, 2026-12-10: "when i let go of a fader things get slow": each statebase change built all the strips again).
     onState((storageKey) => /^xtm\.(faders|placement)|names/.test(storageKey), () => this.renderSoon());
@@ -231,14 +234,14 @@ export class FadersView {
     const auxiliaryMatch = /^aux(\d)$/.exec(keyName);
     if (keyName === 'lvl') {
       faders.set({ ch: channelNumber, level_db: value });
-      placed(channelNumber)?.setLevel(channelNumber, value <= FADER_OFF ? -60 : value);
+      placed(channelNumber)?.setLevel(positionOf(channelNumber), value <= FADER_OFF ? -60 : value);
     }
     else if (keyName === 'pan' || keyName === 'push') {
       faders.set({ ch: channelNumber, [keyName]: value });
       // Position n of the placement moves with them (x, its depth).
       const placement = placed(channelNumber);
-      if (placement) { const [across, depth] = placement.xy(channelNumber); placement.setXY(channelNumber, keyName === 'pan' ? value : across, keyName === 'push' ? depthOf(value)! : depth); }
-    } else if (keyName === 'pull') { faders.set({ ch: channelNumber, pull: value }); placedLive(channelNumber)?.setZ?.(channelNumber, -value); }
+      if (placement) { const [across, depth] = placement.xy(positionOf(channelNumber)); placement.setXY(positionOf(channelNumber), keyName === 'pan' ? value : across, keyName === 'push' ? depthOf(value)! : depth); }
+    } else if (keyName === 'pull') { faders.set({ ch: channelNumber, pull: value }); placedLive(channelNumber)?.setZ?.(positionOf(channelNumber), -value); }
     else if (auxiliaryMatch) faders.set({ ch: channelNumber, aux: +auxiliaryMatch[1], ...sendOfPosition(+slider.value) });
     else if (keyName === 'sens') faders.set({ ch: channelNumber, sens_db: value });
   }
@@ -330,11 +333,18 @@ export class FadersView {
     const per = this.per, row = BANK * per;
     const status = (first: number) => (this.routeRack ? m524aHtml(first) : m526Html(first));
     if (this.routeRack) wireM524a();
+    // Banks no show on the air uses are AVAILABLE: nothing of them is changed or removed; a channel wakes while something
+    // is routed to it (user, 2026-12-25: "as things get routed, the channels, EQs and faders come alive").
+    const available = new Set<number>(Array.from({ length: CHANNELS }, (_, channelIndex) => channelIndex + 1)
+      .filter((channelNumber) => !bankInUse(bankOf(channelNumber)) && !faders.ch(channelNumber).flow));
+    setBanksAvailable(new Set(Array.from({ length: CHANNELS / BANK }, (_, bank) => bank)
+      .filter((bank) => Array.from({ length: BANK }, (_, strip) => bank * BANK + strip + 1).every((channelNumber) => available.has(channelNumber)))));
     const mods = Array.from({ length: CHANNELS }, (_, channelIndex) => {
       // a strip turned to its equaliser: a stand-in, filled with its equaliser module once (equaliserMount); patchRack keeps it while it stays
       const channelNumber = channelIndex + 1;
       let moduleHtml = this.eq.has(channelNumber) && CONSOLE_EQUALISER_FACES[channelNumber - 1] ? `<div class="mf-eq-slot" data-mf-eq="${channelNumber}"></div>` : faderModuleHtml(channelNumber, this.routeRack !== this.route.has(channelNumber));
       moduleHtml = moduleHtml.replace(' data-rack-break="rack"', '');
+      if (available.has(channelNumber)) moduleHtml = moduleHtml.replace('class="', 'class="mf-available ');
       if (channelNumber > 1 && (channelNumber - 1) % row === 0) moduleHtml = moduleHtml.replace(/^<(\w+) /, '<$1 data-rack-break="rack" ');
       // the row's CHANNELS module too (XTM#170: its sixteen dot-matrix bank keys, 140 elements, were built on each of the
       // 16 banks, 15 of them hidden: +1,500 elements at launch)

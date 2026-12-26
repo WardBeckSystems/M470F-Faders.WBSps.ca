@@ -25,7 +25,8 @@ import { equaliserId as equaliserId, faders, CHANNELS } from './faders';
 import { names as channelTapes, chName } from './M470F';
 import { SummingView, m473Html } from './summing';
 import { maskingTape, tapeStore, type TapeStore } from '../../src/modules/masking-tape';
-import { channelsHtml, channelsClick, consoleViews, banksPerRow, GAP_HTML } from '../../src/modules/channels-bank';
+import { channelsHtml, channelsClick, consoleViews, bankOf, banksPerRow, GAP_HTML } from '../../src/modules/channels-bank';
+import { bankInUse, SHOWS_EVENT } from '../../src/core/shows';
 
 /** The names of the sub-groups: the tapes on the M473s (summing.ts uses the same store, xtm.summing). */
 const subGroupTapes = tapeStore('xtm.summing');
@@ -82,7 +83,7 @@ export const CONSOLE_EQUALISER_FACES: InsertFace[] = consoleEqualiserFaces(1);
 
 /**
  * The faces of the SUMMING effects rack: for each sub-group, four modules in signal order: M462B equaliser, M466
- * compressor, M466M meter, then its M473 bus. Two sub-groups fill a rack row (user, 2026-12-24: "the EQ-then comp then
+ * compressor, M466M meter, then its M473 bus. Two sub-groups fill a rack row (user, 2026-12-24: "the EQ-then [compressor] then
  * bus should be the rack for the sub groups, 4 modules per sub group in a bucket").
  */
 export const SUMMING_EFFECTS_FACES: InsertFace[] = BANK_CHANNELS.flatMap((groupNumber): InsertFace[] => [
@@ -90,6 +91,9 @@ export const SUMMING_EFFECTS_FACES: InsertFace[] = BANK_CHANNELS.flatMap((groupN
   { ...M466, id: groupCompressorId(groupNumber) },
   { ...makeCompressorMeterFace(groupCompressorId(groupNumber), { store: subGroupTapes, id: String(groupNumber), fallback: () => subGroupName(groupNumber) }), after: () => m473Html(groupNumber) },
 ]);
+
+/** The channel of each equaliser module of the console. */
+const channelOfEqualiser = new Map(Array.from({ length: CHANNELS }, (_, channelIndex): [string, number] => [equaliserId(channelIndex + 1), channelIndex + 1]));
 
 /** The CONSOLE equaliser view. Why: the XTM mounts one view for each rack. */
 export class ConsoleEqualiserView {
@@ -105,6 +109,17 @@ export class ConsoleEqualiserView {
       const perRow = banksPerRow(+((acrossEvent as CustomEvent).detail?.n ?? 10));
       if (perRow !== per) { per = perRow; rack.setFaces(consoleEqualiserFaces(per)); }
     });
+    // The equaliser of an AVAILABLE channel (no show on the air uses its bank and nothing is routed to it) is dimmed
+    // and waits; it wakes, with its settings as they were, when something is routed to the channel.
+    const markAvailable = () => this.element.querySelectorAll<HTMLElement>('[data-ir-face]').forEach((moduleElement) => {
+      const channelNumber = channelOfEqualiser.get(moduleElement.dataset.irFace ?? '');
+      if (channelNumber !== undefined) moduleElement.classList.toggle('mf-available', !bankInUse(bankOf(channelNumber)) && !faders.ch(channelNumber).flow);
+    });
+    new MutationObserver(markAvailable).observe(this.element, { childList: true, subtree: true });
+    faders.onChange(markAvailable);
+    faders.watch(this.element);
+    window.addEventListener(SHOWS_EVENT, markAvailable);
+    markAvailable();
     // ROUTER / FADER on a channel equaliser: that rack takes the place of this one, at the bank of the channel.
     this.element.addEventListener('click', (clickEvent) => {
       if (channelsClick(clickEvent, 'consoleeq')) return; // CHANNELS: the console banks, or this rack turns.

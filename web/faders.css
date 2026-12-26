@@ -412,3 +412,10 @@ html body .sg-mod .sg-fm > .mf-automation { left: auto; right: 30px; top: 34%; w
 .mf-bar-scale .mf-mark-amber { color: #f0a020; }
 .mf-bar-scale .mf-mark-green { color: #2fbf6a; }
 .mf-route-bars { padding: 0; }
+/* a strip of an AVAILABLE channel: dimmed and named; its fader and keys wait until something is routed to it. The routing
+   strip keeps its selector, which is how it wakes. */
+.mf-mod.mf-available { position: relative; }
+.mf-mod.mf-available > * { opacity: 0.35; }
+.mf-mod.mf-available:not(.mf-route) > :not(.wbs-mod-top) { pointer-events: none; }
+.mf-mod.mf-available::after { content: 'AVAILABLE'; position: absolute; top: 45%; left: 50%; transform: translate(-50%, -50%) rotate(-90deg); font: 800 14px/1 Helvetica, Arial, sans-serif; letter-spacing: 0.15em; color: inherit; pointer-events: none; }
+.wbs-mod.ir-mod.mf-available > :not(.wbs-mod-top) { opacity: 0.35; pointer-events: none; }

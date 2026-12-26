@@ -37,7 +37,7 @@ import { lostSource } from './lost-source';
 import { names, stackedTapes } from './tape-stack';
 
 export { escapeHtml as esc, decibelsText as dB, key, winkKey, wink, winkRow } from './strip-keys';
-export { placedLive, placed, levelOf, panOf, pullOf, pushOf, depthOf, followTap, movingAtTap, channelName as chName } from './placed';
+export { placedLive, placed, levelOf, panOf, pullOf, pushOf, depthOf, followTap, movingAtTap, positionOf, channelName as chName } from './placed';
 export { insertKey as insKey, insertReturnSelect as insRx } from './insert-return';
 export { names, tapeStack, setTapeStack, stackSource, STACK_MAXIMUM as STACK_MAX, type StackedTape } from './tape-stack';
 
