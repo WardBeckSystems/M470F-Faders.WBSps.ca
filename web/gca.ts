@@ -18,7 +18,8 @@ import { shownFrames } from '../../src/modules/visible-loop';
 import { maskingTape, tapeStore, editTape, tapeBusy } from '../../src/modules/masking-tape';
 import { onState } from '../../src/state/statebase';
 import { faders, faderDecibels, faderPosition, faderMark } from './faders';
-import { esc, faderCapPosition, FADER_SCALE, dB, chName } from './M470F';
+import { faderCapPosition, FADER_SCALE, dB, chName } from './M470F';
+import { escapeMarkup } from '../../src/core/escape-markup';
 
 /** The number of GCA masters (the TAP's group control amplifiers). */
 export const GROUP_CONTROL_AMPLIFIERS = 8;
@@ -31,9 +32,9 @@ export const gcaName = (amplifierNumber: number) => gcaNames.text[String(amplifi
 export function m470gHtml(amplifierNumber: number): string {
   const amplifier = faders.gca(amplifierNumber);
   const strips = amplifier.strips.length
-    ? amplifier.strips.map((stripNumber) => `<button type="button" class="wbs-key gca-ch active" data-gca-off="${stripNumber}" title="${esc(`${chName(stripNumber)} is on ${gcaName(amplifierNumber)}: push to take it off`)}">${stripNumber}</button>`).join('')
+    ? amplifier.strips.map((stripNumber) => `<button type="button" class="wbs-key gca-ch active" data-gca-off="${stripNumber}" title="${escapeMarkup(`${chName(stripNumber)} is on ${gcaName(amplifierNumber)}: push to take it off`)}">${stripNumber}</button>`).join('')
     : '<span class="gca-none">NO CHANNELS</span>';
-  return `<section class="wbs-mod mf-mod sg-mod gca-mod${faders.online ? '' : ' ir-idle'}" data-gca-mod="${amplifierNumber}" aria-label="${esc(`M470G GCA ${amplifierNumber}`)}">
+  return `<section class="wbs-mod mf-mod sg-mod gca-mod${faders.online ? '' : ' ir-idle'}" data-gca-mod="${amplifierNumber}" aria-label="${escapeMarkup(`M470G GCA ${amplifierNumber}`)}">
     <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M470G</span></div>
     <div class="mf-page gca-page">
       <div class="mf-foot-keys sg-top">
@@ -42,7 +43,7 @@ export function m470gHtml(amplifierNumber: number): string {
       <div class="gca-chs" title="The strips on this GCA (the GCA key of each M470F / M470R)">${strips}</div>
       <div class="mf-fm gca-fm">
         <div class="pgf mf-pg"${pgCapAttr(gcaNames.col[String(amplifierNumber)])} style="--pos:${faderCapPosition(amplifier.level_db)}">${FADER_SCALE}<i class="pgf-slot" aria-hidden="true"></i>${PG_CAP}
-          <input type="range" class="pgf-range" data-gca="lvl" data-detents="${faderCapPosition(0).toFixed(3)}" min="0" max="1" step="0.001" value="${faderCapPosition(amplifier.level_db).toFixed(3)}" aria-label="${esc(`GCA ${amplifierNumber} level`)}" title="${esc(`GCA ${amplifierNumber} ${faderMark(amplifier.level_db)} (bottom = off; Ctrl + click or double-click: −15, unity)`)}"${faders.online ? '' : ' disabled'}></div>
+          <input type="range" class="pgf-range" data-gca="lvl" data-detents="${faderCapPosition(0).toFixed(3)}" min="0" max="1" step="0.001" value="${faderCapPosition(amplifier.level_db).toFixed(3)}" aria-label="${escapeMarkup(`GCA ${amplifierNumber} level`)}" title="${escapeMarkup(`GCA ${amplifierNumber} ${faderMark(amplifier.level_db)} (bottom = off; Ctrl + click or double-click: −15, unity)`)}"${faders.online ? '' : ' disabled'}></div>
       </div>
     </div>
     ${maskingTape(gcaNames, String(amplifierNumber), `GCA ${amplifierNumber}`, { cls: 'mf-name', attributes: ` data-gca-name="${amplifierNumber}"` })}

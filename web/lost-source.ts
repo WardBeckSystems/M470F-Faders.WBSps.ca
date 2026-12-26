@@ -8,7 +8,7 @@
  */
 
 import { racks } from '../../src/audio/engine/racks';
-import { escapeHtml } from './strip-keys';
+import { escapeMarkup } from '../../src/core/escape-markup';
 
 /** Gives the name of flow `flow`: `label` (the last one that the TAP knew), else its name in the list, else ''. Never an id. */
 export function sourceName(flow: string, label: string): string {
@@ -30,5 +30,5 @@ export function lostSource(flow: string, label: string, columns: number): { opti
   if (!flow || racks.flows.some((candidate) => candidate.id === flow)) return { option: '', title: '' };
   const name = sourceName(flow, label), gone = sourceGone(flow);
   const text = gone ? `${name.slice(0, columns).trim()} GONE`.trim() : name || '…';
-  return { option: `<option value="${escapeHtml(flow)}" selected>${escapeHtml(text)}</option>`, title: [name, flow].filter(Boolean).join(' · ') };
+  return { option: `<option value="${escapeMarkup(flow)}" selected>${escapeMarkup(text)}</option>`, title: [name, flow].filter(Boolean).join(' · ') };
 }

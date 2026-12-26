@@ -34,7 +34,8 @@ import { placement } from '../../src/modules/venue/current';
 import { onState } from '../../src/state/statebase';
 import { faders, GROUPS, FADER_OFF, AUXILIARY_OFF, AUXILIARY_MAXIMUM, faderDecibels, faderPosition, faderMark, type Group } from './faders';
 import { lostSource } from './lost-source';
-import { esc, faderCapPosition, auxiliaryRotation, FADER_SCALE, key, wink, winkKey, winkRow, dB, insKey, insRx, auxiliarySilk, NO_TAP_WHY, sendKnob, sendOfPosition, sendPosition, paintSendKnob } from './M470F';
+import { faderCapPosition, auxiliaryRotation, FADER_SCALE, key, wink, winkKey, winkRow, dB, insKey, insRx, auxiliarySilk, NO_TAP_WHY, sendKnob, sendOfPosition, sendPosition, paintSendKnob } from './M470F';
+import { escapeMarkup } from '../../src/core/escape-markup';
 import { announce } from '../../src/app/announce';
 
 /** The names of the sub-groups on their tapes, kept in this browser. */
@@ -48,7 +49,7 @@ const auxiliaryNames = tapeStore('xtm.summing.aux');
 function pick(group: Group): string {
   const { attribute: attribute, options: options } = flowOptions('summing', () => false, group.flow); // every flow: the POOL MANAGER bars feedback
   const lost = lostSource(group.flow, group.label, 4);
-  return `<select class="ir-rx-pick mf-pick"${attribute} data-sg-group="${group.group}" data-dm-cols="4" data-dm-rows="2" aria-label="${esc(`SUB GROUP ${group.group}: SUB ${group.group} direct, plus a flow`)}" title="${esc(!faders.online ? 'Start the Ward-Beck Audio Tap: it does the summing' : lost.title || `SUB ${group.group} comes in directly; pick a flow to sum in beside it`)}"${faders.online ? '' : ' disabled'}><option value="">${faders.online ? `SUB ${group.group}` : 'no TAP'}</option>${lost.option}${options}</select>`;
+  return `<select class="ir-rx-pick mf-pick"${attribute} data-sg-group="${group.group}" data-dm-cols="4" data-dm-rows="2" aria-label="${escapeMarkup(`SUB GROUP ${group.group}: SUB ${group.group} direct, plus a flow`)}" title="${escapeMarkup(!faders.online ? 'Start the Ward-Beck Audio Tap: it does the summing' : lost.title || `SUB ${group.group} comes in directly; pick a flow to sum in beside it`)}"${faders.online ? '' : ' disabled'}><option value="">${faders.online ? `SUB ${group.group}` : 'no TAP'}</option>${lost.option}${options}</select>`;
 }
 
 /** Gives the meter of the bus beside the fader (user, 2026-12-09: "these meter should be the ams81 ones"): one micro
@@ -64,7 +65,7 @@ export function m473Html(groupNumber: number): string {
     </div>`).reverse().join('');
   const width = group.channels ? `${group.channels} CH` : '';
   const insertReturn = insRx('sg', groupNumber, group); // Its INSERT return in the bottom screw.
-  return `<section class="wbs-mod mf-mod sg-mod${faders.online ? '' : ' ir-idle'}${insertReturn.className}" data-mf-mod="${groupNumber}" aria-label="${esc(`M473 sub group ${groupNumber}`)}">
+  return `<section class="wbs-mod mf-mod sg-mod${faders.online ? '' : ' ir-idle'}${insertReturn.className}" data-mf-mod="${groupNumber}" aria-label="${escapeMarkup(`M473 sub group ${groupNumber}`)}">
     <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M473</span></div>
     <div class="mf-page sg-page">
       <!-- INSERT and CH ON above the screen, the AUXes on the right above the meter, the fader the full height, the meter
@@ -82,8 +83,8 @@ export function m473Html(groupNumber: number): string {
       <div class="mf-winks">${winkRow('M1', wink('data-mf-key="m1"', group.m1, 'MASTER 1 (left)', true), wink('data-mf-key="m2"', group.m2, 'MASTER 2 (right)', 'green'), 'M2')}</div>
       <div class="mf-fm sg-fm" data-strip-meter="${groupNumber}">
         <div class="pgf mf-pg"${pgCapAttr(names.col[String(groupNumber)])} style="--pos:${faderCapPosition(group.level_db)}">${FADER_SCALE}<i class="pgf-slot" aria-hidden="true"></i>${PG_CAP}
-          <input type="range" class="pgf-range" data-mf="lvl" data-detents="${faderCapPosition(0).toFixed(3)}" min="0" max="1" step="0.001" value="${faderCapPosition(group.level_db).toFixed(3)}" aria-label="${esc(`group ${groupNumber} level`)}" title="${esc(`Level ${faderMark(group.level_db)} (bottom = off; Ctrl + click or double-click: −15, unity)`)}"${faders.online ? '' : ' disabled'}></div>
-        ${meterOf(group, esc(width))}
+          <input type="range" class="pgf-range" data-mf="lvl" data-detents="${faderCapPosition(0).toFixed(3)}" min="0" max="1" step="0.001" value="${faderCapPosition(group.level_db).toFixed(3)}" aria-label="${escapeMarkup(`group ${groupNumber} level`)}" title="${escapeMarkup(`Level ${faderMark(group.level_db)} (bottom = off; Ctrl + click or double-click: −15, unity)`)}"${faders.online ? '' : ' disabled'}></div>
+        ${meterOf(group, escapeMarkup(width))}
         ${automationKeys(groupIdentifier(groupNumber))}
       </div>
     </div>
@@ -108,7 +109,7 @@ export function m479Html(top = 4): string {
       <div class="sg-auxvu" data-am-vu="${masterNumber - 1}">${squareVuSvg(undefined, 'crop')}</div>
       ${winkKey(`data-mf-key="am${masterNumber}"`, master.on, 'green', 'ON', `AUX ${masterNumber} ON`)}
       <div class="wr-pan mf-auxknob" style="--rot:${auxiliaryRotation(master.level_db)}deg">${auxiliarySilk(true)}${ELMA_GAIN}
-        <input type="range" class="wr-mix-pan" data-mf="am${masterNumber}" min="${AUXILIARY_OFF}" max="${AUXILIARY_MAXIMUM}" step="0.5" value="${master.level_db}" aria-label="${esc(`AUX ${masterNumber} master`)}" title="${esc(`AUX ${masterNumber} ${dB(master.level_db, AUXILIARY_OFF)} (double-click: 0 dB)`)}"${faders.online ? '' : ' disabled'}></div>
+        <input type="range" class="wr-mix-pan" data-mf="am${masterNumber}" min="${AUXILIARY_OFF}" max="${AUXILIARY_MAXIMUM}" step="0.5" value="${master.level_db}" aria-label="${escapeMarkup(`AUX ${masterNumber} master`)}" title="${escapeMarkup(`AUX ${masterNumber} ${dB(master.level_db, AUXILIARY_OFF)} (double-click: 0 dB)`)}"${faders.online ? '' : ' disabled'}></div>
       <span class="mf-lbl">AUX ${masterNumber}</span>
       ${maskingTape(auxiliaryNames, String(masterNumber), '', { cls: 'mf-name sg-auxtape', attributes: ` data-am-name="${masterNumber}"` })}
     </div>`;

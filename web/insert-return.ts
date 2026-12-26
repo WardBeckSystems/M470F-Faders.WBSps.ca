@@ -11,7 +11,8 @@ import { racks } from '../../src/audio/engine/racks';
 import { flowOptions } from '../../src/modules/flow-options';
 import { receiverScrew, receiverSlotOpen, receiverScrewClick } from '../../src/modules/insert-rack';
 import { faders, type InsertKind } from './faders';
-import { escapeHtml, winkKey } from './strip-keys';
+import { winkKey } from './strip-keys';
+import { escapeMarkup } from '../../src/core/escape-markup';
 
 /**
  * Gives the INSERT key (user, 2026-12-10: "each M470A needs this patchable thing as well"): lit when in.
@@ -55,9 +56,9 @@ export function insertReturnSelect(kind: InsertKind, returnNumber: number, owner
   return {
     className: ` ir-slot${receiverSlotOpen(id)}`,
     html: `<div class="wbs-mod-grp ir-rx mf-ins-rx" data-title="INSERT RETURN">
-      <select class="ir-rx-pick mf-pick"${ok ? attribute : ''} data-mf-insret="${kind}:${returnNumber}" data-dm-cols="8" data-dm-rows="2" aria-label="${escapeHtml(`${destination}: the INSERT return`)}" title="${escapeHtml(lost.title || `${destination}: routed here, it comes back into the INSERT`)}"${ok ? '' : ' disabled'}><option value="">${ok ? `${destination} —` : faders.online ? 'no RETURNS' : 'no TAP'}</option>${lost.option}${ok ? options : ''}</select>
-      <div class="ir-tx" title="${escapeHtml(`sends ${send}`)}">▶ ${escapeHtml(send)}</div>
-      <div class="ir-tx${fault ? ' ir-tx-err' : ''}">${escapeHtml(back)}</div>
+      <select class="ir-rx-pick mf-pick"${ok ? attribute : ''} data-mf-insret="${kind}:${returnNumber}" data-dm-cols="8" data-dm-rows="2" aria-label="${escapeMarkup(`${destination}: the INSERT return`)}" title="${escapeMarkup(lost.title || `${destination}: routed here, it comes back into the INSERT`)}"${ok ? '' : ' disabled'}><option value="">${ok ? `${destination} —` : faders.online ? 'no RETURNS' : 'no TAP'}</option>${lost.option}${ok ? options : ''}</select>
+      <div class="ir-tx" title="${escapeMarkup(`sends ${send}`)}">▶ ${escapeMarkup(send)}</div>
+      <div class="ir-tx${fault ? ' ir-tx-err' : ''}">${escapeMarkup(back)}</div>
     </div>${screw}`,
   };
 }

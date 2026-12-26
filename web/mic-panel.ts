@@ -21,6 +21,7 @@
 import { stepHtml, paintStep, stepScreenClick, type StepOpt } from '../../src/views/xtm/lib/dot-step';
 import { boardChanged, type Extra } from '../../src/modules/board-parts';
 import { renderPatterns, BODIES, PATTERNS } from '../../src/modules/mic-drawings';
+import { escapeMarkup } from '../../src/core/escape-markup';
 
 /** Gives the SVG (Scalable Vector Graphics) of `name` from a set of drawings. Why: the bodies and the patterns are found by their file names. */
 const svgOf = (set: Record<string, string>, name: string) => Object.entries(set).find(([path]) => path.endsWith(`/${name}.svg`))?.[1];
@@ -102,7 +103,7 @@ export function microphoneTape(channelNumber: number): string {
   if (!microphone) return '';
   const body = svgOf(BODIES, microphone.body), pattern = svgOf(PATTERNS, microphone.pattern);
   if (!body) return '';
-  return `<span class="mf-tape-mic" aria-hidden="true" title="${`${microphone.maker} ${microphone.model} · ${patternName(microphone.pattern)}`.replace(/"/g, '&quot;')}">${(renderPatterns as (bodyDrawing: string, patternDrawings: string[], options?: object) => string)(body, pattern ? [pattern] : [], { idPrefix: `mtape${channelNumber}` })}</span>`;
+  return `<span class="mf-tape-mic" aria-hidden="true" title="${escapeMarkup(`${microphone.maker} ${microphone.model} · ${patternName(microphone.pattern)}`)}">${(renderPatterns as (bodyDrawing: string, patternDrawings: string[], options?: object) => string)(body, pattern ? [pattern] : [], { idPrefix: `mtape${channelNumber}` })}</span>`;
 }
 
 /** Gives a screen as large as a ring screen, without steps: what the microphone is (TYPE, or its one PATTERN). */

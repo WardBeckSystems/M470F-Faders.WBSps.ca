@@ -29,14 +29,15 @@ import { ELMA_GAIN, PAN_LAW, PUSH_LAW, PICK_LAW, pushRot } from '../../src/modul
 import { PG_CAP, pgCapAttr } from '../../src/modules/pg-fader';
 import { flowOptions } from '../../src/modules/flow-options';
 import { faders, FADER_OFF, FADER_MAXIMUM, faderPosition, faderMark, AUXILIARY_OFF, AUXILIARY_MAXIMUM, type FaderCh, SUBS, SENSITIVITY_MINIMUM, SENSITIVITY_MAXIMUM } from './faders';
-import { escapeHtml, decibelsText, key, winkKey, wink, winkRow } from './strip-keys';
+import { decibelsText, key, winkKey, wink, winkRow } from './strip-keys';
 import { levelOf, panOf, pullOf, pushOf, channelName } from './placed';
 import { automationKeys, channelIdentifier } from './automation-keys';
 import { insertKey, insertReturnSelect } from './insert-return';
 import { lostSource } from './lost-source';
 import { names, stackedTapes } from './tape-stack';
+import { escapeMarkup } from '../../src/core/escape-markup';
 
-export { escapeHtml as esc, decibelsText as dB, key, winkKey, wink, winkRow } from './strip-keys';
+export { decibelsText as dB, key, winkKey, wink, winkRow } from './strip-keys';
 export { placedLive, placed, levelOf, panOf, pullOf, pushOf, depthOf, followTap, movingAtTap, positionOf, channelName as chName } from './placed';
 export { insertKey as insKey, insertReturnSelect as insRx } from './insert-return';
 export { names, tapeStack, setTapeStack, stackSource, STACK_MAXIMUM as STACK_MAX, type StackedTape } from './tape-stack';
@@ -44,7 +45,7 @@ export { names, tapeStack, setTapeStack, stackSource, STACK_MAXIMUM as STACK_MAX
 /** Gives an Elma knob with its range input and its label. Why: PAN, PUSH and PICK use the same knob. */
 const knob = (channel: FaderCh, key: string, value: number, minimum: number, maximum: number, rot: number, label: string, title: string) =>
   `<div class="mf-pan-col"><div class="wr-pan mf-pan" style="--rot:${rot}deg">${key === 'pan' ? PAN_LAW : key === 'push' ? PUSH_LAW : key === 'pull' ? PICK_LAW : ''}${ELMA_GAIN}
-      <input type="range" class="wr-mix-pan" data-mf="${key}"${key === 'pan' ? ' data-detents="0"' : ''} min="${minimum}" max="${maximum}" step="0.05" value="${value}" aria-label="${escapeHtml(`${channel.ch} ${label}`)}" title="${escapeHtml(title)}"${faders.online ? '' : ' disabled'}></div>
+      <input type="range" class="wr-mix-pan" data-mf="${key}"${key === 'pan' ? ' data-detents="0"' : ''} min="${minimum}" max="${maximum}" step="0.05" value="${value}" aria-label="${escapeMarkup(`${channel.ch} ${label}`)}" title="${escapeMarkup(title)}"${faders.online ? '' : ' disabled'}></div>
     <span class="mf-lbl">${label}</span></div>`;
 
 /** Gives the position of the cap for a level (faders.ts faderPos). */
@@ -99,8 +100,8 @@ export function sendKnob(send: Send, sendIndex: number, online: boolean): string
   const says = !on ? `off (kept: ${send.pre ? 'PRE' : 'POST'} ${decibelsText(send.level_db, AUXILIARY_OFF)})` : tap === 'off' ? 'OFF' : `${send.pre ? 'PRE' : 'POST'} ${decibelsText(send.level_db, AUXILIARY_OFF)}`;
   return `<div class="mf-send" data-tap="${tap}" data-on="${on}">${SEND_SCALE}
         <div class="wr-pan mf-auxknob" style="--rot:${sendRotation(position)}deg">${ELMA_GAIN}
-          <input type="range" class="wr-mix-pan" data-mf="aux${number}" data-detents="${AUXILIARY_DETENTS}" min="-1" max="1" step="0.005" value="${position.toFixed(3)}" aria-label="${escapeHtml(`AUX ${number} send, PRE to the left, POST to the right`)}" title="${escapeHtml(`AUX ${number} ${says}. Left PRE, right POST; double-click: the other tap at the same level`)}"${online ? '' : ' disabled'}></div>
-        <button type="button" class="mf-send-push" data-mf-key="aon${number}" aria-pressed="${on}" title="${escapeHtml(`AUX ${number}: push to switch the send ${on ? 'off' : 'on'}`)}" aria-label="${escapeHtml(`AUX ${number} ON`)}"></button></div>`;
+          <input type="range" class="wr-mix-pan" data-mf="aux${number}" data-detents="${AUXILIARY_DETENTS}" min="-1" max="1" step="0.005" value="${position.toFixed(3)}" aria-label="${escapeMarkup(`AUX ${number} send, PRE to the left, POST to the right`)}" title="${escapeMarkup(`AUX ${number} ${says}. Left PRE, right POST; double-click: the other tap at the same level`)}"${online ? '' : ' disabled'}></div>
+        <button type="button" class="mf-send-push" data-mf-key="aon${number}" aria-pressed="${on}" title="${escapeMarkup(`AUX ${number}: push to switch the send ${on ? 'off' : 'on'}`)}" aria-label="${escapeMarkup(`AUX ${number} ON`)}"></button></div>`;
 }
 /**
  * Draws a send knob at its slider's place while it turns (the rack is built again when the hand lets go), and gives that
@@ -137,8 +138,8 @@ function pick(channel: FaderCh, columns = 8): string {
   const { attribute: attribute, options: options } = flowOptions('faders-ch', () => false, channel.flow, { title: (flow) => `${flow.domain} · ${flow.channels} ch · ${flow.id}` });
   const lost = lostSource(channel.flow, channel.label, columns);
   const name = channel.stereo ? `ST ${channel.ch}` : channelName(channel.ch);
-  const title = faders.online ? lost.title && ` title="${escapeHtml(lost.title)}"` : ` disabled title="${NO_TAP_WHY}"`;
-  return `<select class="ir-rx-pick mf-pick"${attribute} data-mf-ch="${channel.ch}" data-dm-cols="${columns}" data-dm-rows="2"${columns === 4 ? ' data-dm-split="chars"' : ''} aria-label="${escapeHtml(`${name} source`)}"${title}><option value="">${faders.online ? `${name} —` : 'no TAP'}</option>${lost.option}${options}</select>`;
+  const title = faders.online ? lost.title && ` title="${escapeMarkup(lost.title)}"` : ` disabled title="${NO_TAP_WHY}"`;
+  return `<select class="ir-rx-pick mf-pick"${attribute} data-mf-ch="${channel.ch}" data-dm-cols="${columns}" data-dm-rows="2"${columns === 4 ? ' data-dm-split="chars"' : ''} aria-label="${escapeMarkup(`${name} source`)}"${title}><option value="">${faders.online ? `${name} —` : 'no TAP'}</option>${lost.option}${options}</select>`;
 }
 
 /** Gives the meter of the channel (strip-meter.ts): the bars of the AMS-81, one bar for each channel (stereo: two), or
@@ -179,7 +180,7 @@ function faderPage(channel: FaderCh): string {
       <div class="mf-solo">${key('data-mf-key="solo"', !!channel.solo, 'amber', 'SOLO', 'SOLO: while any channel is soloed, the masters and subs carry only the soloed ones')}</div>
       ${automationKeys(channelIdentifier(channel.ch))}
       <div class="pgf mf-pg" style="--pos:${faderCapPosition(levelOf(channel))}">${FADER_SCALE}${FADER_SCALE.replace('class="pgf-scale"', 'class="pgf-scale pgf-scale-r"')}<i class="pgf-slot" aria-hidden="true"></i>${PG_CAP}
-        <input type="range" class="pgf-range" data-mf="lvl" data-detents="${faderCapPosition(0).toFixed(3)}" min="0" max="1" step="0.001" value="${faderCapPosition(levelOf(channel)).toFixed(3)}" aria-label="${escapeHtml(`${channel.ch} level`)}" title="${escapeHtml(`Level ${faderMark(levelOf(channel))} (bottom = off; Ctrl + click or double-click: −15, unity)`)}"${faders.online ? '' : ' disabled'}></div>
+        <input type="range" class="pgf-range" data-mf="lvl" data-detents="${faderCapPosition(0).toFixed(3)}" min="0" max="1" step="0.001" value="${faderCapPosition(levelOf(channel)).toFixed(3)}" aria-label="${escapeMarkup(`${channel.ch} level`)}" title="${escapeMarkup(`Level ${faderMark(levelOf(channel))} (bottom = off; Ctrl + click or double-click: −15, unity)`)}"${faders.online ? '' : ' disabled'}></div>
       ${meterOf(channel, 'mf-bars')}
     </div>
   </div>`;
@@ -241,7 +242,7 @@ function routePage(channel: FaderCh): string {
     <div class="mf-sens-row">
     <div class="mf-sens">
       <div class="wr-pan mf-auxknob wr-multiturn" style="--rot:${sensitivityRotation(channel.sens_db ?? 0)}deg">${ELMA_GAIN}
-        <input type="range" class="wr-mix-pan" data-mf="sens" data-turns="${SENSITIVITY_TURNS}" min="${SENSITIVITY_MINIMUM}" max="${SENSITIVITY_MAXIMUM}" step="0.5" value="${channel.sens_db ?? 0}" aria-label="${escapeHtml(`${channel.ch} sensitivity`)}" title="${escapeHtml(`SENS ${(channel.sens_db ?? 0) > 0 ? '+' : ''}${(channel.sens_db ?? 0).toFixed(1)} dB (double-click: 0)`)}"${faders.online ? '' : ' disabled'}></div>
+        <input type="range" class="wr-mix-pan" data-mf="sens" data-turns="${SENSITIVITY_TURNS}" min="${SENSITIVITY_MINIMUM}" max="${SENSITIVITY_MAXIMUM}" step="0.5" value="${channel.sens_db ?? 0}" aria-label="${escapeMarkup(`${channel.ch} sensitivity`)}" title="${escapeMarkup(`SENS ${(channel.sens_db ?? 0) > 0 ? '+' : ''}${(channel.sens_db ?? 0).toFixed(1)} dB (double-click: 0)`)}"${faders.online ? '' : ' disabled'}></div>
       <span class="mf-lbl">SENS</span>
     </div>
     <!-- TRANSDUCER beside SENS (user, 2026-12-09: "beside the sens should be a button called Transducer, this should load the
@@ -267,7 +268,7 @@ export function faderModuleHtml(channelNumber: number, route: boolean): string {
   const name = channel.stereo ? `ST ${channelNumber}` : channelName(channelNumber);
   const routeModel = channelNumber >= M460_FIRST_CHANNEL ? 'M460' : 'M470R';
   const insertReturn = insertReturnSelect('ch', channelNumber, channel);
-  return `<section class="wbs-mod mf-mod${route ? ' mf-route' : ''}${faders.online ? '' : ' ir-idle'}${insertReturn.className}" data-mf-mod="${channelNumber}"${channelNumber > 1 && channelNumber % 8 === 1 ? ' data-rack-break="rack"' : ''} aria-label="${escapeHtml(`${route ? `${routeModel} assignment` : 'M470F fader'} ${name}`)}">
+  return `<section class="wbs-mod mf-mod${route ? ' mf-route' : ''}${faders.online ? '' : ' ir-idle'}${insertReturn.className}" data-mf-mod="${channelNumber}"${channelNumber > 1 && channelNumber % 8 === 1 ? ' data-rack-break="rack"' : ''} aria-label="${escapeMarkup(`${route ? `${routeModel} assignment` : 'M470F fader'} ${name}`)}">
     <!-- M470F the fader, M470R its routing page (user, 2026-12-06: "M470F … f Fader", "then the M470R") -->
     <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>${route ? routeModel : 'M470F'}</span></div>
     ${route ? routePage(channel) : faderPage(channel).replace('class="pgf mf-pg"', `class="pgf mf-pg"${pgCapAttr(names.col[String(channelNumber)])}`)}

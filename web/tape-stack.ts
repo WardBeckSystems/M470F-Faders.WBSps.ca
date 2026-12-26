@@ -8,10 +8,10 @@
 
 import { maskingTape, tapeStore } from '../../src/modules/masking-tape';
 import { microphoneTape } from './mic-panel';
-import { escapeHtml } from './strip-keys';
 import { sourceName } from './lost-source';
 import { racks } from '../../src/audio/engine/racks';
 import { type FaderCh } from './faders';
+import { escapeMarkup } from '../../src/core/escape-markup';
 
 /** The names of the channels on their tapes, kept in this browser (both FADERS racks share them). The names from
  *  before the tapes (xtm.faders.names) carry over. */
@@ -95,7 +95,7 @@ export function stackedTapes(channelNumber: number, name: string): string {
   const under = tapeStack(channelNumber).slice(-STACK_MAXIMUM), tapeCount = under.length;
   const strips = under.map((tape, stripIndex) => {
     const one = { text: { u: idTape(tape.text, tape.flow) ? tape.label : tape.text || tape.label || '' }, col: { u: tape.col ?? '' }, ink: { u: tape.ink ?? '' }, save() {} };
-    return `<button type="button" class="mf-back" data-mf-back="${channelNumber}" data-mf-back-flow="${escapeHtml(tape.flow)}" style="left:${stripIndex * 12}px" title="${escapeHtml(`BACK: ${tape.label || tape.flow || 'nothing'}`)}">${
+    return `<button type="button" class="mf-back" data-mf-back="${channelNumber}" data-mf-back-flow="${escapeMarkup(tape.flow)}" style="left:${stripIndex * 12}px" title="${escapeMarkup(`BACK: ${tape.label || tape.flow || 'nothing'}`)}">${
       maskingTape(one, 'u', '', { cls: 'mf-name mf-under', seed: `${channelNumber}.${tape.flow}` }).replace(/ data-mtape="[^"]*"| role="button"| tabindex="0"| title="[^"]*"/g, '')}</button>`;
   }).join('');
   return `<div class="mf-tapes" style="--under:${tapeCount}">${strips}${maskingTape(names, String(channelNumber), name, { cls: 'mf-name', attributes: ` data-mf-name="${channelNumber}"` })}${microphoneTape(channelNumber)}</div>`;
