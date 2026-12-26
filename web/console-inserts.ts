@@ -23,6 +23,7 @@ import { InsertRack, type InsertFace } from '../../src/modules/insert-rack';
 import { M462B, M462A, M462, M466, makeCompressorMeterFace, inRowHeight } from '../../src/modules/insert-faces';
 import { equaliserId as equaliserId, faders, CHANNELS } from './faders';
 import { names as channelTapes, chName } from './M470F';
+import { SummingView, m473Html } from './summing';
 import { maskingTape, tapeStore, type TapeStore } from '../../src/modules/masking-tape';
 import { channelsHtml, channelsClick, consoleViews, banksPerRow, GAP_HTML } from '../../src/modules/channels-bank';
 
@@ -79,11 +80,16 @@ export const consoleEqualiserFaces = (per = 1): InsertFace[] => BANKS.flatMap(([
 /** The faces of the CONSOLE equaliser racks at one bank a row (a strip turned to its equaliser takes its face from here). */
 export const CONSOLE_EQUALISER_FACES: InsertFace[] = consoleEqualiserFaces(1);
 
-/** The faces of the SUMMING effects racks: the eight sub-group EQs, then four M466 + M466M pairs in each of two racks. */
-export const SUMMING_EFFECTS_FACES: InsertFace[] = [
-  ...BANK_CHANNELS.map((groupNumber) => taped({ ...M462B, id: groupEqualiserId(groupNumber) }, subGroupTapes, String(groupNumber), () => subGroupName(groupNumber))),
-  ...BANK_CHANNELS.flatMap((groupNumber): InsertFace[] => [{ ...M466, id: groupCompressorId(groupNumber), rackBreak: groupNumber === 1 || groupNumber === 5 }, makeCompressorMeterFace(groupCompressorId(groupNumber), { store: subGroupTapes, id: String(groupNumber), fallback: () => subGroupName(groupNumber) })]),
-];
+/**
+ * The faces of the SUMMING effects rack: for each sub-group, four modules in signal order: M462B equaliser, M466
+ * compressor, M466M meter, then its M473 bus. Two sub-groups fill a rack row (user, 2026-12-24: four modules for each
+ * sub-group in one bucket).
+ */
+export const SUMMING_EFFECTS_FACES: InsertFace[] = BANK_CHANNELS.flatMap((groupNumber): InsertFace[] => [
+  { ...taped({ ...M462B, id: groupEqualiserId(groupNumber) }, subGroupTapes, String(groupNumber), () => subGroupName(groupNumber)), rackBreak: groupNumber % 2 === 1 && groupNumber > 1 },
+  { ...M466, id: groupCompressorId(groupNumber) },
+  { ...makeCompressorMeterFace(groupCompressorId(groupNumber), { store: subGroupTapes, id: String(groupNumber), fallback: () => subGroupName(groupNumber) }), after: () => m473Html(groupNumber) },
+]);
 
 /** The CONSOLE equaliser view. Why: the XTM mounts one view for each rack. */
 export class ConsoleEqualiserView {
@@ -117,7 +123,8 @@ export class SummingEffectsView {
   constructor(private element: HTMLElement) {}
   /** Builds the rack. */
   build(): this {
-    new InsertRack(this.element, SUMMING_EFFECTS_FACES, 'SFX').build();
+    const rack = new InsertRack(this.element, SUMMING_EFFECTS_FACES, 'SFX').build();
+    new SummingView(this.element, () => rack.setFaces(SUMMING_EFFECTS_FACES)).build();
     return this;
   }
 }

@@ -335,10 +335,25 @@ html.xtm-console-stacked #fadersStage .mf-fm > .mf-solo { position: static; }
 .mf-route .mf-aux.mf-send-row { grid-template-rows: none; min-height: 0; }
 
 /* channels 57-128: the M460's assign keys on the route page (web/M470F.ts assignBank; user, 2026-12-23) */
-.mf-assign-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; }
+.mf-assign-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 3px; }
 .mf-assign-grid.mf-assign-sends { grid-template-columns: repeat(4, 1fr); margin-top: 3px; }
-.mf-assign { height: 16px; min-width: 0; padding: 0; border: 1.5px solid #0a0c0e; border-radius: 2px; font: 800 8px/1 'Helvetica Neue', Helvetica, Arial, sans-serif; white-space: nowrap; cursor: pointer; }
-.mf-assign-white { background: linear-gradient(180deg, #4b4f54, #31353a); color: #cfd5dc; }
-.mf-assign-white.lit { background: linear-gradient(180deg, #ffffff, #dde2e7); color: #101216; }
-.mf-assign-amber { background: linear-gradient(180deg, #4a4326, #2f2a17); color: #d6c88a; }
-.mf-assign-amber.lit { background: linear-gradient(180deg, #ffe24a, #e4ac0e); color: #161100; }
+.mf-wink.mf-assign { width: 100%; height: 19px; min-width: 0; }
+.mf-assign .mf-lens b { position: relative; z-index: 1; display: block; font: 800 8px/13px 'Helvetica Neue', Helvetica, Arial, sans-serif; white-space: nowrap; color: #e6eaee; }
+.mf-assign.lit .mf-lens b { color: #101216; }
+.mf-wink.mf-wink-white { --mf-lamp: radial-gradient(ellipse at 50% 40%, #ffffff, #eef1f4 45%, #c9cfd6 75%, #8b929a); --mf-glow: rgba(255, 255, 255, 0.45); }
+/* the assign names stay readable with the shutter closed */
+.mf-wink.mf-assign:not(.lit) .mf-lens { filter: none; background: #26221f; }
+.mf-wink.mf-assign:not(.lit) .mf-lens > b { opacity: 1; color: #e6eaee; }
+/* the route page's sends at twice the size, staggered: 1 and 3 to the left, 2 and 4 to the right, each with its name on
+   the opposite side (user, 2026-12-24: "these knobs should be 2X in size", "staggered with labers on opposite side").
+   The rows lap over one another, as the knobs never stand one above the other. */
+.mf-route .mf-send { width: 56px; height: 56px; }
+.mf-route .mf-send .mf-auxknob, .mf-route .mf-send .mf-auxknob .wr-elma { width: 40px !important; height: 40px !important; }
+.mf-route .mf-send .mf-auxknob { left: 8px; top: 8px; }
+.mf-route .mf-send-push { left: 19px; top: 19px; width: 18px; height: 18px; }
+.mf-route .mf-aux.mf-send-row { justify-content: flex-start; padding: 0 0 0 14px; gap: 4px; pointer-events: none; }
+.mf-route .mf-aux.mf-send-row > * { pointer-events: auto; }
+.mf-route .mf-aux.mf-send-right { flex-direction: row-reverse; padding: 0 14px 0 0; }
+.mf-route .mf-aux.mf-send-row + .mf-send-row { margin-top: -24px; }
+.mf-route .mf-aux.mf-send-row .mf-lbl::before { flex: 0 0 14px; }
+.mf-route .mf-aux.mf-send-right .mf-lbl { flex-direction: row-reverse; padding: 0 0 0 4px; }
