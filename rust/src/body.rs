@@ -5,7 +5,7 @@
 //! by the test `post_schema_is_current`) gives the face its TypeScript types (XTM (Ward-Beck XTM console) tools/gen-types.mjs →
 //! web/api-types.ts), so a key renamed here fails `npx tsc --noEmit` in the XTM.
 //!
-//! `parse` reads a body as loosely as `post` read it before: a switch takes any value (`wbs_pyshim::truthy`: the
+//! `parse` reads a body as loosely as `post` read it before: a switch takes any value (`wbs_values::is_switched_on`: the
 //! parameters of IS-07, IS-12 and LOGIC send 1 / 0 and "on"), a number is clamped to its range, and `subs` is
 //! `[bool ×8]` or `{"n": bool}`. The schema gives the strict form that the face sends. The test
 //! `typed_bodies_parse_back` sends each typed body through `parse`, so a key of the schema that `parse` does not read
@@ -226,7 +226,7 @@ fn number_at(body: &Map<String, Value>, key: &str, range: [f64; 2]) -> Result<Op
 
 /// Reads the switch `k` from a POST body. Why: a switch takes any value (truthy), as the parameters send it.
 fn switch(body: &Map<String, Value>, key: &str) -> Option<bool> {
-    body.get(key).map(wbs_pyshim::truthy)
+    body.get(key).map(wbs_values::is_switched_on)
 }
 
 /// Reads a number 1 … `max` at key `k`, as an error `msg` when it is not. Why: `ch`, `group`, `aux` and `aux_master`.
@@ -301,11 +301,11 @@ pub fn parse(body: &Map<String, Value>) -> Result<FadersPost, String> {
             let mut assigns = BTreeMap::new();
             for (sub_key, assigned) in keyed {
                 sub_key.parse::<usize>().ok().filter(|sub_number| (1..=SUBS).contains(sub_number)).ok_or("subs {n: bool}: n is 1 … 8")?;
-                assigns.insert(sub_key.clone(), wbs_pyshim::truthy(assigned));
+                assigns.insert(sub_key.clone(), wbs_values::is_switched_on(assigned));
             }
             SubsSet::Some(assigns)
         } else {
-            SubsSet::All(subs_value.as_array().ok_or("subs must be [bool ×8] or {n: bool}")?.iter().map(wbs_pyshim::truthy).collect())
+            SubsSet::All(subs_value.as_array().ok_or("subs must be [bool ×8] or {n: bool}")?.iter().map(wbs_values::is_switched_on).collect())
         }),
     };
     Ok(FadersPost::Channel(ChannelSet {
