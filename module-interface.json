@@ -1,0 +1,58 @@
+{
+  "format": 1,
+  "interfaceVersion": 1,
+  "path": "Faders.WBSps.ca",
+  "shell": {
+    "repository": "https://github.com/WardBeckSystems/XTM.WBSps.ca.git",
+    "commit": "a9f051b65b3c317d087279e534c4ec13c90a34f0"
+  },
+  "takes": {
+    "shell": [
+      "src/app/announce",
+      "src/audio/engine/racks",
+      "src/core/shows",
+      "src/core/tap-base",
+      "src/meters/pod22",
+      "src/modules/board-parts",
+      "src/modules/channels-bank",
+      "src/modules/elma-knob",
+      "src/modules/flow-options",
+      "src/modules/insert-faces",
+      "src/modules/insert-rack",
+      "src/modules/masking-tape",
+      "src/modules/mic-drawings",
+      "src/modules/pg-fader",
+      "src/modules/rack-patch",
+      "src/modules/square-vu",
+      "src/modules/venue/current",
+      "src/modules/visible-loop",
+      "src/state/statebase",
+      "src/views/xtm/lib/dot-step"
+    ],
+    "otherModules": [
+      "Status.WBSps.ca/web/m524a",
+      "Status.WBSps.ca/web/m526"
+    ],
+    "packages": [],
+    "audioTapWorkspace": [
+      "(the workspace itself)",
+      "schemars",
+      "serde",
+      "serde_json",
+      "wbs-golden",
+      "wbs-log",
+      "wbs-mxl",
+      "wbs-plugin",
+      "wbs-plugin-build",
+      "wbs-rackio",
+      "wbs-values"
+    ],
+    "gitCrates": [],
+    "outside": []
+  },
+  "selfContained": false,
+  "notYet": [
+    "imports other modules: Status.WBSps.ca",
+    "its Rust crate builds only inside the Audio Tap workspace"
+  ]
+}
