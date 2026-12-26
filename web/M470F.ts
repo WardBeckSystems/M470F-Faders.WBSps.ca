@@ -240,7 +240,7 @@ function routePage(channel: FaderCh): string {
     <!-- SENS, the input trim (user, 2026-12-06: "we need a sensitivity knob here"; the M470A's SENS) -->
     <div class="mf-sens-row">
     <div class="mf-sens">
-      <div class="wr-pan mf-auxknob" style="--rot:${sensitivityRotation(channel.sens_db ?? 0)}deg">${ELMA_GAIN}
+      <div class="wr-pan mf-auxknob wr-multiturn" style="--rot:${sensitivityRotation(channel.sens_db ?? 0)}deg">${ELMA_GAIN}
         <input type="range" class="wr-mix-pan" data-mf="sens" data-turns="${SENSITIVITY_TURNS}" min="${SENSITIVITY_MINIMUM}" max="${SENSITIVITY_MAXIMUM}" step="0.5" value="${channel.sens_db ?? 0}" aria-label="${escapeHtml(`${channel.ch} sensitivity`)}" title="${escapeHtml(`SENS ${(channel.sens_db ?? 0) > 0 ? '+' : ''}${(channel.sens_db ?? 0).toFixed(1)} dB (double-click: 0)`)}"${faders.online ? '' : ' disabled'}></div>
       <span class="mf-lbl">SENS</span>
     </div>
