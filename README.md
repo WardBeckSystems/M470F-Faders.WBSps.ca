@@ -593,6 +593,14 @@ imports other modules only through the XTM shell: `src/modules/elma-knob.ts` (We
 `src/modules/insert-faces.ts` (Filters, Compressor), `src/modules/channels-bank.ts` (Channels), `src/meters/pod22.ts`
 (POD22) and `src/modules/mic-drawings.ts` (Microphones.Like.audio).
 
+## Test this repository alone
+
+A clone of this repository is enough: the shared crates come from git. On Linux, first install `libasound2-dev libudev-dev pkg-config`.
+
+```sh
+cargo test --locked --manifest-path rust/Cargo.toml
+```
+
 ## Licence
 
 Licensed under the Apache License 2.0 (see LICENSE and NOTICE). © 2016 Tony Kuzub, contributor and maintainer.
