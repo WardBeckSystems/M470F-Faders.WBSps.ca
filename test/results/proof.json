@@ -1,0 +1,151 @@
+{
+ "format": 1,
+ "units": {
+  "api": {
+   "format": 1,
+   "unit": "api",
+   "status": "skipped",
+   "why": "--no-api",
+   "date": "2026-12-26T13:32:42Z",
+   "fingerprint": "3211abf95c8b40a663cd0b96f7abfd5eebaebec7fd04f06446f298e4eb8ded61",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "1482f8c68f25bed5496835a7a9ea4d0bb59c8ec6",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "c26212784dca"
+  },
+  "checks": {
+   "format": 1,
+   "unit": "checks",
+   "status": "skipped",
+   "why": "none listed",
+   "date": "2026-12-26T13:32:42Z",
+   "fingerprint": "3211abf95c8b40a663cd0b96f7abfd5eebaebec7fd04f06446f298e4eb8ded61",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "1482f8c68f25bed5496835a7a9ea4d0bb59c8ec6",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "c26212784dca"
+  },
+  "golden": {
+   "format": 1,
+   "unit": "golden",
+   "status": "pass",
+   "why": "3 view(s) as stored",
+   "date": "2026-12-26T13:32:42Z",
+   "fingerprint": "3211abf95c8b40a663cd0b96f7abfd5eebaebec7fd04f06446f298e4eb8ded61",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "1482f8c68f25bed5496835a7a9ea4d0bb59c8ec6",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "c26212784dca"
+  },
+  "links": {
+   "format": 1,
+   "unit": "links",
+   "status": "pass",
+   "why": "3 pages, 42 links, external skipped",
+   "date": "2026-12-26T13:32:42Z",
+   "fingerprint": "3211abf95c8b40a663cd0b96f7abfd5eebaebec7fd04f06446f298e4eb8ded61",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "1482f8c68f25bed5496835a7a9ea4d0bb59c8ec6",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "c26212784dca"
+  },
+  "rust": {
+   "format": 1,
+   "unit": "rust",
+   "status": "skipped",
+   "why": "--no-rust",
+   "date": "2026-12-26T13:32:42Z",
+   "fingerprint": "3211abf95c8b40a663cd0b96f7abfd5eebaebec7fd04f06446f298e4eb8ded61",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "1482f8c68f25bed5496835a7a9ea4d0bb59c8ec6",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "c26212784dca"
+  }
+ },
+ "sets": {
+  "c26212784dca": [
+   "Faders.WBSps.ca/.github/workflows/links.yml",
+   "Faders.WBSps.ca/LICENSE",
+   "Faders.WBSps.ca/NOTICE",
+   "Faders.WBSps.ca/README.md",
+   "Faders.WBSps.ca/TEST.md",
+   "Faders.WBSps.ca/docs/bucket.png",
+   "Faders.WBSps.ca/docs/front-m470g.png",
+   "Faders.WBSps.ca/docs/front-m470r.png",
+   "Faders.WBSps.ca/docs/front-m473.png",
+   "Faders.WBSps.ca/docs/front-m479.png",
+   "Faders.WBSps.ca/docs/front.png",
+   "Faders.WBSps.ca/docs/pcb.png",
+   "Faders.WBSps.ca/midi/README.md",
+   "Faders.WBSps.ca/midi/profile.json",
+   "Faders.WBSps.ca/module-interface.json",
+   "Faders.WBSps.ca/module.json",
+   "Faders.WBSps.ca/rust/Cargo.toml",
+   "Faders.WBSps.ca/rust/build.rs",
+   "Faders.WBSps.ca/rust/examples/use_it.rs",
+   "Faders.WBSps.ca/rust/schema/faders-post.schema.json",
+   "Faders.WBSps.ca/rust/schema/faders.schema.json",
+   "Faders.WBSps.ca/rust/src/api_tests.rs",
+   "Faders.WBSps.ca/rust/src/body.rs",
+   "Faders.WBSps.ca/rust/src/inserts.rs",
+   "Faders.WBSps.ca/rust/src/lib.rs",
+   "Faders.WBSps.ca/rust/src/mix.rs",
+   "Faders.WBSps.ca/rust/src/mix_manifest.rs",
+   "Faders.WBSps.ca/rust/src/names.rs",
+   "Faders.WBSps.ca/rust/src/plugin.rs",
+   "Faders.WBSps.ca/rust/src/store.rs",
+   "Faders.WBSps.ca/rust/src/types.rs",
+   "Faders.WBSps.ca/rust/src/worker.rs",
+   "Faders.WBSps.ca/rust/tests/golden.rs",
+   "Faders.WBSps.ca/rust/tests/golden/aux-pre-post.json",
+   "Faders.WBSps.ca/rust/tests/golden/group-fold-5.1.json",
+   "Faders.WBSps.ca/rust/tests/golden/pan-centre.json",
+   "Faders.WBSps.ca/rust/tests/golden/pan-left.json",
+   "Faders.WBSps.ca/rust/tests/golden/pan-right.json",
+   "Faders.WBSps.ca/rust/tests/golden/subs.json",
+   "Faders.WBSps.ca/test/golden/faders.json",
+   "Faders.WBSps.ca/test/golden/fadersroute.json",
+   "Faders.WBSps.ca/test/golden/summing.json",
+   "Faders.WBSps.ca/test/module-test.json",
+   "Faders.WBSps.ca/test/run.mjs",
+   "Faders.WBSps.ca/web/M470F.ts",
+   "Faders.WBSps.ca/web/api-types.ts",
+   "Faders.WBSps.ca/web/automation-keys.ts",
+   "Faders.WBSps.ca/web/console-inserts.ts",
+   "Faders.WBSps.ca/web/faders.css",
+   "Faders.WBSps.ca/web/faders.ts",
+   "Faders.WBSps.ca/web/gca.ts",
+   "Faders.WBSps.ca/web/index.ts",
+   "Faders.WBSps.ca/web/insert-return.ts",
+   "Faders.WBSps.ca/web/lost-source.ts",
+   "Faders.WBSps.ca/web/mic-panel.ts",
+   "Faders.WBSps.ca/web/on-dark.svg",
+   "Faders.WBSps.ca/web/on-lit.svg",
+   "Faders.WBSps.ca/web/placed.ts",
+   "Faders.WBSps.ca/web/strip-keys.ts",
+   "Faders.WBSps.ca/web/strip-meter.ts",
+   "Faders.WBSps.ca/web/summing.ts",
+   "Faders.WBSps.ca/web/tape-stack.ts"
+  ]
+ }
+}
