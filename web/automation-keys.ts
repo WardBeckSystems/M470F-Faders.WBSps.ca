@@ -23,11 +23,18 @@ function chosen(): Record<string, string> {
   try { return JSON.parse(localStorage.getItem(STORAGE) ?? '{}') as Record<string, string>; } catch { return {}; }
 }
 
-/** The channels the editor is writing now. */
+let stale: ReturnType<typeof setTimeout> | undefined;
+
+/** The channels the editor is writing now. While there are any, a repaint is due when the hold runs out: also for strips
+ * first drawn from what an editor that has since gone away left behind, which no storage event follows. */
 function written(): ReadonlySet<string> {
   try {
     const { at, channels } = JSON.parse(localStorage.getItem(WRITING) ?? '{}') as { at?: number; channels?: string[] };
-    return new Set(Date.now() - (at ?? 0) < WRITING_HOLD_MILLISECONDS ? channels : []);
+    const remaining = (at ?? 0) + WRITING_HOLD_MILLISECONDS - Date.now();
+    if (!(remaining > 0) || !channels?.length) return new Set();
+    clearTimeout(stale);
+    stale = setTimeout(paint, Math.min(remaining, WRITING_HOLD_MILLISECONDS));
+    return new Set(channels);
   } catch { return new Set(); }
 }
 
@@ -58,11 +65,4 @@ export function chooseAutomation(button: HTMLElement): void {
   paint();
 }
 
-let stale: ReturnType<typeof setTimeout> | undefined;
-window.addEventListener('storage', (event) => {
-  if (event.key !== STORAGE && event.key !== WRITING) return;
-  paint();
-  if (event.key !== WRITING) return;
-  clearTimeout(stale);
-  stale = setTimeout(paint, WRITING_HOLD_MILLISECONDS);
-});
+window.addEventListener('storage', (event) => { if (event.key === STORAGE || event.key === WRITING) paint(); });
