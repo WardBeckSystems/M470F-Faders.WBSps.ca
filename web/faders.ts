@@ -11,7 +11,7 @@
  * - Each strip has a fader, PAN and channel ON onto MASTER 1 / 2, the SUB buses (in pairs, PAN between them) and the four
  *   auxiliary sends (before or after the fader). The TAP transmits MASTER, SUB and auxiliary as three flows.
  *
- * This file polls GET /api/faders ten times a second while the rack shows. It shows a change at once and sends it. The
+ * This file polls GET /api/faders four times a second while the rack shows. It shows a change at once and sends it. The
  * next poll gives the TAP's state.
  *
  * Used by: index.ts, M470F.ts, summing.ts, console-inserts.ts and the other files of this face; Channels.WBSps.ca
@@ -133,7 +133,7 @@ class FadersClient {
   stamp = 0;
   private listeners = new Set<() => void>();
   private shape = '';
-  private timer = new ShownTimer(100, () => void this.poll());
+  private timer = new ShownTimer(250, () => void this.poll());
   private busy = false;
   /** The INSERT returns as the ROUTER has them (GET /api/router, once a second while the faders show). */
   ret: Record<InsertKind, InsertReturn[]> = { ch: [], sg: [] };
@@ -152,7 +152,7 @@ class FadersClient {
   }
 
   /**
-   * Gets GET /api/faders (and each 10th time the INSERT returns) and tells the listeners when the shape changes.
+   * Gets GET /api/faders (and each 4th time the INSERT returns) and tells the listeners when the shape changes.
    *
    * Why: the meters change each poll, but the modules are drawn again only on a change of shape.
    */
@@ -171,7 +171,7 @@ class FadersClient {
     } finally {
       this.busy = false;
     }
-    if (this.polls++ % 10 === 0) await this.pollReturns();
+    if (this.polls++ % 4 === 0) await this.pollReturns();
     // Draw again only when a value other than the meters (and the fader in the hand) changed.
     const shape = JSON.stringify([[this.ret.ch, this.ret.sg].map((returns) => returns.map((insertReturn) => [insertReturn.inputs, insertReturn.channels > 0])),this.s.channels.map((channel) => [channel.flow, channel.label, channel.on, channel.solo, channel.filt, channel.comp, channel.ins, channel.ins_label, channel.m1, channel.m2, channel.subs, channel.gca, channel.aux.map((send) => [send.pre, send.on])]),
       this.s.groups.map((group) => [group.flow, group.label, group.channels, group.ins, group.ins_label, group.on, group.m1, group.m2, group.aux.map((send) => [send.pre, send.on])]), this.s.aux_masters.map((master) => master.on), this.s.error]);
