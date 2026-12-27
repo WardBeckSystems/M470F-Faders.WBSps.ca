@@ -178,8 +178,9 @@ struct Block {
 struct Worker {
     seen_revision: u64,
     inputs: Vec<Input>,
-    /// The returns of the inserts (equaliser, COMPRESSOR, INSERT): strip k, slot w at k * W + w; sub-group g at
-    /// (STRIPS + g) * W + w. The flow is "" while the insert is out.
+    /// The returns of the inserts (equaliser, COMPRESSOR, INSERT): `INSERT_SLOTS` in a row for each strip, then for each
+    /// sub-group, so the return of slot `slot` of strip `strip` is at strip * INSERT_SLOTS + slot, and that of sub-group
+    /// `group` at (STRIPS + group) * INSERT_SLOTS + slot. The flow is "" while the insert is out.
     returns: Vec<Input>,
     /// The last try to open the inputs and the returns that are not open.
     tries: Instant,
@@ -271,7 +272,7 @@ impl Worker {
         }
         self.seen_revision = revision_now;
         self.pace.wake(Instant::now()); // a change by the user runs at the short pace at once
-        // The inputs of the strips, then of the sub-groups (at STRIPS + g).
+        // The inputs of the strips, then of the sub-groups (sub-group `group` at STRIPS + group).
         let wanted_flows: Vec<String> = { let state = lock(rack()); state.strips.iter().map(|strip| strip.flow.clone()).chain(state.groups.iter().map(|group| group.flow.clone())).collect() };
         if self.inputs.len() != wanted_flows.len() {
             self.inputs = wanted_flows.iter().map(|flow| Input::new(flow)).collect();
@@ -485,9 +486,9 @@ impl Worker {
         }
     }
 
-    /// The sub-groups (M473): group n adds SUB n of the console here, in the same block (no flow, no network),
+    /// The sub-groups (M473): each sub-group adds the SUB of the console with the same number here, in the same block (no flow, no network),
     /// and its own flow if one is patched. It folds to stereo and goes at its level onto the masters and (mono)
-    /// the auxes.
+    /// the auxiliaries.
     fn mix_groups(&mut self, state: &mut Rack, block: &Block, buses: &mut Buses) {
         let frame_count = block.frame_count;
         let Rack { groups, sends, .. } = state;
@@ -717,7 +718,7 @@ mod tests {
                 assert!((f64::from(written[side][frame_index]) - expected).abs() < 1e-7, "side {side} frame {frame_index}: {} not {expected}", written[side][frame_index]);
             }
         }
-        lock(rack()).strips[0].flow.clear();
+        lock(rack()).strips[0] = crate::Strip::new();
     }
 
     /// A running return replaces the signal, at the width of the signal; a slot that is out, or has no send, leaves it.
@@ -745,6 +746,42 @@ mod tests {
         for (channel, channel_samples) in dry.iter().enumerate() {
             assert!(channel_samples.iter().zip(&sent[channel]).all(|(sample, got)| *sample as f32 == *got), "send channel {channel}");
         }
+    }
+
+    /// The slots are in series: what comes back from one slot goes out on the send of the next. A return that has not
+    /// moved for 300 milliseconds leaves the signal dry.
+    #[test]
+    fn inserts_are_in_series_and_a_stopped_return_leaves_the_signal_dry() {
+        const FRAMES: usize = 480;
+        let sends = [Some(source_flow("wbs-faders-test-first-send", 1)), Some(source_flow("wbs-faders-test-second-send", 1)), None];
+        let backs = [source_flow("wbs-faders-test-first-return", 1), source_flow("wbs-faders-test-second-return", 1)];
+        let returned = [ramp_signal(FRAMES, -0.25), ramp_signal(FRAMES, -0.75)];
+        for (back, samples) in backs.iter().zip(&returned) {
+            back.write_planar(std::slice::from_ref(samples));
+        }
+        let open_returns = || -> Vec<Input> {
+            let mut returns: Vec<Input> = (0..INSERT_SLOTS).map(|_| Input::new("")).collect();
+            for (slot, back) in backs.iter().enumerate() {
+                returns[slot] = Input::new(&back.flow_id);
+                returns[slot].reader = Reader::open(&back.flow_id);
+            }
+            returns
+        };
+        let as_read = |samples: &[f64]| -> Vec<f64> { samples.iter().map(|sample| f64::from(*sample as f32)).collect() };
+        let dry = vec![ramp_signal(FRAMES, 0.5)];
+
+        let mut signal = dry.clone();
+        run_inserts([true, true, false], &sends, &mut open_returns(), 0, &mut signal);
+        assert_eq!(signal, vec![as_read(&returned[1])], "the last slot gives the signal");
+        let second_send = sends[1].as_ref().expect("the second slot has a send").read_planar(0, FRAMES);
+        assert!(returned[0].iter().zip(&second_send[0]).all(|(sample, got)| *sample as f32 == *got), "the second send carries the first return");
+
+        let mut stopped = open_returns();
+        stopped[0].head = stopped[0].reader.as_ref().and_then(Reader::head);
+        stopped[0].moved = Instant::now() - Duration::from_millis(301);
+        let mut signal = dry.clone();
+        run_inserts([true, false, false], &sends, &mut stopped, 0, &mut signal);
+        assert_eq!(signal, dry);
     }
 
     /// Replays the auxiliary input as it was measured on the live Tap (Tap #62): blocks each 20 milliseconds, then each 60 milliseconds, the
