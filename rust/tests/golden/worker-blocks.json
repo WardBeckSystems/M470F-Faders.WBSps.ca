@@ -83,7 +83,199 @@
       "wbs-faders-gfilt-2": [
         "0.05753882",
         "0.05753882"
+      ],
+      "wbs-faders-gcomp-2": [
+        "0.05753882",
+        "0.05753882"
+      ],
+      "wbs-faders-gfilt-3": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gcomp-3": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gfilt-4": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gcomp-4": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gfilt-5": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gcomp-5": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gfilt-6": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gcomp-6": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gfilt-7": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gcomp-7": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gfilt-8": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gcomp-8": [
+        "0",
+        "0"
       ]
+    },
+    "channels": [
+      {
+        "flow": "test-first",
+        "label": "NAME test-first",
+        "ins_label": "",
+        "dbfs": [
+          -16.5
+        ]
+      },
+      {
+        "flow": "test-second",
+        "label": "NAME test-second",
+        "ins_label": "NAME wbs-router-ins-ch-2",
+        "dbfs": [
+          -6.1
+        ]
+      },
+      {
+        "flow": "",
+        "label": "",
+        "ins_label": "",
+        "dbfs": [
+          -120.0
+        ]
+      },
+      {
+        "flow": "test-high",
+        "label": "NAME test-high",
+        "ins_label": "",
+        "dbfs": [
+          -18.1
+        ]
+      }
+    ],
+    "groups": [
+      {
+        "flow": "test-surround",
+        "label": "NAME test-surround",
+        "ins_label": "",
+        "dbfs": [
+          -23.0,
+          -24.9,
+          -27.4,
+          -31.0,
+          -33.5,
+          -37.0
+        ]
+      },
+      {
+        "flow": "",
+        "label": "SUB 2",
+        "ins_label": "",
+        "dbfs": [
+          -24.8
+        ]
+      },
+      {
+        "flow": "",
+        "label": "SUB 3",
+        "ins_label": "",
+        "dbfs": [
+          -120.0
+        ]
+      },
+      {
+        "flow": "",
+        "label": "SUB 4",
+        "ins_label": "",
+        "dbfs": [
+          -120.0
+        ]
+      },
+      {
+        "flow": "",
+        "label": "SUB 5",
+        "ins_label": "",
+        "dbfs": [
+          -120.0
+        ]
+      },
+      {
+        "flow": "",
+        "label": "SUB 6",
+        "ins_label": "",
+        "dbfs": [
+          -120.0
+        ]
+      },
+      {
+        "flow": "",
+        "label": "SUB 7",
+        "ins_label": "",
+        "dbfs": [
+          -120.0
+        ]
+      },
+      {
+        "flow": "",
+        "label": "SUB 8",
+        "ins_label": "",
+        "dbfs": [
+          -120.0
+        ]
+      }
+    ],
+    "buses": {
+      "master": {
+        "flow": "wbs-faders-master",
+        "dbfs": [
+          -3.2,
+          -3.1
+        ]
+      },
+      "sub": {
+        "flow": "wbs-faders-sub",
+        "dbfs": [
+          -17.1,
+          -24.8,
+          -120.0,
+          -120.0,
+          -120.0,
+          -120.0,
+          -120.0,
+          -120.0
+        ]
+      },
+      "aux": {
+        "flow": "wbs-faders-aux",
+        "dbfs": [
+          -19.4,
+          -16.5,
+          -30.1,
+          -120.0,
+          -120.0,
+          -120.0,
+          -120.0,
+          -120.0
+        ]
+      }
     },
     "error": "CH 2 EQ: M462B.12 not running (dry); CH 2 COMPRESSOR: M466.2 not running (dry); CH 49 EQ: M462B.149 not running (dry); SUB-GROUP 1 EQ: M462B.31 not running (dry); SUB-GROUP 2 EQ: M462B.32 not running (dry); SUB-GROUP 2 COMPRESSOR: M466.32 not running (dry); SUB-GROUP 3 EQ: M462B.33 not running (dry); SUB-GROUP 3 COMPRESSOR: M466.33 not running (dry); SUB-GROUP 4 EQ: M462B.34 not running (dry); SUB-GROUP 4 COMPRESSOR: M466.34 not running (dry); SUB-GROUP 5 EQ: M462B.35 not running (dry); SUB-GROUP 5 COMPRESSOR: M466.35 not running (dry); SUB-GROUP 6 EQ: M462B.36 not running (dry); SUB-GROUP 6 COMPRESSOR: M466.36 not running (dry); SUB-GROUP 7 EQ: M462B.37 not running (dry); SUB-GROUP 7 COMPRESSOR: M466.37 not running (dry); SUB-GROUP 8 EQ: M462B.38 not running (dry); SUB-GROUP 8 COMPRESSOR: M466.38 not running (dry)"
   },
@@ -165,7 +357,194 @@
       "wbs-faders-gfilt-2": [
         "0",
         "0"
+      ],
+      "wbs-faders-gcomp-2": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gfilt-3": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gcomp-3": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gfilt-4": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gcomp-4": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gfilt-5": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gcomp-5": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gfilt-6": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gcomp-6": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gfilt-7": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gcomp-7": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gfilt-8": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gcomp-8": [
+        "0",
+        "0"
       ]
+    },
+    "channels": [
+      {
+        "flow": "test-first",
+        "label": "NAME test-first",
+        "ins_label": "",
+        "dbfs": [
+          -12.0
+        ]
+      },
+      {
+        "flow": "test-high",
+        "label": "NAME test-high",
+        "ins_label": "",
+        "dbfs": [
+          -15.1
+        ]
+      },
+      {
+        "flow": "test-missing",
+        "label": "",
+        "ins_label": "",
+        "dbfs": [
+          -120.0
+        ]
+      },
+      {
+        "flow": "test-high",
+        "label": "NAME test-high",
+        "ins_label": "",
+        "dbfs": [
+          -18.1
+        ]
+      }
+    ],
+    "groups": [
+      {
+        "flow": "",
+        "label": "SUB 1",
+        "ins_label": "",
+        "dbfs": [
+          -15.7
+        ]
+      },
+      {
+        "flow": "",
+        "label": "SUB 2",
+        "ins_label": "",
+        "dbfs": [
+          -120.0
+        ]
+      },
+      {
+        "flow": "",
+        "label": "SUB 3",
+        "ins_label": "",
+        "dbfs": [
+          -120.0
+        ]
+      },
+      {
+        "flow": "",
+        "label": "SUB 4",
+        "ins_label": "",
+        "dbfs": [
+          -120.0
+        ]
+      },
+      {
+        "flow": "",
+        "label": "SUB 5",
+        "ins_label": "",
+        "dbfs": [
+          -120.0
+        ]
+      },
+      {
+        "flow": "",
+        "label": "SUB 6",
+        "ins_label": "",
+        "dbfs": [
+          -120.0
+        ]
+      },
+      {
+        "flow": "",
+        "label": "SUB 7",
+        "ins_label": "",
+        "dbfs": [
+          -120.0
+        ]
+      },
+      {
+        "flow": "",
+        "label": "SUB 8",
+        "ins_label": "",
+        "dbfs": [
+          -120.0
+        ]
+      }
+    ],
+    "buses": {
+      "master": {
+        "flow": "wbs-faders-master",
+        "dbfs": [
+          -6.1,
+          -6.9
+        ]
+      },
+      "sub": {
+        "flow": "wbs-faders-sub",
+        "dbfs": [
+          -12.7,
+          -120.0,
+          -120.0,
+          -120.0,
+          -120.0,
+          -120.0,
+          -120.0,
+          -120.0
+        ]
+      },
+      "aux": {
+        "flow": "wbs-faders-aux",
+        "dbfs": [
+          -16.1,
+          -12.0,
+          -30.1,
+          -120.0,
+          -120.0,
+          -120.0,
+          -120.0,
+          -120.0
+        ]
+      }
     },
     "error": "CH 2 EQ: M462B.12 not running (dry); CH 2 COMPRESSOR: M466.2 not running (dry); CH 3 EQ: M462B.13 not running (dry); CH 49 EQ: M462B.149 not running (dry); SUB-GROUP 1 EQ: M462B.31 not running (dry); SUB-GROUP 2 EQ: M462B.32 not running (dry); SUB-GROUP 2 COMPRESSOR: M466.32 not running (dry); SUB-GROUP 3 EQ: M462B.33 not running (dry); SUB-GROUP 3 COMPRESSOR: M466.33 not running (dry); SUB-GROUP 4 EQ: M462B.34 not running (dry); SUB-GROUP 4 COMPRESSOR: M466.34 not running (dry); SUB-GROUP 5 EQ: M462B.35 not running (dry); SUB-GROUP 5 COMPRESSOR: M466.35 not running (dry); SUB-GROUP 6 EQ: M462B.36 not running (dry); SUB-GROUP 6 COMPRESSOR: M466.36 not running (dry); SUB-GROUP 7 EQ: M462B.37 not running (dry); SUB-GROUP 7 COMPRESSOR: M466.37 not running (dry); SUB-GROUP 8 EQ: M462B.38 not running (dry); SUB-GROUP 8 COMPRESSOR: M466.38 not running (dry); CH 3: test-missing not found"
   },
@@ -247,7 +626,194 @@
       "wbs-faders-gfilt-2": [
         "0",
         "0"
+      ],
+      "wbs-faders-gcomp-2": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gfilt-3": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gcomp-3": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gfilt-4": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gcomp-4": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gfilt-5": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gcomp-5": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gfilt-6": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gcomp-6": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gfilt-7": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gcomp-7": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gfilt-8": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gcomp-8": [
+        "0",
+        "0"
       ]
+    },
+    "channels": [
+      {
+        "flow": "test-first",
+        "label": "NAME test-first",
+        "ins_label": "",
+        "dbfs": [
+          -14.0
+        ]
+      },
+      {
+        "flow": "test-high",
+        "label": "NAME test-high",
+        "ins_label": "",
+        "dbfs": [
+          -15.1
+        ]
+      },
+      {
+        "flow": "test-missing",
+        "label": "",
+        "ins_label": "",
+        "dbfs": [
+          -120.0
+        ]
+      },
+      {
+        "flow": "test-high",
+        "label": "NAME test-high",
+        "ins_label": "",
+        "dbfs": [
+          -18.1
+        ]
+      }
+    ],
+    "groups": [
+      {
+        "flow": "",
+        "label": "SUB 1",
+        "ins_label": "",
+        "dbfs": [
+          -120.0
+        ]
+      },
+      {
+        "flow": "",
+        "label": "SUB 2",
+        "ins_label": "",
+        "dbfs": [
+          -120.0
+        ]
+      },
+      {
+        "flow": "",
+        "label": "SUB 3",
+        "ins_label": "",
+        "dbfs": [
+          -120.0
+        ]
+      },
+      {
+        "flow": "",
+        "label": "SUB 4",
+        "ins_label": "",
+        "dbfs": [
+          -120.0
+        ]
+      },
+      {
+        "flow": "",
+        "label": "SUB 5",
+        "ins_label": "",
+        "dbfs": [
+          -120.0
+        ]
+      },
+      {
+        "flow": "",
+        "label": "SUB 6",
+        "ins_label": "",
+        "dbfs": [
+          -120.0
+        ]
+      },
+      {
+        "flow": "",
+        "label": "SUB 7",
+        "ins_label": "",
+        "dbfs": [
+          -120.0
+        ]
+      },
+      {
+        "flow": "",
+        "label": "SUB 8",
+        "ins_label": "",
+        "dbfs": [
+          -120.0
+        ]
+      }
+    ],
+    "buses": {
+      "master": {
+        "flow": "wbs-faders-master",
+        "dbfs": [
+          -17.0,
+          -12.7
+        ]
+      },
+      "sub": {
+        "flow": "wbs-faders-sub",
+        "dbfs": [
+          -120.0,
+          -120.0,
+          -120.0,
+          -120.0,
+          -120.0,
+          -120.0,
+          -120.0,
+          -120.0
+        ]
+      },
+      "aux": {
+        "flow": "wbs-faders-aux",
+        "dbfs": [
+          -17.6,
+          -14.0,
+          -30.1,
+          -120.0,
+          -120.0,
+          -120.0,
+          -120.0,
+          -120.0
+        ]
+      }
     },
     "error": "CH 2 EQ: M462B.12 not running (dry); CH 2 COMPRESSOR: M466.2 not running (dry); CH 3 EQ: M462B.13 not running (dry); CH 49 EQ: M462B.149 not running (dry); SUB-GROUP 1 EQ: M462B.31 not running (dry); SUB-GROUP 2 EQ: M462B.32 not running (dry); SUB-GROUP 2 COMPRESSOR: M466.32 not running (dry); SUB-GROUP 3 EQ: M462B.33 not running (dry); SUB-GROUP 3 COMPRESSOR: M466.33 not running (dry); SUB-GROUP 4 EQ: M462B.34 not running (dry); SUB-GROUP 4 COMPRESSOR: M466.34 not running (dry); SUB-GROUP 5 EQ: M462B.35 not running (dry); SUB-GROUP 5 COMPRESSOR: M466.35 not running (dry); SUB-GROUP 6 EQ: M462B.36 not running (dry); SUB-GROUP 6 COMPRESSOR: M466.36 not running (dry); SUB-GROUP 7 EQ: M462B.37 not running (dry); SUB-GROUP 7 COMPRESSOR: M466.37 not running (dry); SUB-GROUP 8 EQ: M462B.38 not running (dry); SUB-GROUP 8 COMPRESSOR: M466.38 not running (dry); CH 3: test-missing not found"
   },
@@ -323,7 +889,194 @@
       "wbs-faders-gfilt-2": [
         "0",
         "0"
+      ],
+      "wbs-faders-gcomp-2": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gfilt-3": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gcomp-3": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gfilt-4": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gcomp-4": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gfilt-5": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gcomp-5": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gfilt-6": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gcomp-6": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gfilt-7": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gcomp-7": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gfilt-8": [
+        "0",
+        "0"
+      ],
+      "wbs-faders-gcomp-8": [
+        "0",
+        "0"
       ]
+    },
+    "channels": [
+      {
+        "flow": "",
+        "label": "",
+        "ins_label": "",
+        "dbfs": [
+          -120.0
+        ]
+      },
+      {
+        "flow": "",
+        "label": "",
+        "ins_label": "",
+        "dbfs": [
+          -120.0
+        ]
+      },
+      {
+        "flow": "",
+        "label": "",
+        "ins_label": "",
+        "dbfs": [
+          -120.0
+        ]
+      },
+      {
+        "flow": "",
+        "label": "",
+        "ins_label": "",
+        "dbfs": [
+          -120.0
+        ]
+      }
+    ],
+    "groups": [
+      {
+        "flow": "",
+        "label": "SUB 1",
+        "ins_label": "",
+        "dbfs": [
+          -120.0
+        ]
+      },
+      {
+        "flow": "",
+        "label": "SUB 2",
+        "ins_label": "",
+        "dbfs": [
+          -120.0
+        ]
+      },
+      {
+        "flow": "",
+        "label": "SUB 3",
+        "ins_label": "",
+        "dbfs": [
+          -120.0
+        ]
+      },
+      {
+        "flow": "",
+        "label": "SUB 4",
+        "ins_label": "",
+        "dbfs": [
+          -120.0
+        ]
+      },
+      {
+        "flow": "",
+        "label": "SUB 5",
+        "ins_label": "",
+        "dbfs": [
+          -120.0
+        ]
+      },
+      {
+        "flow": "",
+        "label": "SUB 6",
+        "ins_label": "",
+        "dbfs": [
+          -120.0
+        ]
+      },
+      {
+        "flow": "",
+        "label": "SUB 7",
+        "ins_label": "",
+        "dbfs": [
+          -120.0
+        ]
+      },
+      {
+        "flow": "",
+        "label": "SUB 8",
+        "ins_label": "",
+        "dbfs": [
+          -120.0
+        ]
+      }
+    ],
+    "buses": {
+      "master": {
+        "flow": "wbs-faders-master",
+        "dbfs": [
+          -17.0,
+          -19.5
+        ]
+      },
+      "sub": {
+        "flow": "wbs-faders-sub",
+        "dbfs": [
+          -120.0,
+          -120.0,
+          -120.0,
+          -120.0,
+          -120.0,
+          -120.0,
+          -120.0,
+          -120.0
+        ]
+      },
+      "aux": {
+        "flow": "wbs-faders-aux",
+        "dbfs": [
+          -30.1,
+          -120.0,
+          -30.1,
+          -120.0,
+          -120.0,
+          -120.0,
+          -120.0,
+          -120.0
+        ]
+      }
     },
     "error": "SUB-GROUP 1 EQ: M462B.31 not running (dry); SUB-GROUP 2 EQ: M462B.32 not running (dry); SUB-GROUP 2 COMPRESSOR: M466.32 not running (dry); SUB-GROUP 3 EQ: M462B.33 not running (dry); SUB-GROUP 3 COMPRESSOR: M466.33 not running (dry); SUB-GROUP 4 EQ: M462B.34 not running (dry); SUB-GROUP 4 COMPRESSOR: M466.34 not running (dry); SUB-GROUP 5 EQ: M462B.35 not running (dry); SUB-GROUP 5 COMPRESSOR: M466.35 not running (dry); SUB-GROUP 6 EQ: M462B.36 not running (dry); SUB-GROUP 6 COMPRESSOR: M466.36 not running (dry); SUB-GROUP 7 EQ: M462B.37 not running (dry); SUB-GROUP 7 COMPRESSOR: M466.37 not running (dry); SUB-GROUP 8 EQ: M462B.38 not running (dry); SUB-GROUP 8 COMPRESSOR: M466.38 not running (dry)"
   }

@@ -1,13 +1,15 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
 //! The output blocks of the running worker: constant signals in, every flow that the rack writes read back and compared
-//! with `tests/golden/worker-blocks.json`, sample for sample (XTM (Ward-Beck XTM console) issue 301).
+//! with `tests/golden/worker-blocks.json`, sample for sample, with
+//! the meters and the names that GET /api/faders gives (XTM (Ward-Beck XTM console) issue 301).
 //!
 //! Why: tests/golden.rs covers the gain laws, not the worker: its inputs, returns, sends, summing outputs, talk and
 //! reopening. A change to the shape of the worker must give the same samples.
 //!
 //! How: every input carries a constant level, so each output is constant once the gain ramps have settled, whatever the
 //! size of the blocks. The worker is real time, so the test waits (up to `PATIENCE`) until the flows hold the expected
-//! samples. The ramps themselves are not compared: where a block starts depends on the clock.
+//! samples. The ramps themselves are not compared here: where a block starts depends on the clock (the unit tests of
+//! src/worker.rs check them).
 //!
 //! Its rings are in a new folder of the temporary folder, never those of a running Audio Tap. It is one test, in its own
 //! program, because the rack and its worker are one for each process.
@@ -27,7 +29,7 @@ const RATE: u32 = 48000;
 /// The samples read back from the end of each flow (50 milliseconds).
 const WINDOW: usize = 2400;
 /// The longest wait for the flows to hold the expected samples.
-const PATIENCE: Duration = Duration::from_secs(30);
+const PATIENCE: Duration = Duration::from_secs(60);
 
 /// One constant source: its flow, the level of each channel and its place on the media clock.
 struct Source {
@@ -41,7 +43,7 @@ type Sources = Arc<Mutex<Vec<Source>>>;
 /// Makes (or makes again, with another width) the source flow `identifier`.
 fn source(sources: &Sources, identifier: &str, levels: &[f64]) {
     let home = engine();
-    let flow = Arc::new(MxlFlow::new(&home.shm_base_dir(), &home.domain_id(), identifier, identifier, RATE, levels.len(), RATE as usize * RING_S, 256, "rack"));
+    let flow = Arc::new(MxlFlow::new(&home.shm_base_dir(), &home.domain_id(), identifier, &format!("NAME {identifier}"), RATE, levels.len(), RATE as usize * RING_S, 256, "rack"));
     wbs_mxl::register_flow(flow.clone());
     let mut list = sources.lock().unwrap();
     list.retain(|source| source.flow.flow_id != identifier);
@@ -77,7 +79,7 @@ fn written_flows() -> Vec<String> {
     for strip_index in [0, 1, 48] {
         flows.extend([send_flow(strip_index, 0), send_flow(strip_index, 1), insert_send_flow(strip_index)]);
     }
-    flows.extend([group_send_flow(0, 0), group_send_flow(0, 1), group_send_flow(1, 0)]);
+    flows.extend((0..8).flat_map(|group_index| [group_send_flow(group_index, 0), group_send_flow(group_index, 1)]));
     flows
 }
 
@@ -100,14 +102,22 @@ fn level_of(identifier: &str) -> Option<Value> {
     Some(Value::Array(levels))
 }
 
-/// Gives the levels of every written flow and the error line of the rack, or None while a flow still moves.
+/// Gives the flow, the names and the meters of each of `entries` (channels or sub-groups of the GET reply).
+fn meters<'a>(entries: impl Iterator<Item = &'a Value>) -> Vec<Value> {
+    entries.map(|entry| json!({"flow": entry["flow"], "label": entry["label"], "ins_label": entry["ins_label"], "dbfs": entry["dbfs"]})).collect()
+}
+
+/// Gives the levels of every written flow, the meters and the error line of the rack, or None while a flow still moves.
 fn snapshot() -> Option<Value> {
     let mut flows = Map::new();
     for identifier in written_flows() {
         let level = level_of(&identifier)?;
         flows.insert(identifier, level);
     }
-    Some(json!({"flows": flows, "error": wbs_faders::status()["error"]}))
+    let status = wbs_faders::status();
+    let channels = meters([0, 1, 2, 48].iter().map(|strip_index| &status["channels"][*strip_index]));
+    let groups = meters(status["groups"].as_array()?.iter());
+    Some(json!({"flows": flows, "channels": channels, "groups": groups, "buses": status["buses"], "error": status["error"]}))
 }
 
 /// Waits for the snapshot of one step. With `expected`, until the rack gives it; without (bless), until it stays.
@@ -130,11 +140,21 @@ fn settled(step: &str, expected: Option<&Value>) -> Value {
     panic!("step {step}: the flows never held the expected samples.\nexpected: {expected:#?}\nlast: {last:#}");
 }
 
+/// The folder of the rings of this test. It is removed when the test ends, also when a step fails.
+struct RingFolder(PathBuf);
+
+impl Drop for RingFolder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
 #[test]
 fn the_worker_writes_the_same_blocks() {
     let folder = std::env::temp_dir().join(format!("wbs-faders-worker-blocks-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).unwrap();
+    let _removal = RingFolder(folder.clone());
     std::env::set_var("WBS_SHM_BASE", folder.join("mxl"));
     std::env::set_var("WBS_LOG_FILE", folder.join("tap.log"));
     assert!(engine().shm_base_dir().starts_with(folder.to_str().unwrap()), "the rings must not be those of a running Audio Tap");
@@ -195,5 +215,4 @@ fn the_worker_writes_the_same_blocks() {
         assert_ne!(results["first"]["flows"]["wbs-faders-master"], json!(["0", "0"]), "the first step must carry sound");
         std::fs::write(&golden, serde_json::to_string_pretty(&Value::Object(results)).unwrap() + "\n").unwrap();
     }
-    let _ = std::fs::remove_dir_all(&folder);
 }
