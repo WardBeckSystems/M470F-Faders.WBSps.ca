@@ -6,7 +6,7 @@
  * `WBS_SCHEMA_BLESS=1 cargo test schema_is_current` in the Tap, then `node tools/gen-types.mjs` in the XTM.
  */
 
-/** The GET /api/faders reply. Why: the face polls it ten times a second. */
+/** The GET /api/faders reply. Why: the face polls it four times a second. */
 export interface Faders {
   /** The 128 M470F channels. */
   channels: FaderCh[];
