@@ -175,6 +175,12 @@ fn ramp(current: &mut [f64; COEFFICIENT_COUNT], targets: &[f64; COEFFICIENT_COUN
     ramp_rows
 }
 
+/// Gives `channel` with the SENSITIVITY gain, which goes from `gain_before` to `gain_after` in equal steps across the
+/// `frame_count` frames of the block. Why: a turn of SENSITIVITY must not click.
+fn ramp_sensitivity(channel: &[f64], gain_before: f64, gain_after: f64, frame_count: usize) -> Vec<f64> {
+    channel.iter().enumerate().map(|(frame_index, sample)| sample * (gain_before + (gain_after - gain_before) * (frame_index + 1) as f64 / frame_count as f64)).collect()
+}
+
 /// Takes `signal` through the inserts that are switched in: the equaliser, then the COMPRESSOR, then the INSERT point.
 /// The signal goes out on the send and comes back from the module or the ROUTER return. It stays dry if the module does
 /// not run or nothing is routed there. The width of the signal does not change.
@@ -497,7 +503,7 @@ impl Worker {
             let signal: Vec<Vec<f64>> = (0..width)
                 .map(|channel_index| {
                     let source_channel = block.get(channel_index).unwrap_or(&block[0]);
-                    source_channel.iter().enumerate().map(|(frame_index, sample)| sample * (gain_before + (gain_after - gain_before) * (frame_index + 1) as f64 / frame_count as f64)).collect()
+                    ramp_sensitivity(source_channel, gain_before, gain_after, frame_count)
                 })
                 .collect();
             let switched_in = [strip.inserts[0], strip.inserts[1], strip.point];
@@ -614,10 +620,10 @@ pub(crate) fn worker() {
     }
 }
 
-/// The unit tests of the worker: the last known name of a flow, and the place of each block.
+/// The unit tests of the worker: the last known name of a flow, the place of each block, and the gain ramps.
 #[cfg(test)]
 mod tests {
-    use super::{block_frames, keep_name, RATE};
+    use super::{block_frames, keep_name, ramp, ramp_sensitivity, COEFFICIENT_COUNT, RATE};
     use std::time::{Duration, Instant};
 
     /// Replays the auxiliary input as it was measured on the live Tap (Tap #62): blocks each 20 milliseconds, then each 60 milliseconds, the
@@ -650,6 +656,25 @@ mod tests {
             end = Some(place + frame_count as u64);
             have -= frame_count;
         }
+    }
+
+    /// A coefficient goes the same part of the way in each frame, and the next block goes on from where this one ended.
+    #[test]
+    fn a_gain_ramps_to_its_target_across_blocks() {
+        let mut current = [0.0; COEFFICIENT_COUNT];
+        let targets = [1.0; COEFFICIENT_COUNT];
+        let first = ramp(&mut current, &targets, 0.5, 2);
+        assert_eq!(first, vec![[0.5; COEFFICIENT_COUNT], [0.75; COEFFICIENT_COUNT]]);
+        assert_eq!(current, [0.75; COEFFICIENT_COUNT]);
+        let second = ramp(&mut current, &targets, 0.5, 1);
+        assert_eq!(second, vec![[0.875; COEFFICIENT_COUNT]]);
+        assert_eq!(current, [0.875; COEFFICIENT_COUNT]);
+    }
+
+    /// SENSITIVITY goes in equal steps and reaches the new gain on the last frame of the block.
+    #[test]
+    fn sensitivity_ramps_across_the_block() {
+        assert_eq!(ramp_sensitivity(&[1.0, 1.0, 1.0, -1.0], 1.0, 3.0, 4), vec![1.5, 2.0, 2.5, -3.0]);
     }
 
     /// Checks that a flow gives its name, and that an id, no name and the flow of an older pick leave the last one.
