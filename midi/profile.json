@@ -40,7 +40,8 @@
       "resources": [
         "ResourceList",
         "DeviceInfo",
-        "State"
+        "State",
+        "X-Blocks"
       ],
       "parameters": [
         {
@@ -178,6 +179,452 @@
         {
           "path": "faders/group/N/on",
           "kind": "bool"
+        }
+      ],
+      "blocks": [
+        {
+          "name": "M470F/input",
+          "label": "INPUT",
+          "role": "input",
+          "parameters": [
+            "faders/N/input"
+          ]
+        },
+        {
+          "name": "M470F/sense",
+          "label": "SENSITIVITY",
+          "role": "gain",
+          "parameters": [
+            "faders/N/sens"
+          ]
+        },
+        {
+          "name": "M470F/equaliser",
+          "label": "EQ INSERT",
+          "role": "processor",
+          "parameters": [
+            "faders/N/filt"
+          ]
+        },
+        {
+          "name": "M470F/compressor",
+          "label": "COMP INSERT",
+          "role": "processor",
+          "parameters": [
+            "faders/N/comp"
+          ]
+        },
+        {
+          "name": "M470F/insert",
+          "label": "INSERT POINT",
+          "role": "processor",
+          "parameters": [
+            "faders/N/ins"
+          ]
+        },
+        {
+          "name": "M470F/meter",
+          "label": "STRIP METER",
+          "role": "meter",
+          "parameters": []
+        },
+        {
+          "name": "M470F/fader",
+          "label": "FADER",
+          "role": "gain",
+          "parameters": [
+            "faders/N/level"
+          ]
+        },
+        {
+          "name": "M470F/on",
+          "label": "CH ON",
+          "role": "mute",
+          "parameters": [
+            "faders/N/on"
+          ]
+        },
+        {
+          "name": "M470F/solo",
+          "label": "SOLO IN PLACE",
+          "role": "mute",
+          "parameters": [
+            "faders/N/solo"
+          ]
+        },
+        {
+          "name": "M470F/pan",
+          "label": "PAN",
+          "role": "processor",
+          "parameters": [
+            "faders/N/pan"
+          ]
+        },
+        {
+          "name": "M470R/assign",
+          "label": "M1 M2 SUB KEYS",
+          "role": "switch",
+          "parameters": [
+            "faders/N/m1",
+            "faders/N/m2",
+            "faders/N/sub/N"
+          ]
+        },
+        {
+          "name": "M470R/auxiliary",
+          "label": "AUX SENDS",
+          "role": "gain",
+          "parameters": [
+            "faders/N/aux/N/level",
+            "faders/N/aux/N/on",
+            "faders/N/aux/N/pre"
+          ]
+        },
+        {
+          "name": "M470R/master_bus",
+          "label": "MASTER BUS",
+          "role": "mixer",
+          "parameters": []
+        },
+        {
+          "name": "M470R/sub_bus",
+          "label": "SUB 1-8 BUSES",
+          "role": "mixer",
+          "parameters": []
+        },
+        {
+          "name": "M470R/bus_meter",
+          "label": "BUS METERS",
+          "role": "meter",
+          "parameters": []
+        },
+        {
+          "name": "M470R/master_output",
+          "label": "MASTER OUT",
+          "role": "output",
+          "parameters": []
+        },
+        {
+          "name": "M470R/sub_output",
+          "label": "SUB OUT",
+          "role": "output",
+          "parameters": []
+        },
+        {
+          "name": "M473/input",
+          "label": "PATCHED FLOW",
+          "role": "input",
+          "parameters": []
+        },
+        {
+          "name": "M473/fold",
+          "label": "STEREO FOLD",
+          "role": "mixer",
+          "parameters": []
+        },
+        {
+          "name": "M473/equaliser",
+          "label": "EQ INSERT",
+          "role": "processor",
+          "parameters": [
+            "faders/group/N/filt"
+          ]
+        },
+        {
+          "name": "M473/compressor",
+          "label": "COMP INSERT",
+          "role": "processor",
+          "parameters": [
+            "faders/group/N/comp"
+          ]
+        },
+        {
+          "name": "M473/insert",
+          "label": "INSERT POINT",
+          "role": "processor",
+          "parameters": [
+            "faders/group/N/ins"
+          ]
+        },
+        {
+          "name": "M473/meter",
+          "label": "GROUP METER",
+          "role": "meter",
+          "parameters": []
+        },
+        {
+          "name": "M473/level",
+          "label": "SUB FADER",
+          "role": "gain",
+          "parameters": [
+            "faders/group/N/level"
+          ]
+        },
+        {
+          "name": "M473/on",
+          "label": "ON",
+          "role": "mute",
+          "parameters": [
+            "faders/group/N/on"
+          ]
+        },
+        {
+          "name": "M473/assign",
+          "label": "M1 / M2",
+          "role": "switch",
+          "parameters": [
+            "faders/group/N/m1",
+            "faders/group/N/m2"
+          ]
+        },
+        {
+          "name": "M473/auxiliary",
+          "label": "AUX SENDS",
+          "role": "gain",
+          "parameters": []
+        },
+        {
+          "name": "M479/talk",
+          "label": "INTERCOM TALK",
+          "role": "input",
+          "parameters": []
+        },
+        {
+          "name": "M479/talk_sum",
+          "label": "AUX 1-8 SUM",
+          "role": "mixer",
+          "parameters": []
+        },
+        {
+          "name": "M479/level",
+          "label": "AUX MASTER",
+          "role": "gain",
+          "parameters": [
+            "faders/aux/N/level"
+          ]
+        },
+        {
+          "name": "M479/on",
+          "label": "ON",
+          "role": "mute",
+          "parameters": [
+            "faders/aux/N/on"
+          ]
+        },
+        {
+          "name": "M479/meter",
+          "label": "AUX METERS",
+          "role": "meter",
+          "parameters": []
+        },
+        {
+          "name": "M479/output",
+          "label": "AUX OUT",
+          "role": "output",
+          "parameters": []
+        },
+        {
+          "name": "M470G/master",
+          "label": "GCA FADER / ON",
+          "role": "control",
+          "parameters": []
+        }
+      ],
+      "connections": [
+        {
+          "source": "M470F/input",
+          "destination": "M470F/sense",
+          "control": false
+        },
+        {
+          "source": "M470F/sense",
+          "destination": "M470F/equaliser",
+          "control": false
+        },
+        {
+          "source": "M470F/equaliser",
+          "destination": "M470F/compressor",
+          "control": false
+        },
+        {
+          "source": "M470F/compressor",
+          "destination": "M470F/insert",
+          "control": false
+        },
+        {
+          "source": "M470F/insert",
+          "destination": "M470F/fader",
+          "control": false
+        },
+        {
+          "source": "M470F/fader",
+          "destination": "M470F/on",
+          "control": false
+        },
+        {
+          "source": "M470F/on",
+          "destination": "M470F/solo",
+          "control": false
+        },
+        {
+          "source": "M470F/solo",
+          "destination": "M470F/pan",
+          "control": false
+        },
+        {
+          "source": "M470F/pan",
+          "destination": "M470R/assign",
+          "control": false
+        },
+        {
+          "source": "M470F/insert",
+          "destination": "M470F/meter",
+          "control": false
+        },
+        {
+          "source": "M470F/insert",
+          "destination": "M470R/auxiliary",
+          "control": false
+        },
+        {
+          "source": "M470F/fader",
+          "destination": "M470R/auxiliary",
+          "control": true
+        },
+        {
+          "source": "M470R/assign",
+          "destination": "M470R/master_bus",
+          "control": false
+        },
+        {
+          "source": "M470R/assign",
+          "destination": "M470R/sub_bus",
+          "control": false
+        },
+        {
+          "source": "M470R/auxiliary",
+          "destination": "M479/talk_sum",
+          "control": false
+        },
+        {
+          "source": "M470R/master_bus",
+          "destination": "M470R/master_output",
+          "control": false
+        },
+        {
+          "source": "M470R/sub_bus",
+          "destination": "M470R/sub_output",
+          "control": false
+        },
+        {
+          "source": "M470R/sub_bus",
+          "destination": "M473/fold",
+          "control": false
+        },
+        {
+          "source": "M470R/master_bus",
+          "destination": "M470R/bus_meter",
+          "control": false
+        },
+        {
+          "source": "M470R/sub_bus",
+          "destination": "M470R/bus_meter",
+          "control": false
+        },
+        {
+          "source": "M473/input",
+          "destination": "M473/fold",
+          "control": false
+        },
+        {
+          "source": "M473/fold",
+          "destination": "M473/equaliser",
+          "control": false
+        },
+        {
+          "source": "M473/equaliser",
+          "destination": "M473/compressor",
+          "control": false
+        },
+        {
+          "source": "M473/compressor",
+          "destination": "M473/insert",
+          "control": false
+        },
+        {
+          "source": "M473/insert",
+          "destination": "M473/level",
+          "control": false
+        },
+        {
+          "source": "M473/level",
+          "destination": "M473/on",
+          "control": false
+        },
+        {
+          "source": "M473/on",
+          "destination": "M473/assign",
+          "control": false
+        },
+        {
+          "source": "M473/assign",
+          "destination": "M470R/master_bus",
+          "control": false
+        },
+        {
+          "source": "M473/input",
+          "destination": "M473/meter",
+          "control": false
+        },
+        {
+          "source": "M473/fold",
+          "destination": "M473/meter",
+          "control": false
+        },
+        {
+          "source": "M473/insert",
+          "destination": "M473/auxiliary",
+          "control": false
+        },
+        {
+          "source": "M473/level",
+          "destination": "M473/auxiliary",
+          "control": true
+        },
+        {
+          "source": "M473/auxiliary",
+          "destination": "M479/talk_sum",
+          "control": false
+        },
+        {
+          "source": "M479/talk",
+          "destination": "M479/talk_sum",
+          "control": false
+        },
+        {
+          "source": "M479/talk_sum",
+          "destination": "M479/level",
+          "control": false
+        },
+        {
+          "source": "M479/level",
+          "destination": "M479/on",
+          "control": false
+        },
+        {
+          "source": "M479/on",
+          "destination": "M479/output",
+          "control": false
+        },
+        {
+          "source": "M479/on",
+          "destination": "M479/meter",
+          "control": false
+        },
+        {
+          "source": "M470G/master",
+          "destination": "M470F/fader",
+          "control": true
         }
       ]
     }

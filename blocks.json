@@ -1,0 +1,498 @@
+{
+ "format": 1,
+ "devices": [
+  {
+   "device": "M470F",
+   "title": "Fader Module (128 channels)",
+   "plugin": "faders",
+   "source": [
+    "rust/src/worker.rs",
+    "rust/src/lib.rs",
+    "rust/src/mix.rs",
+    "rust/src/inserts.rs"
+   ],
+   "blocks": [
+    {
+     "id": "input",
+     "label": "INPUT",
+     "role": "input",
+     "does": "One mono channel per strip; a strip with no flow is skipped",
+     "parameters": [
+      "faders/N/input"
+     ]
+    },
+    {
+     "id": "sense",
+     "label": "SENSITIVITY",
+     "role": "gain",
+     "does": "Trim -20 to +20 dB, ramped across the block",
+     "parameters": [
+      "faders/N/sens"
+     ]
+    },
+    {
+     "id": "equaliser",
+     "label": "EQ INSERT",
+     "role": "processor",
+     "does": "Sends to the rack equaliser and takes its return; dry while the return does not run",
+     "parameters": [
+      "faders/N/filt"
+     ]
+    },
+    {
+     "id": "compressor",
+     "label": "COMP INSERT",
+     "role": "processor",
+     "does": "Sends to the rack compressor and takes its return; dry while the return does not run",
+     "parameters": [
+      "faders/N/comp"
+     ]
+    },
+    {
+     "id": "insert",
+     "label": "INSERT POINT",
+     "role": "processor",
+     "does": "Send and return through the router, after the compressor, before the fader",
+     "parameters": [
+      "faders/N/ins"
+     ]
+    },
+    {
+     "id": "meter",
+     "label": "STRIP METER",
+     "role": "meter",
+     "does": "Peak after the inserts at fader x CH ON x GCA gain (before PAN, not changed by SOLO)"
+    },
+    {
+     "id": "fader",
+     "label": "FADER",
+     "role": "gain",
+     "does": "-80 (off) to +15 dB, times the GCA master",
+     "parameters": [
+      "faders/N/level"
+     ]
+    },
+    {
+     "id": "on",
+     "label": "CH ON",
+     "role": "mute",
+     "does": "Off silences MASTER, SUB and every auxiliary send",
+     "parameters": [
+      "faders/N/on"
+     ]
+    },
+    {
+     "id": "solo",
+     "label": "SOLO IN PLACE",
+     "role": "mute",
+     "does": "While any strip is soloed, the others leave MASTER and SUB; auxiliary sends stay",
+     "parameters": [
+      "faders/N/solo"
+     ]
+    },
+    {
+     "id": "pan",
+     "label": "PAN",
+     "role": "processor",
+     "does": "Constant power: left cos, right sin of (pan + 1) x 45 degrees",
+     "parameters": [
+      "faders/N/pan"
+     ]
+    }
+   ],
+   "connections": [
+    [
+     "input",
+     "sense"
+    ],
+    [
+     "sense",
+     "equaliser"
+    ],
+    [
+     "equaliser",
+     "compressor"
+    ],
+    [
+     "compressor",
+     "insert"
+    ],
+    [
+     "insert",
+     "fader"
+    ],
+    [
+     "fader",
+     "on"
+    ],
+    [
+     "on",
+     "solo"
+    ],
+    [
+     "solo",
+     "pan"
+    ],
+    [
+     "pan",
+     "M470R:assign"
+    ],
+    [
+     "insert",
+     "meter"
+    ],
+    [
+     "insert",
+     "M470R:auxiliary"
+    ],
+    [
+     "fader",
+     "M470R:auxiliary",
+     "control"
+    ]
+   ]
+  },
+  {
+   "device": "M470R",
+   "title": "Assignment Module (also the M460 face for channels 57-128)",
+   "plugin": "faders",
+   "source": [
+    "rust/src/lib.rs",
+    "rust/src/mix.rs",
+    "rust/src/worker.rs"
+   ],
+   "blocks": [
+    {
+     "id": "assign",
+     "label": "M1 M2 SUB KEYS",
+     "role": "switch",
+     "does": "M1 takes the left share, M2 the right; odd SUB the left, even SUB the right; every gain ramps with a 10 ms time constant",
+     "parameters": [
+      "faders/N/m1",
+      "faders/N/m2",
+      "faders/N/sub/N"
+     ]
+    },
+    {
+     "id": "auxiliary",
+     "label": "AUX SENDS",
+     "role": "gain",
+     "does": "Mono send -60 (off) to +10 dB, before or after the fader; only AUX 1 to 4 are mixed",
+     "parameters": [
+      "faders/N/aux/N/level",
+      "faders/N/aux/N/on",
+      "faders/N/aux/N/pre"
+     ]
+    },
+    {
+     "id": "master_bus",
+     "label": "MASTER BUS",
+     "role": "mixer",
+     "does": "Stereo sum of the strips and sub-groups"
+    },
+    {
+     "id": "sub_bus",
+     "label": "SUB 1-8 BUSES",
+     "role": "mixer",
+     "does": "Eight mono sums of the strips"
+    },
+    {
+     "id": "bus_meter",
+     "label": "BUS METERS",
+     "role": "meter",
+     "does": "Peak of MASTER, SUB and AUX"
+    },
+    {
+     "id": "master_output",
+     "label": "MASTER OUT",
+     "role": "output",
+     "does": "Flow wbs-faders-master, 2 channels"
+    },
+    {
+     "id": "sub_output",
+     "label": "SUB OUT",
+     "role": "output",
+     "does": "Flow wbs-faders-sub (8 channels), and one flow per SUB while a strip is routed to it"
+    }
+   ],
+   "connections": [
+    [
+     "assign",
+     "master_bus"
+    ],
+    [
+     "assign",
+     "sub_bus"
+    ],
+    [
+     "auxiliary",
+     "M479:talk_sum"
+    ],
+    [
+     "master_bus",
+     "master_output"
+    ],
+    [
+     "sub_bus",
+     "sub_output"
+    ],
+    [
+     "sub_bus",
+     "M473:fold"
+    ],
+    [
+     "master_bus",
+     "bus_meter"
+    ],
+    [
+     "sub_bus",
+     "bus_meter"
+    ]
+   ]
+  },
+  {
+   "device": "M473",
+   "title": "Submaster Module",
+   "plugin": "faders",
+   "source": [
+    "rust/src/worker.rs",
+    "rust/src/mix.rs",
+    "rust/src/lib.rs"
+   ],
+   "blocks": [
+    {
+     "id": "input",
+     "label": "PATCHED FLOW",
+     "role": "input",
+     "does": "Optional flow added beside SUB n, 1 to many channels"
+    },
+    {
+     "id": "fold",
+     "label": "STEREO FOLD",
+     "role": "mixer",
+     "does": "Folds the flow to stereo (centre and surrounds at -3 dB) and adds SUB n to both sides"
+    },
+    {
+     "id": "equaliser",
+     "label": "EQ INSERT",
+     "role": "processor",
+     "does": "Rack equaliser on the stereo fold; dry while the return does not run",
+     "parameters": [
+      "faders/group/N/filt"
+     ]
+    },
+    {
+     "id": "compressor",
+     "label": "COMP INSERT",
+     "role": "processor",
+     "does": "Rack compressor; dry while the return does not run",
+     "parameters": [
+      "faders/group/N/comp"
+     ]
+    },
+    {
+     "id": "insert",
+     "label": "INSERT POINT",
+     "role": "processor",
+     "does": "Send and return through the router",
+     "parameters": [
+      "faders/group/N/ins"
+     ]
+    },
+    {
+     "id": "meter",
+     "label": "GROUP METER",
+     "role": "meter",
+     "does": "Peak before the inserts at the group gain; with a patched flow it reads that flow only"
+    },
+    {
+     "id": "level",
+     "label": "SUB FADER",
+     "role": "gain",
+     "does": "-80 (off) to +15 dB; ramp with a 10 ms time constant",
+     "parameters": [
+      "faders/group/N/level"
+     ]
+    },
+    {
+     "id": "on",
+     "label": "ON",
+     "role": "mute",
+     "does": "Off silences the masters and every auxiliary send",
+     "parameters": [
+      "faders/group/N/on"
+     ]
+    },
+    {
+     "id": "assign",
+     "label": "M1 / M2",
+     "role": "switch",
+     "does": "Left to MASTER 1, right to MASTER 2, no pan",
+     "parameters": [
+      "faders/group/N/m1",
+      "faders/group/N/m2"
+     ]
+    },
+    {
+     "id": "auxiliary",
+     "label": "AUX SENDS",
+     "role": "gain",
+     "does": "Mono send before or after the level; only AUX 1 to 4 are mixed"
+    }
+   ],
+   "connections": [
+    [
+     "input",
+     "fold"
+    ],
+    [
+     "fold",
+     "equaliser"
+    ],
+    [
+     "equaliser",
+     "compressor"
+    ],
+    [
+     "compressor",
+     "insert"
+    ],
+    [
+     "insert",
+     "level"
+    ],
+    [
+     "level",
+     "on"
+    ],
+    [
+     "on",
+     "assign"
+    ],
+    [
+     "assign",
+     "M470R:master_bus"
+    ],
+    [
+     "input",
+     "meter"
+    ],
+    [
+     "fold",
+     "meter"
+    ],
+    [
+     "insert",
+     "auxiliary"
+    ],
+    [
+     "level",
+     "auxiliary",
+     "control"
+    ],
+    [
+     "auxiliary",
+     "M479:talk_sum"
+    ]
+   ]
+  },
+  {
+   "device": "M479",
+   "title": "AUX Summing Module",
+   "plugin": "faders",
+   "source": [
+    "rust/src/worker.rs",
+    "rust/src/lib.rs"
+   ],
+   "blocks": [
+    {
+     "id": "talk",
+     "label": "INTERCOM TALK",
+     "role": "input",
+     "does": "Flows wbs-coms-aux1 to 4"
+    },
+    {
+     "id": "talk_sum",
+     "label": "AUX 1-8 SUM",
+     "role": "mixer",
+     "does": "Sum of the sends; the talk is added into AUX 1 to 4"
+    },
+    {
+     "id": "level",
+     "label": "AUX MASTER",
+     "role": "gain",
+     "does": "-60 (off) to +10 dB, ramp with a 10 ms time constant; applied to AUX 1 to 4 only",
+     "parameters": [
+      "faders/aux/N/level"
+     ]
+    },
+    {
+     "id": "on",
+     "label": "ON",
+     "role": "mute",
+     "does": "Silences the auxiliary",
+     "parameters": [
+      "faders/aux/N/on"
+     ]
+    },
+    {
+     "id": "meter",
+     "label": "AUX METERS",
+     "role": "meter",
+     "does": "Peak of each auxiliary after its master"
+    },
+    {
+     "id": "output",
+     "label": "AUX OUT",
+     "role": "output",
+     "does": "Flow wbs-faders-aux (8 channels), and one flow per auxiliary while it has a send"
+    }
+   ],
+   "connections": [
+    [
+     "talk",
+     "talk_sum"
+    ],
+    [
+     "talk_sum",
+     "level"
+    ],
+    [
+     "level",
+     "on"
+    ],
+    [
+     "on",
+     "output"
+    ],
+    [
+     "on",
+     "meter"
+    ]
+   ]
+  },
+  {
+   "device": "M470G",
+   "title": "GCA Master Module (eight)",
+   "plugin": "faders",
+   "source": [
+    "rust/src/lib.rs"
+   ],
+   "blocks": [
+    {
+     "id": "master",
+     "label": "GCA FADER / ON",
+     "role": "control",
+     "does": "Gain -80 (off) to +15 dB or off, multiplied onto the fader of each assigned channel; pre-fader sends do not follow; no audio passes through"
+    }
+   ],
+   "connections": [
+    [
+     "master",
+     "M470F:fader",
+     "control"
+    ]
+   ]
+  }
+ ]
+}

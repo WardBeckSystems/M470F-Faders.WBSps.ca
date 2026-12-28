@@ -1,5 +1,126 @@
 # FADERS: the faders, the routing and the sub-groups of the console
 
+<!-- made:blocks -->
+## Block diagrams
+
+Solid lines: audio or data. Dotted lines: side chain or control. What each block does: [BLOCKS.md](BLOCKS.md).
+
+### M470F Fader Module (128 channels)
+
+```mermaid
+flowchart LR
+    M470F__input(["INPUT"])
+    M470F__sense[/"SENSITIVITY"\]
+    M470F__equaliser["EQ INSERT"]
+    M470F__compressor["COMP INSERT"]
+    M470F__insert["INSERT POINT"]
+    M470F__meter>"STRIP METER"]
+    M470F__fader[/"FADER"\]
+    M470F__on["CH ON"]
+    M470F__solo["SOLO IN PLACE"]
+    M470F__pan["PAN"]
+    M470F__input --> M470F__sense
+    M470F__sense --> M470F__equaliser
+    M470F__equaliser --> M470F__compressor
+    M470F__compressor --> M470F__insert
+    M470F__insert --> M470F__fader
+    M470F__fader --> M470F__on
+    M470F__on --> M470F__solo
+    M470F__solo --> M470F__pan
+    M470F__pan --> M470R__assign
+    M470F__insert --> M470F__meter
+    M470F__insert --> M470R__auxiliary
+    M470F__fader -.-> M470R__auxiliary
+    M470R__assign["M470R · M1 M2 SUB KEYS"]:::outside
+    M470R__auxiliary["M470R · AUX SENDS"]:::outside
+    classDef outside stroke-dasharray: 4 4
+```
+
+### M470R Assignment Module (also the M460 face for channels 57-128)
+
+```mermaid
+flowchart LR
+    M470R__assign{{"M1 M2 SUB KEYS"}}
+    M470R__auxiliary[/"AUX SENDS"\]
+    M470R__master_bus(("MASTER BUS"))
+    M470R__sub_bus(("SUB 1-8 BUSES"))
+    M470R__bus_meter>"BUS METERS"]
+    M470R__master_output(["MASTER OUT"])
+    M470R__sub_output(["SUB OUT"])
+    M470R__assign --> M470R__master_bus
+    M470R__assign --> M470R__sub_bus
+    M470R__auxiliary --> M479__talk_sum
+    M470R__master_bus --> M470R__master_output
+    M470R__sub_bus --> M470R__sub_output
+    M470R__sub_bus --> M473__fold
+    M470R__master_bus --> M470R__bus_meter
+    M470R__sub_bus --> M470R__bus_meter
+    M479__talk_sum["M479 · AUX 1-8 SUM"]:::outside
+    M473__fold["M473 · STEREO FOLD"]:::outside
+    classDef outside stroke-dasharray: 4 4
+```
+
+### M473 Submaster Module
+
+```mermaid
+flowchart LR
+    M473__input(["PATCHED FLOW"])
+    M473__fold(("STEREO FOLD"))
+    M473__equaliser["EQ INSERT"]
+    M473__compressor["COMP INSERT"]
+    M473__insert["INSERT POINT"]
+    M473__meter>"GROUP METER"]
+    M473__level[/"SUB FADER"\]
+    M473__on["ON"]
+    M473__assign{{"M1 / M2"}}
+    M473__auxiliary[/"AUX SENDS"\]
+    M473__input --> M473__fold
+    M473__fold --> M473__equaliser
+    M473__equaliser --> M473__compressor
+    M473__compressor --> M473__insert
+    M473__insert --> M473__level
+    M473__level --> M473__on
+    M473__on --> M473__assign
+    M473__assign --> M470R__master_bus
+    M473__input --> M473__meter
+    M473__fold --> M473__meter
+    M473__insert --> M473__auxiliary
+    M473__level -.-> M473__auxiliary
+    M473__auxiliary --> M479__talk_sum
+    M470R__master_bus["M470R · MASTER BUS"]:::outside
+    M479__talk_sum["M479 · AUX 1-8 SUM"]:::outside
+    classDef outside stroke-dasharray: 4 4
+```
+
+### M479 AUX Summing Module
+
+```mermaid
+flowchart LR
+    M479__talk(["INTERCOM TALK"])
+    M479__talk_sum(("AUX 1-8 SUM"))
+    M479__level[/"AUX MASTER"\]
+    M479__on["ON"]
+    M479__meter>"AUX METERS"]
+    M479__output(["AUX OUT"])
+    M479__talk --> M479__talk_sum
+    M479__talk_sum --> M479__level
+    M479__level --> M479__on
+    M479__on --> M479__output
+    M479__on --> M479__meter
+```
+
+### M470G GCA Master Module (eight)
+
+```mermaid
+flowchart LR
+    M470G__master[["GCA FADER / ON"]]
+    M470G__master -.-> M470F__fader
+    M470F__fader["M470F · FADER"]:::outside
+    classDef outside stroke-dasharray: 4 4
+```
+
+<!-- /made:blocks -->
+
 <!-- made:top -->
 | Module | What it does | Live module | Archive document | Core code |
 |---|---|---|---|---|
