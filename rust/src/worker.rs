@@ -644,7 +644,7 @@ pub(crate) fn worker() {
 /// The unit tests of the worker: the last known name of a flow, the place of each block, and one pass, sample by sample.
 #[cfg(test)]
 mod tests {
-    use super::{block_frames, keep_name, run_inserts, Input, Worker, INSERT_SLOTS, RATE};
+    use super::{block_frames, keep_name, ramp_rows, run_inserts, Input, Worker, COEFFICIENT_COUNT, INSERT_SLOTS, RATE};
     use crate::{rack, sensitivity_to_gain, REVISION};
     use std::sync::atomic::Ordering;
     use std::sync::Arc;
@@ -719,6 +719,19 @@ mod tests {
             }
         }
         lock(rack()).strips[0] = crate::Strip::new();
+    }
+
+    /// A coefficient goes the same part of the way in each frame, and the next block goes on from where this one ended.
+    #[test]
+    fn a_gain_ramps_to_its_target_across_blocks() {
+        let mut current = [0.0; COEFFICIENT_COUNT];
+        let targets = [1.0; COEFFICIENT_COUNT];
+        let first = ramp_rows(&mut current, &targets, 0.5, 2);
+        assert_eq!(first, vec![[0.5; COEFFICIENT_COUNT], [0.75; COEFFICIENT_COUNT]]);
+        assert_eq!(current, [0.75; COEFFICIENT_COUNT]);
+        let second = ramp_rows(&mut current, &targets, 0.5, 1);
+        assert_eq!(second, vec![[0.875; COEFFICIENT_COUNT]]);
+        assert_eq!(current, [0.875; COEFFICIENT_COUNT]);
     }
 
     /// A running return replaces the signal, at the width of the signal; a slot that is out, or has no send, leaves it.
