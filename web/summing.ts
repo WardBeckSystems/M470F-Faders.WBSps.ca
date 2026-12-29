@@ -76,7 +76,7 @@ export function m473Html(groupNumber: number): string {
       <div class="mf-auxes sg-auxes"><span class="sg-aux-hd">AUX</span>${auxiliaryHtml}</div>
       <!-- 2026-12-19: CH ON top left, INSERT beside it (user: "the ch on button needs to be top left and insert moves over") -->
       <div class="mf-foot-keys sg-top">
-        <div class="sg-on"><button type="button" class="wr-chon mf-on${group.on ? ' lit' : ''}" data-mf-key="on" aria-pressed="${group.on}" aria-label="ON, group ${groupNumber}" title="${faders.online ? `ON: group ${groupNumber} on or off` : NO_TAP_WHY}"${faders.online ? '' : ' aria-disabled="true"'}><span>ON</span></button></div>
+        <div class="sg-on"><button type="button" class="wr-chon mf-on${group.on ? ' lit' : ''}" data-mf-key="on" aria-pressed="${escapeMarkup(group.on)}" aria-label="ON, group ${groupNumber}" title="${faders.online ? `ON: group ${groupNumber} on or off` : NO_TAP_WHY}"${faders.online ? '' : ' aria-disabled="true"'}><span>ON</span></button></div>
         ${insKey(group, `INS SG ${groupNumber}`)}
       </div>
       ${pick(group)}

@@ -32,13 +32,13 @@ export const gcaName = (amplifierNumber: number) => gcaNames.text[String(amplifi
 export function m470gHtml(amplifierNumber: number): string {
   const amplifier = faders.gca(amplifierNumber);
   const strips = amplifier.strips.length
-    ? amplifier.strips.map((stripNumber) => `<button type="button" class="wbs-key gca-ch active" data-gca-off="${stripNumber}" title="${escapeMarkup(`${chName(stripNumber)} is on ${gcaName(amplifierNumber)}: push to take it off`)}">${stripNumber}</button>`).join('')
+    ? amplifier.strips.map((stripNumber) => `<button type="button" class="wbs-key gca-ch active" data-gca-off="${escapeMarkup(stripNumber)}" title="${escapeMarkup(`${chName(stripNumber)} is on ${gcaName(amplifierNumber)}: push to take it off`)}">${escapeMarkup(stripNumber)}</button>`).join('')
     : '<span class="gca-none">NO CHANNELS</span>';
   return `<section class="wbs-mod mf-mod sg-mod gca-mod${faders.online ? '' : ' ir-idle'}" data-gca-mod="${amplifierNumber}" aria-label="${escapeMarkup(`M470G GCA ${amplifierNumber}`)}">
     <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M470G</span></div>
     <div class="mf-page gca-page">
       <div class="mf-foot-keys sg-top">
-        <button type="button" class="wr-chon mf-on${amplifier.on ? ' lit' : ''}" data-gca-key="on" aria-pressed="${amplifier.on}" title="ON: off mutes every strip on this GCA"${faders.online ? '' : ' disabled'}><span>ON</span></button>
+        <button type="button" class="wr-chon mf-on${amplifier.on ? ' lit' : ''}" data-gca-key="on" aria-pressed="${escapeMarkup(amplifier.on)}" title="ON: off mutes every strip on this GCA"${faders.online ? '' : ' disabled'}><span>ON</span></button>
       </div>
       <div class="gca-chs" title="The strips on this GCA (the GCA key of each M470F / M470R)">${strips}</div>
       <div class="mf-fm gca-fm">

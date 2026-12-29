@@ -14,7 +14,7 @@ export const decibelsText = (value: number, off: number) => (value <= off ? 'OFF
 
 /** Gives a square lamp key. Why: SOLO uses it. */
 export const key = (attributes: string, lit: boolean, colour: string, label: string, title: string) =>
-  `<button type="button" class="mf-key ir-led ir-led-sq ir-led-${colour}${lit ? ' lit' : ''}" ${attributes} aria-pressed="${lit}" title="${escapeMarkup(title)}"${faders.online ? '' : ' disabled'}><b>${label}</b></button>`;
+  `<button type="button" class="mf-key ir-led ir-led-sq ir-led-${colour}${lit ? ' lit' : ''}" ${attributes} aria-pressed="${escapeMarkup(lit)}" title="${escapeMarkup(title)}"${faders.online ? '' : ' disabled'}><b>${label}</b></button>`;
 
 /** Gives a wink key with its name on the lens, in place of a lamp key (user, 2026-12-10: "all these switches need to
  *  be winky"): Insert, microphone, ON and PRE / PST of each auxiliary. The name is printed on the shutter, and is bright when it opens. */
@@ -32,6 +32,6 @@ export const winkKey = (attributes: string, lit: boolean, colour: 'red' | 'green
  * left, even on the right. The two halves of the shutter open to the left and the right, with yellow below them.
  */
 export const wink = (attributes: string, lit: boolean, title: string, red: boolean | 'green' = false) =>
-  `<button type="button" class="mf-wink${red === 'green' ? ' mf-wink-green' : red ? ' mf-wink-red' : ''}${lit ? ' lit' : ''}" ${attributes} aria-pressed="${lit}" title="${escapeMarkup(title)}"${faders.online ? '' : ' disabled'}><span class="mf-lens"></span></button>`;
+  `<button type="button" class="mf-wink${red === 'green' ? ' mf-wink-green' : red ? ' mf-wink-red' : ''}${lit ? ' lit' : ''}" ${attributes} aria-pressed="${escapeMarkup(lit)}" title="${escapeMarkup(title)}"${faders.online ? '' : ' disabled'}><span class="mf-lens"></span></button>`;
 /** Gives a row of two wink keys with their printed names on the left and the right. */
 export const winkRow = (leftSilk: string, firstKey: string, secondKey: string, rightSilk: string) => `<span class="mf-silk">${leftSilk}</span>${firstKey}${secondKey}<span class="mf-silk">${rightSilk}</span>`;
