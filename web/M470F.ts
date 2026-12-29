@@ -45,7 +45,7 @@ export { names, tapeStack, setTapeStack, stackSource, STACK_MAXIMUM as STACK_MAX
 /** Gives an Elma knob with its range input and its label. Why: PAN, PUSH and PICK use the same knob. */
 const knob = (channel: FaderCh, key: string, value: number, minimum: number, maximum: number, rot: number, label: string, title: string) =>
   `<div class="mf-pan-col"><div class="wr-pan mf-pan" style="--rot:${rot}deg">${key === 'pan' ? PAN_LAW : key === 'push' ? PUSH_LAW : key === 'pull' ? PICK_LAW : ''}${ELMA_GAIN}
-      <input type="range" class="wr-mix-pan" data-mf="${key}"${key === 'pan' ? ' data-detents="0"' : ''} min="${minimum}" max="${maximum}" step="0.05" value="${value}" aria-label="${escapeMarkup(`${channel.ch} ${label}`)}" title="${escapeMarkup(title)}"${faders.online ? '' : ' disabled'}></div>
+      <input type="range" class="wr-mix-pan" data-mf="${key}"${key === 'pan' ? ' data-detents="0"' : ''} min="${minimum}" max="${maximum}" step="0.05" value="${escapeMarkup(value)}" aria-label="${escapeMarkup(`${channel.ch} ${label}`)}" title="${escapeMarkup(title)}"${faders.online ? '' : ' disabled'}></div>
     <span class="mf-lbl">${label}</span></div>`;
 
 /** Gives the position of the cap for a level (faders.ts faderPos). */
@@ -139,7 +139,7 @@ function pick(channel: FaderCh, columns = 8): string {
   const lost = lostSource(channel.flow, channel.label, columns);
   const name = channel.stereo ? `ST ${channel.ch}` : channelName(channel.ch);
   const title = faders.online ? lost.title && ` title="${escapeMarkup(lost.title)}"` : ` disabled title="${NO_TAP_WHY}"`;
-  return `<select class="ir-rx-pick mf-pick"${attribute} data-mf-ch="${channel.ch}" data-dm-cols="${columns}" data-dm-rows="2"${columns === 4 ? ' data-dm-split="chars"' : ''} aria-label="${escapeMarkup(`${name} source`)}"${title}><option value="">${faders.online ? `${name} —` : 'no TAP'}</option>${lost.option}${options}</select>`;
+  return `<select class="ir-rx-pick mf-pick"${attribute} data-mf-ch="${channel.ch}" data-dm-cols="${columns}" data-dm-rows="2"${columns === 4 ? ' data-dm-split="chars"' : ''} aria-label="${escapeMarkup(`${name} source`)}"${title}><option value="">${faders.online ? `${escapeMarkup(name)} —` : 'no TAP'}</option>${lost.option}${options}</select>`;
 }
 
 /** Gives the meter of the channel (strip-meter.ts): the bars of the AMS-81, one bar for each channel (stereo: two), or
@@ -154,7 +154,7 @@ export const NO_TAP_WHY = 'Start the Ward-Beck Audio Tap: it does the mixing';
  * all `"CH ON"`); without the TAP it is aria-disabled, not disabled, so Tab still reaches it and its title says why
  * (index.ts ignores the press).
  */
-const channelOn = (channel: FaderCh) => `<button type="button" class="wr-chon${channel.on ? ' lit' : ''}" data-mf-key="on" aria-pressed="${channel.on}" aria-label="CH ON, channel ${channel.ch}" title="${faders.online ? `CH ON: channel ${channel.ch} on or off` : NO_TAP_WHY}"${faders.online ? '' : ' aria-disabled="true"'}><span>CH ON</span></button>`;
+const channelOn = (channel: FaderCh) => `<button type="button" class="wr-chon${channel.on ? ' lit' : ''}" data-mf-key="on" aria-pressed="${escapeMarkup(channel.on)}" aria-label="CH ON, channel ${channel.ch}" title="${faders.online ? `CH ON: channel ${channel.ch} on or off` : NO_TAP_WHY}"${faders.online ? '' : ' aria-disabled="true"'}><span>CH ON</span></button>`;
 
 /** Gives the FADER page: the input selector, channel ON, SOLO, PAN · PUSH · PICK, the fader and the meter. */
 function faderPage(channel: FaderCh): string {
@@ -286,7 +286,7 @@ export function faderModuleHtml(channelNumber: number, route: boolean): string {
     <!-- GCA (user, 2026-12-13: "we need 2 more buttons on the console... GCA,,,, this is assigning it to a GCA"): the
          assign steps the strip through GCA 1 … 8 and off (lit while on one); GCAS opens the M470G rack (SUMMING ▸ GCA) -->
     <div class="mf-foot-keys mf-foot-gca">
-      <button type="button" class="mf-turn mf-gca${channel.gca ? ' lit' : ''}" data-mf-key="gca" aria-pressed="${!!channel.gca}" title="${channel.gca ? `On GCA ${channel.gca}: push for the next GCA (after 8: none)` : 'GCA: push to put this strip on GCA 1, again for the next'}"${faders.online ? '' : ' disabled'}>${channel.gca ? `GCA ${channel.gca}` : 'GCA –'}</button>
+      <button type="button" class="mf-turn mf-gca${channel.gca ? ' lit' : ''}" data-mf-key="gca" aria-pressed="${!!channel.gca}" title="${channel.gca ? `On GCA ${escapeMarkup(channel.gca)}: push for the next GCA (after 8: none)` : 'GCA: push to put this strip on GCA 1, again for the next'}"${faders.online ? '' : ' disabled'}>${channel.gca ? `GCA ${escapeMarkup(channel.gca)}` : 'GCA –'}</button>
       <button type="button" class="mf-turn" data-mf-key="gcas" title="GCAS: the eight M470G GCA masters (SUMMING ▸ GCA)">GCAS</button>
     </div>
     </div>
