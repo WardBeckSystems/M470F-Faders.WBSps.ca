@@ -11,6 +11,7 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use wbs_mxl::{engine, MxlFlow};
+use wbs_rackio::block_loop::{self, BlockWorker, Every, Seen};
 use wbs_rackio::pace::{loud64, Pace, MIXER_REST};
 use wbs_rackio::{lock, peaks, Reader, MAX_BLOCK, MAX_CHANNELS, RING_S};
 
@@ -174,16 +175,16 @@ struct Block {
 
 /// What the worker thread keeps from one pass to the next.
 ///
-/// Why: `pass` does one block and comes back, so a test can drive the mix one pass at a time.
+/// Why: `pass` (wbs_rackio `BlockWorker`) does one block and comes back, so a test can drive the mix one pass at a time.
 struct Worker {
-    seen_revision: u64,
+    seen_revision: Seen,
     inputs: Vec<Input>,
     /// The returns of the inserts (equaliser, COMPRESSOR, INSERT): `INSERT_SLOTS` in a row for each strip, then for each
     /// sub-group, so the return of slot `slot` of strip `strip` is at strip * INSERT_SLOTS + slot, and that of sub-group
     /// `group` at (STRIPS + group) * INSERT_SLOTS + slot. The flow is "" while the insert is out.
     returns: Vec<Input>,
-    /// The last try to open the inputs and the returns that are not open.
-    tries: Instant,
+    /// Opens the inputs and the returns that are not open, at most once a second.
+    tries: Every,
     lead: wbs_rackio::lead::Lead,
     /// The place of each block in the outputs, on the TAI (International Atomic Time) media clock. Why: every output, send and summing output of
     /// the bucket gets the block at the same place, and no place goes back (Tap #62).
@@ -195,8 +196,8 @@ struct Worker {
     /// the auxiliary busses from the matrix"). The auxiliary 1 … 4 crosspoints of COMS, wbs-coms-aux<n>, are added into each auxiliary
     /// before its M479.
     talk: Vec<Input>,
-    /// The last try to open the talk flows that are not open.
-    talk_try: Instant,
+    /// Opens the talk flows that are not open, at most once a second.
+    talk_tries: Every,
     /// The pace: 2 milliseconds while sound comes in or goes out, 20 milliseconds once all was silent for 4 s (Ward-Beck-Audio-Tap#38).
     /// Why: with nothing routed the bucket mixed silence 450 times a second, 11 % of one core on an idle Tap.
     pace: Pace,
@@ -206,53 +207,25 @@ impl Worker {
     /// Makes the worker with no input open yet, and the three transmitters.
     fn new() -> Worker {
         Worker {
-            seen_revision: u64::MAX,
+            seen_revision: Seen::new(),
             inputs: Vec::new(),
             returns: (0..(STRIPS + GROUPS) * INSERT_SLOTS).map(|_| Input::new("")).collect(),
-            tries: Instant::now() - Duration::from_secs(10),
+            tries: Every::new(Duration::from_secs(1)),
             lead: wbs_rackio::lead::Lead::new(RATE, Instant::now()),
             clock: wbs_mxl::ClockedWriter::default(),
             step: 1.0 - (-1.0 / (RAMP_SECONDS * RATE as f64)).exp(),
             transmitters: ensure_outputs(),
             talk: (1..=4).map(|auxiliary_number| Input::new(&format!("wbs-coms-aux{auxiliary_number}"))).collect(),
-            talk_try: Instant::now() - Duration::from_secs(10),
+            talk_tries: Every::new(Duration::from_secs(1)),
             pace: Pace::new(Instant::now(), Duration::from_millis(2), MIXER_REST),
         }
     }
 
-    /// Starts from now, with each input at its head. Why: what came while the Tap slept is old audio.
-    fn resume(&mut self) {
-        self.lead.reset(Instant::now());
-        for input in self.inputs.iter_mut().chain(self.returns.iter_mut()).chain(self.talk.iter_mut()) {
-            if let Some(reader) = &input.reader {
-                input.cursor = reader.head().unwrap_or(input.cursor);
-            }
-        }
-    }
-
-    /// One pass: opens what is missing, mixes the block that is due and writes the buses. Gives the time to wait
-    /// before the next pass.
-    fn pass(&mut self) -> Duration {
-        self.open_talk();
-        self.follow_settings();
-        self.release_replaced();
-        self.open_missing();
-        let Some(block) = self.next_block() else {
-            return if self.pace.resting(Instant::now()) { MIXER_REST } else { Duration::from_millis(5) };
-        };
-        let buses = self.mix(&block);
-        // Sound in a strip, a sub-group or out on a bus keeps the short pace (the talk and the returns end on a bus).
-        let heard = block.inputs.iter().any(|input| loud64(input)) || buses.iter().any(|bus| loud64(bus));
-        self.write_outputs(block.place, &buses);
-        self.pace.after(heard, Instant::now())
-    }
-
     /// Opens the talk flows of the INTERCOM, at most once a second, and tells which are read.
     fn open_talk(&mut self) {
-        if !self.talk.iter().any(|talk_input| talk_input.reader.is_none()) || self.talk_try.elapsed() < Duration::from_secs(1) {
+        if !self.talk.iter().any(|talk_input| talk_input.reader.is_none()) || !self.talk_tries.due(Instant::now()) {
             return;
         }
-        self.talk_try = Instant::now();
         for talk_input in self.talk.iter_mut().filter(|talk_input| talk_input.reader.is_none()) {
             if let Some(opened) = Reader::open(&talk_input.source) {
                 talk_input.cursor = opened.head().unwrap_or(0);
@@ -266,11 +239,9 @@ impl Worker {
 
     /// After a change by the user (a new revision): takes the flows that the inputs and the returns have now.
     fn follow_settings(&mut self) {
-        let revision_now = REVISION.load(Ordering::Acquire);
-        if revision_now == self.seen_revision {
+        if !self.seen_revision.changed(&REVISION) {
             return;
         }
-        self.seen_revision = revision_now;
         self.pace.wake(Instant::now()); // a change by the user runs at the short pace at once
         // The inputs of the strips, then of the sub-groups (sub-group `group` at STRIPS + group).
         let wanted_flows: Vec<String> = { let state = lock(rack()); state.strips.iter().map(|strip| strip.flow.clone()).chain(state.groups.iter().map(|group| group.flow.clone())).collect() };
@@ -296,7 +267,7 @@ impl Worker {
                 *input = Input::new(wanted);
             }
         }
-        self.tries = Instant::now() - Duration::from_secs(10);
+        self.tries.now();
         if wanted_flows.iter().all(String::is_empty) {
             lock(rack()).error.clear();
         }
@@ -307,7 +278,7 @@ impl Worker {
         for input in self.inputs.iter_mut().chain(self.returns.iter_mut()) {
             if input.replaced() {
                 *input = Input::new(&input.source.clone());
-                self.tries = Instant::now() - Duration::from_secs(10);
+                self.tries.now();
             }
         }
     }
@@ -317,8 +288,7 @@ impl Worker {
     fn open_missing(&mut self) {
         let missing = |input: &Input| !input.source.is_empty() && input.reader.is_none();
         let any_missing = self.inputs.iter().any(missing) || self.returns.iter().any(missing);
-        if any_missing && self.tries.elapsed() >= Duration::from_secs(1) {
-            self.tries = Instant::now();
+        if any_missing && self.tries.due(Instant::now()) {
             let mut problems = self.open_returns();
             let named = self.open_inputs(&mut problems);
             lock(rack()).error = problems.join("; ");
@@ -569,6 +539,40 @@ impl Worker {
     }
 }
 
+impl BlockWorker for Worker {
+    const SLEEPS_WITH_THE_TAP: bool = true;
+
+    /// Starts from now, with each input at its head. Why: what came while the Tap slept is old audio.
+    fn resume(&mut self) {
+        self.lead.reset(Instant::now());
+        for input in self.inputs.iter_mut().chain(self.returns.iter_mut()).chain(self.talk.iter_mut()) {
+            if let Some(reader) = &input.reader {
+                input.cursor = reader.head().unwrap_or(input.cursor);
+            }
+        }
+    }
+
+    /// Follows the settings, lets the flows that were made again go, and opens what is missing.
+    fn rewire(&mut self) {
+        self.open_talk();
+        self.follow_settings();
+        self.release_replaced();
+        self.open_missing();
+    }
+
+    /// Mixes the block that is due and writes the buses. Gives the time to wait before the next pass.
+    fn mix_block(&mut self) -> Duration {
+        let Some(block) = self.next_block() else {
+            return block_loop::wait_without_a_block(&self.pace);
+        };
+        let buses = self.mix(&block);
+        // Sound in a strip, a sub-group or out on a bus keeps the short pace (the talk and the returns end on a bus).
+        let heard = block.inputs.iter().any(|input| loud64(input)) || buses.iter().any(|bus| loud64(bus));
+        self.write_outputs(block.place, &buses);
+        self.pace.after(heard, Instant::now())
+    }
+}
+
 /// Ramps each coefficient to its target, one frame at a time. Gives the coefficients of every frame and leaves those
 /// of the last frame in `current`.
 fn ramp_rows(current: &mut [f64; COEFFICIENT_COUNT], targets: &[f64; COEFFICIENT_COUNT], step: f64, frame_count: usize) -> Vec<[f64; COEFFICIENT_COUNT]> {
@@ -622,23 +626,13 @@ fn apply_auxiliary_masters(state: &mut Rack, step: f64, buses: &mut Buses) {
     }
 }
 
-/// Runs the rack: it opens the inputs and the returns, reads a block, mixes the strips and the sub-groups, and writes
-/// the buses, one `Worker::pass` after the other. It never returns.
+/// Runs the rack on this thread, in the loop that the audio workers share (wbs_rackio `block_loop`): it opens the inputs
+/// and the returns, reads a block, mixes the strips and the sub-groups, and writes the buses. It never returns.
 ///
 /// Why: the mix must run all the time, also while no face shows it. An input that gives audio in real time is the clock
 /// (wbs_rackio lead.rs); without one, the wall clock is the clock.
 pub(crate) fn worker() {
-    // Real-time first: a 1 millisecond loop must not wait behind the load (Ward-Beck-Audio-Tap#34).
-    let _ = wbs_rackio::rt::promote(wbs_rackio::rt::PRIO);
-    let mut worker = Worker::new();
-    loop {
-        // Asleep (#36: nothing needs the Tap): wait here.
-        if wbs_rackio::demand::wait_awake() {
-            worker.resume();
-        }
-        let rest = worker.pass();
-        std::thread::sleep(rest);
-    }
+    block_loop::run(Worker::new, None);
 }
 
 /// The unit tests of the worker: the last known name of a flow, the place of each block, and one pass, sample by sample.
