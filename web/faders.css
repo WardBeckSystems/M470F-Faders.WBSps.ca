@@ -266,6 +266,9 @@ html.xtm-console-stacked #fadersStage .mf-fm > .mf-pg { right: 0; }
 .mf-automation-key[data-mf-automation="latch"] { --mf-mode: #60a5fa; }
 .mf-automation-key[data-mf-automation="write"] { --mf-mode: #f87171; }
 .mf-automation-key[data-mf-automation="safe"] { --mf-mode: #c084fc; }
+.mf-automation-key[data-mf-automation="trim"] { --mf-mode: #67e8f9; }
+.mf-automation-key[data-mf-automation="kind"] { --mf-mode: #d6d3d1; }
+html body .mf-fm > .mf-automation button.mf-automation-key:disabled:not(#wf):not(#wf):not(#wf) { opacity: 0.3; }
 .mf-fm > .mf-automation .mf-automation-key[aria-pressed="true"] { background: var(--mf-mode); color: #000; text-shadow: none; }
 /* The mark of a strip that is being written. */
 .mf-fm > .mf-automation[data-writing="true"]::after { content: 'WRITING'; background: #dc2626; color: #fff; border-radius: 2px;
@@ -280,7 +283,7 @@ html body[class*="theme-"] .mf-fm > .mf-automation { left: auto; right: -4px; to
  * theme, WIREFRAME's too, which otherwise made large grey blocks with no lettering. */
 html body .mf-fm > .mf-automation { align-items: center; gap: 1px; }
 html body .mf-fm > .mf-automation button.mf-automation-key:not(#wf):not(#wf):not(#wf) {
-  width: 30px; height: 10px !important; min-height: 0; padding: 0; margin: 0; font-size: 7px; line-height: 9px;
+  width: 30px; height: 8px !important; min-height: 0; padding: 0; margin: 0; font-size: 6px; line-height: 7px;
   border-width: 1px !important; border-radius: 2px !important; color: #fff; text-shadow: none; }
 html body .mf-fm > .mf-automation button.mf-automation-key[aria-pressed="true"]:not(#wf):not(#wf):not(#wf) { background: var(--mf-mode) !important; color: #000 !important; }
 /* A sub group's auxiliary knobs stand over the right side of its fader, so its keys go under them, in the column
