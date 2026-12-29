@@ -1,0 +1,8 @@
+{
+ "clippy::cognitive_complexity | rust/src/lib.rs | the_inserts": [
+  44
+ ],
+ "clippy::cognitive_complexity | rust/src/plugin.rs | hop_in": [
+  40
+ ]
+}
