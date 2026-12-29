@@ -6,6 +6,7 @@ use crate::{rack, sensitivity_to_gain, REVISION};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+use wbs_rackio::block_loop::BlockWorker;
 use wbs_mxl::{engine, MxlFlow};
 use wbs_rackio::{lock, Reader, RING_S};
 
