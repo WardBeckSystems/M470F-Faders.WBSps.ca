@@ -1,7 +1,7 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
  * The racks of the inserts of the console: the modules that the TAP wires to the channels and the sub-groups
- * (Faders.WBSps.ca/rust insert_module and the inserts of the sub-groups).
+ * (SUB MODULE - Faders.WBSps.ca/rust insert_module and the inserts of the sub-groups).
  *
  * Why a separate file: these racks show the faces of the FILTERS and COMPRESSOR racks, at the copies of the console.
  * src/app.ts mounts ConsoleEqualiserView and SummingEffectsView.

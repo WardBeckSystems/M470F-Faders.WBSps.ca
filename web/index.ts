@@ -6,7 +6,7 @@
  *
  * Why: the user asked for a rack of faders (user, 2026-12-06: "a rack of faders from the AMS81"). This file draws the
  * racks, handles the clicks and the drags, and paints the faders and meters. faders.ts is the TAP client
- * (Faders.WBSps.ca/rust → /api/faders). Without the TAP, the rack is dim.
+ * (SUB MODULE - Faders.WBSps.ca/rust → /api/faders). Without the TAP, the rack is dim.
  *
  * Used by: src/app.ts (FadersView, for the FADERS and FADER ROUTE racks).
  */

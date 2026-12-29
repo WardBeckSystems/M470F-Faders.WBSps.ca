@@ -4,7 +4,7 @@
  *
  * Why: the user asked for it (user, 2026-12-09: "there is also a need for a summing tab. this means there is M473
  * module needed", "this is a sub group module summing point", "busses can be however big into a sub group", "it can
- * route to the masters and auxes"). The TAP does the sums (Faders.WBSps.ca/rust, /api/faders {group}).
+ * route to the masters and auxes"). The TAP does the sums (SUB MODULE - Faders.WBSps.ca/rust, /api/faders {group}).
  *
  * Each M473 n takes SUB n of the console directly, in the mix of the TAP (user, 2026-12-09: "the M473 should be
  * getting their inputs from the console busses", "as direct as possible": never out to the network and back). From the
@@ -99,7 +99,7 @@ export function m473Html(groupNumber: number): string {
  * square VU above its ON and LEVEL, the printed name, then a masking tape for its name (user, 2026-12-10: "above the
  * `channel knobs should be square vu meters. and masking tape below the aux silk"`).
  *
- * Why: the auxiliary masters are after the sum (TAP: Faders.WBSps.ca/rust, /api/faders {aux_master}).
+ * Why: the auxiliary masters are after the sum (TAP: SUB MODULE - Faders.WBSps.ca/rust, /api/faders {aux_master}).
  */
 /** `top`: the highest auxiliary of the module, auxiliary top … top − 3 from the top down: two M479s hold the eight (user, 2026-12-17: "8 auxiliaries"). */
 export function m479Html(top = 4): string {

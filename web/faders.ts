@@ -2,7 +2,7 @@
 /**
  * The client of the FADERS rack: the state of the console from the TAP, its constants, and the changes to it.
  *
- * Why a separate file: the TAP does the mixing (Faders.WBSps.ca/rust, /api/faders). The faces only show the state and
+ * Why a separate file: the TAP does the mixing (SUB MODULE - Faders.WBSps.ca/rust, /api/faders). The faces only show the state and
  * send the changes.
  *
  * - The M470F channels (user, 2026-12-09: "so i think we need to make 16 mono channels and routers"; now 128). Channel
@@ -61,7 +61,7 @@ const nth = (model: string, copy: number) => (copy === 1 ? model : `${model}.${c
 /** Gives the equaliser module of channel n, between the router and the fader (user, 2026-12-10): M462B.11 … .18 for channel 1-8,
  *  M462A.11 … .18 for 9-16, M462.11 … .18 for 17-24, then the same at .51 … .58 for 25-48. Channel 49-128: copy 100 + n,
  *  the model going round by bank (M462B.149 … .156, M462A.157 …). Why: the same as insert_module of the TAP
- *  (Faders.WBSps.ca/rust names.rs); console-inserts.ts draws them. */
+ *  (SUB MODULE - Faders.WBSps.ca/rust names.rs); console-inserts.ts draws them. */
 export const equaliserId = (channel: number) => {
   if (channel > WIDE) return `${['M462B', 'M462A', 'M462'][Math.floor((channel - 1) / 8) % 3]}.${100 + channel}`;
   const placedIndex = (channel - 1) % PLACED;
@@ -78,7 +78,7 @@ export const FADER_OFF = -80, FADER_MAXIMUM = 15, AUXILIARY_OFF = -60, AUXILIARY
  * photograph has it (0 = the bottom of the travel, 1 = the top).
  * The levels here are the gain: the top (mark 0) is +15 decibels and unity (0 decibels) is the mark −15, where a fader starts
  * (user, 2026-12-16: "across all things 0 is the top and -15 is unity and the starting point").
- * FADER_RANGE in Faders.WBSps.ca/rust is the same −80 … +15.
+ * FADER_RANGE in SUB MODULE - Faders.WBSps.ca/rust is the same −80 … +15.
  *
  * Why: the cap must sit at the same mark as on the real fader.
  */

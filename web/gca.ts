@@ -5,7 +5,7 @@
  * Why: the user asked for it (user, 2026-12-13: "this is assigning it to a GCA.... there should be 8 GCA to start. it
  * then should assing to a new moguile that is in the Summing tab. the summing tab need s a new group called GCA. this
  * is GCA 1-8"). A GCA carries no audio: its fader is a gain on the fader of each strip assigned to it (the GCA key on
- * the M470F / M470R), in the mix of the TAP (Faders.WBSps.ca/rust Gca, /api/faders {gca}). Its post-fader sends follow;
+ * the M470F / M470R), in the mix of the TAP (SUB MODULE - Faders.WBSps.ca/rust Gca, /api/faders {gca}). Its post-fader sends follow;
  * its pre-fader sends do not.
  *
  * Each M470G, from the top: ON, the strips on it (lit numbers; push one to take it off), the P&G fader the full height,
