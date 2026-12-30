@@ -1,7 +1,7 @@
 [package]
 name = "wbs-faders"
 description = "The FADERS rack: ten M470F faders (8 mono, 2 stereo) onto MASTER, SUB 1-6 and AUX 1-4 over MXL flows"
-version = "26.12.22"
+version = "26.12.30"
 edition = "2021"
 license = "Apache-2.0"
 publish = false
