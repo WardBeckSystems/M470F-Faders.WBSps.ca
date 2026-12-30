@@ -6,7 +6,8 @@
 //! `worker` from `start`.
 
 use crate::inserts::{set_insert_label, Slot};
-use crate::{apply, summing_output, summing_outputs_wanted, fold, rack, sensitivity_to_gain, stereo, Rack, GROUPS, INSERT_NAME, COEFFICIENT_COUNT, OUTPUTS, RAMP_SECONDS, RATE, REVISION, STRIPS, SUBS, TALK, INSERT_SLOTS};
+use crate::auxiliary::{add_send, as_surround, mono_fold, send_matrix, SendMatrix};
+use crate::{apply, auxiliary_widths, AuxiliarySend, AUXILIARIES, FIRST_AUXILIARY_COEFFICIENT, summing_output, summing_outputs_wanted, fold, rack, sensitivity_to_gain, Rack, GROUPS, INSERT_NAME, COEFFICIENT_COUNT, OUTPUTS, RAMP_SECONDS, RATE, REVISION, STRIPS, SUBS, TALK, INSERT_SLOTS};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -112,12 +113,21 @@ impl Input {
 fn sync_summing_outputs() {
     let mut state = lock(rack());
     let want = summing_outputs_wanted(&state.strips, &state.groups);
+    let widths = auxiliary_widths(&state.groups);
     for (output_index, wanted) in want.iter().enumerate() {
+        let width = if output_index < SUBS { 1 } else { widths[output_index - SUBS] };
+        // A new width: close the old flow, so that it is made again below.
+        if state.summing_outputs[output_index].as_ref().is_some_and(|flow| flow.channel_count != width) {
+            if let Some(flow) = state.summing_outputs[output_index].take() {
+                wbs_mxl::unregister_flow(&flow.flow_id);
+                flow.close();
+            }
+        }
         match (*wanted, state.summing_outputs[output_index].is_some()) {
             (true, false) => {
                 let (id, output_label) = summing_output(output_index);
                 let media_engine = engine();
-                let flow = Arc::new(MxlFlow::new(&media_engine.shm_base_dir(), &media_engine.domain_id(), &id, &output_label, RATE, 1, RATE as usize * RING_S, 256, "rack"));
+                let flow = Arc::new(MxlFlow::new(&media_engine.shm_base_dir(), &media_engine.domain_id(), &id, &output_label, RATE, width, RATE as usize * RING_S, 256, "rack"));
                 wbs_mxl::register_flow(flow.clone());
                 wbs_log::info("faders", &format!("summing output {id} ({output_label}) made"));
                 state.summing_outputs[output_index] = Some(flow);
@@ -164,6 +174,28 @@ fn block_frames(lead: &mut wbs_rackio::lead::Lead, clock: &wbs_mxl::ClockedWrite
 /// The three output buses of one block: the masters, the SUBs and the auxiliaries, each a list of channels.
 type Buses = [Vec<Vec<f64>>; 3];
 
+/// The AUXILIARY buses at their widths (2 or 6 channels): bus, channel, frame.
+type AuxiliaryBuses = Vec<Vec<Vec<f64>>>;
+
+/// Adds one source into each AUXILIARY bus that it sends to. `rows` are the ramped coefficients of the block (their
+/// auxiliary entries are the send gains), `places` where each send sits now, `strip_pan` the PAN that a send follows.
+fn send_to_auxiliaries(source: &[Vec<f64>], sends: &[AuxiliarySend; AUXILIARIES], places: &mut [(f64, f64); AUXILIARIES], strip_pan: f64, rows: &[[f64; COEFFICIENT_COUNT]], buses: &mut AuxiliaryBuses) {
+    let mut levels = vec![0.0; rows.len()];
+    for (auxiliary_index, (send, bus)) in sends.iter().zip(buses).enumerate() {
+        let target = (send.pan.unwrap_or(strip_pan), send.rear);
+        let before = std::mem::replace(&mut places[auxiliary_index], target);
+        for (level, row) in levels.iter_mut().zip(rows) {
+            *level = row[FIRST_AUXILIARY_COEFFICIENT + auxiliary_index];
+        }
+        if levels.iter().all(|level| *level == 0.0) {
+            continue;
+        }
+        let matrix = |place: (f64, f64)| -> SendMatrix { send_matrix(source.len(), bus.len(), place.0, place.1) };
+        let (from, to) = (matrix(before), matrix(target));
+        add_send(source, bus, &from, &to, &levels);
+    }
+}
+
 /// One block that the worker mixes now.
 struct Block {
     /// The place of the block in every output, on the TAI (International Atomic Time) media clock.
@@ -192,6 +224,8 @@ struct Worker {
     /// The part of the way to its target that a ramped gain goes in one frame.
     step: f64,
     transmitters: [Arc<MxlFlow>; 3],
+    /// The AUXILIARY buses of the last block, for their summing outputs.
+    auxiliaries: AuxiliaryBuses,
     /// Talk into the auxiliary buses from the matrix of the INTERCOM (user, 2026-12-09: "I would like to be able to talk to
     /// the auxiliary busses from the matrix"). The auxiliary 1 … 4 crosspoints of COMS, wbs-coms-aux<n>, are added into each auxiliary
     /// before its M479.
@@ -215,6 +249,7 @@ impl Worker {
             clock: wbs_mxl::ClockedWriter::default(),
             step: 1.0 - (-1.0 / (RAMP_SECONDS * RATE as f64)).exp(),
             transmitters: ensure_outputs(),
+            auxiliaries: Vec::new(),
             talk: (1..=4).map(|auxiliary_number| Input::new(&format!("wbs-coms-aux{auxiliary_number}"))).collect(),
             talk_tries: Every::new(Duration::from_secs(1)),
             pace: Pace::new(Instant::now(), Duration::from_millis(2), MIXER_REST),
@@ -406,10 +441,13 @@ impl Worker {
     fn mix(&mut self, block: &Block) -> Buses {
         let mut buses: Buses = std::array::from_fn(|bus_index| vec![vec![0.0; block.frame_count]; OUTPUTS[bus_index].2]);
         let mut state = lock(rack());
-        self.mix_strips(&mut state, block, &mut buses);
-        self.mix_groups(&mut state, block, &mut buses);
-        self.add_talk(block.frame_count, &mut buses);
-        apply_auxiliary_masters(&mut state, self.step, &mut buses);
+        let mut auxiliaries: AuxiliaryBuses = auxiliary_widths(&state.groups).iter().map(|width| vec![vec![0.0; block.frame_count]; *width]).collect();
+        self.mix_strips(&mut state, block, &mut buses, &mut auxiliaries);
+        self.mix_groups(&mut state, block, &mut buses, &mut auxiliaries);
+        self.add_talk(block.frame_count, &mut auxiliaries);
+        apply_auxiliary_masters(&mut state, self.step, &mut auxiliaries);
+        buses[2] = auxiliaries.iter().map(|bus| mono_fold(bus, block.frame_count)).collect();
+        self.auxiliaries = auxiliaries;
         let bus_peak = &mut state.bus_peak;
         for (bus_index, bus) in buses.iter().enumerate() {
             let levels: Vec<Vec<f32>> = bus.iter().map(|channel| channel.iter().map(|sample| *sample as f32).collect()).collect();
@@ -419,7 +457,7 @@ impl Worker {
     }
 
     /// The strips: the gains ramped, SENSITIVITY, the inserts, the meter, and onto the buses.
-    fn mix_strips(&mut self, state: &mut Rack, block: &Block, buses: &mut Buses) {
+    fn mix_strips(&mut self, state: &mut Rack, block: &Block, buses: &mut Buses, auxiliaries: &mut AuxiliaryBuses) {
         let frame_count = block.frame_count;
         let any_solo = state.strips.iter().any(|strip| strip.solo);
         let Rack { strips, sends, group_control_amplifiers: gcas, .. } = state;
@@ -437,7 +475,7 @@ impl Worker {
             // SENSITIVITY (ramped across the block), at the width of the strip.
             let (gain_before, gain_after) = (strip.sensitivity_gain, sensitivity_to_gain(strip.sensitivity_decibels));
             strip.sensitivity_gain = gain_after;
-            let width = if stereo(strip_index) { 2 } else { 1 };
+            let width = if strip.stereo { 2 } else { 1 };
             let mut signal: Vec<Vec<f64>> = (0..width)
                 .map(|channel_index| {
                     let source_channel = input.get(channel_index).unwrap_or(&input[0]);
@@ -450,16 +488,17 @@ impl Worker {
             let left = &signal[0];
             let right = if width > 1 { &signal[1] } else { &signal[0] };
             let post_gain = strip.post() * amplifier_gain;
-            let metered: Vec<Vec<f32>> = if stereo(strip_index) { vec![left.iter().map(|sample| (sample * post_gain) as f32).collect(), right.iter().map(|sample| (sample * post_gain) as f32).collect()] } else { vec![left.iter().map(|sample| (sample * post_gain) as f32).collect()] };
+            let metered: Vec<Vec<f32>> = if strip.stereo { vec![left.iter().map(|sample| (sample * post_gain) as f32).collect(), right.iter().map(|sample| (sample * post_gain) as f32).collect()] } else { vec![left.iter().map(|sample| (sample * post_gain) as f32).collect()] };
             peaks(&metered, &mut strip.peak);
             apply(left, right, &rows, buses);
+            send_to_auxiliaries(&signal, &strip.auxiliary_sends, &mut strip.auxiliary_places, strip.pan, &rows, auxiliaries);
         }
     }
 
     /// The sub-groups (M473): each sub-group adds the SUB of the console with the same number here, in the same block (no flow, no network),
     /// and its own flow if one is patched. It folds to stereo and goes at its level onto the masters and (mono)
     /// the auxiliaries.
-    fn mix_groups(&mut self, state: &mut Rack, block: &Block, buses: &mut Buses) {
+    fn mix_groups(&mut self, state: &mut Rack, block: &Block, buses: &mut Buses, auxiliaries: &mut AuxiliaryBuses) {
         let frame_count = block.frame_count;
         let Rack { groups, sends, .. } = state;
         for (group_index, input) in block.inputs.iter().skip(STRIPS).enumerate() {
@@ -476,6 +515,14 @@ impl Worker {
                 Some(ramp_rows(&mut group.coefficients, &targets, self.step, frame_count))
             };
             let sub = buses[1][group_index].clone();
+            // A flow wider than stereo goes to the auxiliaries as 5.1, before the inserts (they are stereo).
+            let surround = (input.len() > 2).then(|| {
+                let mut wide = as_surround(input, frame_count);
+                for channel in wide.iter_mut().take(2) {
+                    channel.iter_mut().zip(&sub).for_each(|(sample, sub_sample)| *sample += sub_sample);
+                }
+                wide
+            });
             let post_gain = group.post();
             let (left, right) = if input.is_empty() {
                 peaks(&[sub.iter().map(|sample| (sample * post_gain) as f32).collect()], &mut group.peak);
@@ -495,15 +542,22 @@ impl Worker {
             let switched = [group.inserts[0], group.inserts[1], group.point];
             let returns = &mut self.returns[(STRIPS + group_index) * INSERT_SLOTS..][..INSERT_SLOTS];
             run_inserts(switched, &sends[STRIPS + group_index], returns, block.place, &mut stereo_signal);
-            if loud64(&stereo_signal) {
+            if loud64(&stereo_signal) || surround.as_deref().is_some_and(loud64) {
                 let rows = ramp.unwrap_or_else(|| vec![targets; frame_count]);
                 apply(&stereo_signal[0], &stereo_signal[1], &rows, buses);
+                // SUB alone or a mono flow is a mono source; a stereo flow stays stereo.
+                let source = match surround {
+                    Some(wide) => wide,
+                    None if input.len() < 2 => vec![stereo_signal[0].clone()],
+                    None => stereo_signal,
+                };
+                send_to_auxiliaries(&source, &group.auxiliary_sends, &mut group.auxiliary_places, 0.0, &rows, auxiliaries);
             }
         }
     }
 
     /// The talk of the INTERCOM into each auxiliary (before its master).
-    fn add_talk(&mut self, frame_count: usize, buses: &mut Buses) {
+    fn add_talk(&mut self, frame_count: usize, auxiliaries: &mut AuxiliaryBuses) {
         for (auxiliary_index, talk_input) in self.talk.iter_mut().enumerate() {
             if talk_input.replaced() {
                 *talk_input = Input::new(&talk_input.source.clone());
@@ -515,9 +569,11 @@ impl Worker {
             }
             let available_frames = talk_input.avail().min(frame_count);
             if let Some(talk_channel) = talk_input.take(available_frames).into_iter().next() {
-                for (bus_sample, talk_sample) in buses[2][auxiliary_index].iter_mut().zip(talk_channel) {
-                    *bus_sample += talk_sample;
-                }
+                let bus = &mut auxiliaries[auxiliary_index];
+                let matrix = send_matrix(1, bus.len(), 0.0, 0.0);
+                let mut source = talk_channel;
+                source.resize(frame_count, 0.0);
+                add_send(std::slice::from_ref(&source), bus, &matrix, &matrix, &vec![1.0; frame_count]);
             }
         }
     }
@@ -532,8 +588,11 @@ impl Worker {
         let summing_flows = lock(rack()).summing_outputs.clone();
         for (output_index, output_slot) in summing_flows.iter().enumerate() {
             if let Some(summing_flow) = output_slot {
-                let bus_signal = if output_index < SUBS { &buses[1][output_index] } else { &buses[2][output_index - SUBS] };
-                wbs_mxl::write_planar_at(summing_flow, place, std::slice::from_ref(bus_signal));
+                if output_index < SUBS {
+                    wbs_mxl::write_planar_at(summing_flow, place, std::slice::from_ref(&buses[1][output_index]));
+                } else if let Some(bus) = self.auxiliaries.get(output_index - SUBS).filter(|bus| bus.len() == summing_flow.channel_count) {
+                    wbs_mxl::write_planar_at(summing_flow, place, bus);
+                }
             }
         }
     }
@@ -613,16 +672,19 @@ fn run_inserts(switched: [bool; INSERT_SLOTS], sends: &[Option<Arc<MxlFlow>>; IN
 }
 
 /// The auxiliary masters (M479), ramped.
-fn apply_auxiliary_masters(state: &mut Rack, step: f64, buses: &mut Buses) {
+fn apply_auxiliary_masters(state: &mut Rack, step: f64, buses: &mut AuxiliaryBuses) {
     let Rack { auxiliary_masters, auxiliary_gains, .. } = state;
-    for auxiliary_index in 0..4 {
+    for (auxiliary_index, bus) in buses.iter_mut().enumerate() {
         let target_gain = auxiliary_masters[auxiliary_index].gain();
-        let mut gain = auxiliary_gains[auxiliary_index];
-        for sample in buses[2][auxiliary_index].iter_mut() {
-            gain += (target_gain - gain) * step;
-            *sample *= gain;
+        let start_gain = auxiliary_gains[auxiliary_index];
+        for channel in bus.iter_mut() {
+            let mut gain = start_gain;
+            for sample in channel.iter_mut() {
+                gain += (target_gain - gain) * step;
+                *sample *= gain;
+            }
+            auxiliary_gains[auxiliary_index] = gain;
         }
-        auxiliary_gains[auxiliary_index] = gain;
     }
 }
 

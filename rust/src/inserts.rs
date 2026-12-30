@@ -5,7 +5,7 @@
 //! Why a separate file: the wiring of the inserts is one job. A plugin talks to another plugin only through the host
 //! (POST /api/racks), never through its crate. lib.rs calls `link` from POST and `start`; worker.rs reads the returns.
 
-use crate::{group_insert_return_flow, group_insert_send_flow, group_insert_module, group_send_flow, insert_return_flow, insert_send_flow, insert_module, rack, rack_out, send_flow, stereo, Rack, INSERT_NAME, RATE, STRIPS};
+use crate::{group_insert_return_flow, group_insert_send_flow, group_insert_module, group_send_flow, insert_return_flow, insert_send_flow, insert_module, rack, rack_out, send_flow, Rack, INSERT_NAME, RATE, STRIPS};
 use serde_json::{json, Value};
 use std::sync::Arc;
 use wbs_mxl::{engine, MxlFlow};
@@ -100,16 +100,16 @@ impl Slot {
         }
     }
     /// Gives the width of the send: the width of the strip, or 2 for the folded stereo of a sub-group.
-    pub(crate) fn channels(self) -> usize {
+    pub(crate) fn channels(self, state: &Rack) -> usize {
         match self {
-            Slot::Strip(k) => if stereo(k) { 2 } else { 1 },
+            Slot::Strip(k) => if state.strips[k].stereo { 2 } else { 1 },
             Slot::Group(_) => 2,
         }
     }
     /// Gives the label of the send of insert `w`, for example "M470F CH 3 EQ SEND".
-    pub(crate) fn label(self, slot: usize) -> String {
+    pub(crate) fn label(self, state: &Rack, slot: usize) -> String {
         match self {
-            Slot::Strip(k) => format!("M470F {} {} {} SEND", if stereo(k) { "ST" } else { "CH" }, k + 1, INSERT_NAME[slot]),
+            Slot::Strip(k) => format!("M470F {} {} {} SEND", if state.strips[k].stereo { "ST" } else { "CH" }, k + 1, INSERT_NAME[slot]),
             Slot::Group(g) => format!("M473 SUB-GROUP {} {} SEND", g + 1, INSERT_NAME[slot]),
         }
     }
@@ -122,7 +122,7 @@ fn ensure_send(state: &mut Rack, owner: Slot, slot: usize) -> Arc<MxlFlow> {
     if let Some(flow) = &state.sends[owner.index()][slot] {
         return flow.clone();
     }
-    let (id, channels, label) = (owner.send(slot), owner.channels(), owner.label(slot));
+    let (id, channels, label) = (owner.send(slot), owner.channels(state), owner.label(state, slot));
     let media_engine = engine();
     let flow = Arc::new(MxlFlow::new(&media_engine.shm_base_dir(), &media_engine.domain_id(), &id, &label, RATE, channels, RATE as usize * RING_S, 256, "rack"));
     wbs_mxl::register_flow(flow.clone());

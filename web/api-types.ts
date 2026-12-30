@@ -82,6 +82,10 @@ export interface Aux {
   pre: boolean;
   /** The ON key of the send (off = silent). */
   on: boolean;
+  /** The send's own PAN (−1 … +1), or null: the send follows the channel PAN. */
+  pan?: number | null;
+  /** In a 5.1 bus: 0 front … 1 surrounds. */
+  rear: number;
 }
 
 /** One M473 sub-group: a flow of any width, its level and ON onto M1 / M2 (folded to stereo) and the four auxiliary sends. Why: the SUMMING tab draws it. */
@@ -126,6 +130,8 @@ export interface AuxMaster {
   on: boolean;
   /** The INTERCOM talk into this auxiliary (wbs-coms-aux<n>) is read now. */
   talk: boolean;
+  /** The width of the bus now: 2 (stereo) or 6 (5.1). */
+  channels: number;
 }
 
 /** A GCA master (M470G): one fader over every strip assigned to it. Why: the GCA rack of the SUMMING tab draws from it. */
@@ -185,6 +191,8 @@ export interface ChSet {
   push?: number;
   /** PICK, the height (the key is still `pull`): −1 down … +1 up. */
   pull?: number;
+  /** STEREO: the channel takes two channels of its flow. */
+  stereo?: boolean;
   /** The SENSITIVITY trim, decibels (−20 … +20). */
   sens_db?: number;
   /** The equaliser insert in or out. */
@@ -222,6 +230,12 @@ export interface ChAuxSet {
   pre?: boolean;
   /** The ON key of the send. */
   on?: boolean;
+  /** The send's own PAN (−1 … +1). Until one is set, the send follows the channel PAN. */
+  pan?: number;
+  /** true: drop the send's own PAN, so that it follows the channel PAN again. */
+  follow?: boolean;
+  /** In a 5.1 bus: 0 front … 1 surrounds. */
+  rear?: number;
 }
 
 /** A change to one M473 sub-group: `group` and the keys that change. Why: the SUMMING tab sends it. */
@@ -255,6 +269,12 @@ export interface GroupAuxSet {
   pre?: boolean;
   /** The ON key of the send. */
   on?: boolean;
+  /** The send's own PAN (−1 … +1). Until one is set, the send follows the channel PAN. */
+  pan?: number;
+  /** true: drop the send's own PAN, so that it follows the channel PAN again. */
+  follow?: boolean;
+  /** In a 5.1 bus: 0 front … 1 surrounds. */
+  rear?: number;
 }
 
 /** A change to one auxiliary master (M479): `aux_master` 1 … 8 and the keys that change. Why: the M479 face sends it. */

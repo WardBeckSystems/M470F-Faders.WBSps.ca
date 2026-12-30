@@ -60,6 +60,10 @@
           "type": "number",
           "format": "double"
         },
+        "stereo": {
+          "description": "STEREO: the channel takes two channels of its flow.",
+          "type": "boolean"
+        },
         "sens_db": {
           "description": "The SENSITIVITY trim, decibels (−20 … +20).",
           "type": "number",
@@ -160,6 +164,20 @@
         "on": {
           "description": "The ON key of the send.",
           "type": "boolean"
+        },
+        "pan": {
+          "description": "The send's own PAN (−1 … +1). Until one is set, the send follows the channel PAN.",
+          "type": "number",
+          "format": "double"
+        },
+        "follow": {
+          "description": "true: drop the send's own PAN, so that it follows the channel PAN again.",
+          "type": "boolean"
+        },
+        "rear": {
+          "description": "In a 5.1 bus: 0 front … 1 surrounds.",
+          "type": "number",
+          "format": "double"
         }
       }
     },
@@ -240,6 +258,20 @@
         "on": {
           "description": "The ON key of the send.",
           "type": "boolean"
+        },
+        "pan": {
+          "description": "The send's own PAN (−1 … +1). Until one is set, the send follows the channel PAN.",
+          "type": "number",
+          "format": "double"
+        },
+        "follow": {
+          "description": "true: drop the send's own PAN, so that it follows the channel PAN again.",
+          "type": "boolean"
+        },
+        "rear": {
+          "description": "In a 5.1 bus: 0 front … 1 surrounds.",
+          "type": "number",
+          "format": "double"
         }
       }
     },

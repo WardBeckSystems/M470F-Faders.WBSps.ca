@@ -52,6 +52,9 @@ pub struct ChannelSet {
     /// PICK, the height (the key is still `pull`): −1 down … +1 up.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pull: Option<f64>,
+    /// STEREO: the channel takes two channels of its flow.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stereo: Option<bool>,
     /// The SENSITIVITY trim, decibels (−20 … +20).
     #[serde(skip_serializing_if = "Option::is_none")]
     #[serde(rename = "sens_db")]
@@ -111,6 +114,15 @@ pub struct ChannelAuxiliarySet {
     /// The ON key of the send.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub on: Option<bool>,
+    /// The send's own PAN (−1 … +1). Until one is set, the send follows the channel PAN.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pan: Option<f64>,
+    /// true: drop the send's own PAN, so that it follows the channel PAN again.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub follow: Option<bool>,
+    /// In a 5.1 bus: 0 front … 1 surrounds.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rear: Option<f64>,
 }
 
 /// A change to one M473 sub-group: `group` and the keys that change. Why: the SUMMING tab sends it.
@@ -167,6 +179,15 @@ pub struct GroupAuxiliarySet {
     /// The ON key of the send.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub on: Option<bool>,
+    /// The send's own PAN (−1 … +1). Until one is set, the send follows the channel PAN.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pan: Option<f64>,
+    /// true: drop the send's own PAN, so that it follows the channel PAN again.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub follow: Option<bool>,
+    /// In a 5.1 bus: 0 front … 1 surrounds.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rear: Option<f64>,
 }
 
 /// A change to one auxiliary master (M479): `aux_master` 1 … 8 and the keys that change. Why: the M479 face sends it.
@@ -249,9 +270,20 @@ fn flow(body: &Map<String, Value>, what: &str, own: &str) -> Result<Option<Strin
     }
 }
 
-/// Reads the keys of an auxiliary send: level_db, pre, on. Why: a strip and a sub-group have the same sends.
-fn auxiliary_send_keys(body: &Map<String, Value>) -> Result<(Option<f64>, Option<bool>, Option<bool>), String> {
-    Ok((number_at(body, "level_db", AUXILIARY_RANGE)?, switch(body, "pre"), switch(body, "on")))
+/// The keys of an auxiliary send that a POST changes.
+pub(crate) struct SendKeys {
+    pub level_decibels: Option<f64>,
+    pub before_fader: Option<bool>,
+    pub on: Option<bool>,
+    pub pan: Option<f64>,
+    /// true: the send follows the channel PAN again.
+    pub follow: Option<bool>,
+    pub rear: Option<f64>,
+}
+
+/// Reads the keys of an auxiliary send: level_db, pre, on, pan, rear. Why: a strip and a sub-group have the same sends.
+fn auxiliary_send_keys(body: &Map<String, Value>) -> Result<SendKeys, String> {
+    Ok(SendKeys { level_decibels: number_at(body, "level_db", AUXILIARY_RANGE)?, before_fader: switch(body, "pre"), on: switch(body, "on"), pan: number_at(body, "pan", [-1.0, 1.0])?, follow: switch(body, "follow"), rear: number_at(body, "rear", [0.0, 1.0])? })
 }
 
 /// Reads a POST /api/faders body into its typed form, with the errors that `post` gives.
@@ -263,8 +295,8 @@ pub fn parse(body: &Map<String, Value>) -> Result<FadersPost, String> {
         let flow = flow(body, &format!("sub-group {group}"), "own master or aux")?;
         if body.contains_key("aux") {
             let auxiliary = index(body, "aux", crate::AUXILIARIES, "aux must be 1 … 8")?;
-            let (level_decibels, before_fader, on) = auxiliary_send_keys(body)?;
-            return Ok(FadersPost::GroupAuxiliary(GroupAuxiliarySet { group, auxiliary, level_decibels, before_fader, on }));
+            let SendKeys { level_decibels, before_fader, on, pan, follow, rear } = auxiliary_send_keys(body)?;
+            return Ok(FadersPost::GroupAuxiliary(GroupAuxiliarySet { group, auxiliary, level_decibels, before_fader, on, pan, follow, rear }));
         }
         return Ok(FadersPost::Group(GroupSet {
             group,
@@ -291,8 +323,8 @@ pub fn parse(body: &Map<String, Value>) -> Result<FadersPost, String> {
     let flow = flow(body, &format!("channel {channel}"), "own output")?;
     if body.contains_key("aux") {
         let auxiliary = index(body, "aux", crate::AUXILIARIES, "aux must be 1 … 8")?;
-        let (level_decibels, before_fader, on) = auxiliary_send_keys(body)?;
-        return Ok(FadersPost::ChannelAuxiliary(ChannelAuxiliarySet { channel, auxiliary, level_decibels, before_fader, on }));
+        let SendKeys { level_decibels, before_fader, on, pan, follow, rear } = auxiliary_send_keys(body)?;
+        return Ok(FadersPost::ChannelAuxiliary(ChannelAuxiliarySet { channel, auxiliary, level_decibels, before_fader, on, pan, follow, rear }));
     }
     let (level_decibels, pan, push, pull, sensitivity_decibels) = (number_at(body, "level_db", FADER_RANGE)?, number_at(body, "pan", [-1.0, 1.0])?, number_at(body, "push", [-1.0, 1.0])?, number_at(body, "pull", [-1.0, 1.0])?, number_at(body, "sens_db", SENSITIVITY_RANGE)?);
     let subs = match body.get("subs") {
@@ -315,6 +347,7 @@ pub fn parse(body: &Map<String, Value>) -> Result<FadersPost, String> {
         pan,
         push,
         pull,
+        stereo: switch(body, "stereo"),
         sensitivity_decibels,
         equaliser: switch(body, INSERTS[0]),
         compressor: switch(body, INSERTS[1]),

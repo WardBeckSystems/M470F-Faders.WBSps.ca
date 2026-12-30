@@ -5,7 +5,7 @@
 //! Why a separate file: these are pure functions, without the state, the threads or the API (Application Programming Interface). The strips and groups
 //! (lib.rs) use the gain laws for their coefficients, and the worker (worker.rs) uses `fold` and `apply`.
 
-use crate::{FIRST_AUXILIARY_COEFFICIENT, AUXILIARY_RANGE, FADER_RANGE, COEFFICIENT_COUNT, SENSITIVITY_RANGE, SUBS};
+use crate::{AUXILIARY_RANGE, FADER_RANGE, COEFFICIENT_COUNT, SENSITIVITY_RANGE, SUBS};
 
 /// Gives the gain of SENSITIVITY (the input trim), clamped to `SENSITIVITY_RANGE`. Why: the worker trims each input with it.
 pub fn sensitivity_to_gain(decibels: f64) -> f64 {
@@ -67,7 +67,7 @@ pub fn fold(bus: &[Vec<f64>], frame_count: usize) -> (Vec<f64>, Vec<f64>) {
     (left, right)
 }
 
-/// Adds one block of a strip (left, right; the same for mono) into the buses (master 2, sub 8, auxiliary 4), with the
+/// Adds one block of a strip (left, right; the same for mono) into the masters and the subs (auxiliary.rs does the auxiliaries), with the
 /// coefficients `c[i][k]` of each sample (sample i, coefficient k).
 ///
 /// Why: the strips and the sub-groups sum onto the buses with this one function.
@@ -78,10 +78,6 @@ pub fn apply(left: &[f64], right: &[f64], coefficients: &[[f64; COEFFICIENT_COUN
         buses[0][1][frame_index] += right_sample * frame_coefficients[1];
         for sub in 0..SUBS {
             buses[1][sub][frame_index] += (if sub % 2 == 0 { left_sample } else { right_sample }) * frame_coefficients[2 + sub];
-        }
-        let mono = (left_sample + right_sample) * 0.5;
-        for auxiliary in 0..4 {
-            buses[2][auxiliary][frame_index] += mono * frame_coefficients[FIRST_AUXILIARY_COEFFICIENT + auxiliary];
         }
     }
 }

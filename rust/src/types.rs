@@ -25,6 +25,10 @@ pub struct Auxiliary {
     pub before_fader: bool,
     /// The ON key of the send (off = silent).
     pub on: bool,
+    /// The send's own PAN (−1 … +1), or null: the send follows the channel PAN.
+    pub pan: Option<f64>,
+    /// In a 5.1 bus: 0 front … 1 surrounds.
+    pub rear: f64,
 }
 
 /// One M470F channel. Why: the M470F draws itself from it.
@@ -154,6 +158,8 @@ pub struct AuxiliaryMaster {
     pub on: bool,
     /// The INTERCOM talk into this auxiliary (wbs-coms-aux<n>) is read now.
     pub talk: bool,
+    /// The width of the bus now: 2 (stereo) or 6 (5.1).
+    pub channels: usize,
 }
 
 /// One transmitter of the rack and its levels. Why: the bus meters read it.

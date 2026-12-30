@@ -81,7 +81,7 @@ const SEND_DETENT = 0.05;
 export const sendPosition = (send: Pick<Send, 'level_db' | 'pre'>): number =>
   (send.level_db <= AUXILIARY_OFF ? 0 : (send.pre ? -1 : 1) * Math.max(SEND_DETENT, Math.min(1, (send.level_db - AUXILIARY_OFF) / (AUXILIARY_MAXIMUM - AUXILIARY_OFF))));
 /** Gives what a place of the knob writes. In the detent the tap is left as it was, so that OFF never flips it. */
-export function sendOfPosition(position: number): Pick<Send, 'level_db'> & Partial<Send> {
+export function sendOfPosition(position: number): Pick<Send, 'level_db'> & Partial<Pick<Send, 'pre'>> {
   if (Math.abs(position) < SEND_DETENT) return { level_db: AUXILIARY_OFF };
   const level = AUXILIARY_OFF + Math.min(1, Math.abs(position)) * (AUXILIARY_MAXIMUM - AUXILIARY_OFF);
   return { level_db: Math.round(level * 2) / 2, pre: position < 0 };
@@ -100,7 +100,7 @@ export function sendKnob(send: Send, sendIndex: number, online: boolean): string
   const says = !on ? `off (kept: ${send.pre ? 'PRE' : 'POST'} ${decibelsText(send.level_db, AUXILIARY_OFF)})` : tap === 'off' ? 'OFF' : `${send.pre ? 'PRE' : 'POST'} ${decibelsText(send.level_db, AUXILIARY_OFF)}`;
   return `<div class="mf-send" data-tap="${tap}" data-on="${on}">${SEND_SCALE}
         <div class="wr-pan mf-auxknob" style="--rot:${sendRotation(position)}deg">${ELMA_GAIN}
-          <input type="range" class="wr-mix-pan" data-mf="aux${number}" data-detents="${AUXILIARY_DETENTS}" min="-1" max="1" step="0.005" value="${position.toFixed(3)}" aria-label="${escapeMarkup(`AUX ${number} send, PRE to the left, POST to the right`)}" title="${escapeMarkup(`AUX ${number} ${says}. Left PRE, right POST; double-click: the other tap at the same level`)}"${online ? '' : ' disabled'}></div>
+          <input type="range" class="wr-mix-pan" data-mf="aux${number}" data-detents="${AUXILIARY_DETENTS}" min="-1" max="1" step="0.005" value="${position.toFixed(3)}" aria-label="${escapeMarkup(`AUX ${number} send, PRE to the left, POST to the right`)}" title="${escapeMarkup(`AUX ${number} ${says}. Left PRE, right POST; double-click: the other tap at the same level; right click: PAN`)}"${online ? '' : ' disabled'}></div>
         <button type="button" class="mf-send-push" data-mf-key="aon${number}" aria-pressed="${on}" title="${escapeMarkup(`AUX ${number}: push to switch the send ${on ? 'off' : 'on'}`)}" aria-label="${escapeMarkup(`AUX ${number} ON`)}"></button></div>`;
 }
 /**

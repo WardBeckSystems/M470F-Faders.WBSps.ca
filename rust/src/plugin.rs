@@ -318,15 +318,18 @@ pub fn params() -> Vec<wbs_plugin::params::Param> {
         parameters.push(Param::boolean(MODULE, format!("{path}/m1"), format!("{name} · MASTER 1")).read(API_PATH, format!("/channels/{index}/m1")).write(API_PATH, channel_body("m1")).on_air());
         parameters.push(Param::boolean(MODULE, format!("{path}/m2"), format!("{name} · MASTER 2")).read(API_PATH, format!("/channels/{index}/m2")).write(API_PATH, channel_body("m2")).on_air());
         parameters.push(Param::text(MODULE, format!("{path}/input"), format!("{name} · INPUT")).read(API_PATH, format!("/channels/{index}/flow")).write(API_PATH, channel_body("flow")).on_air());
+        parameters.push(Param::boolean(MODULE, format!("{path}/stereo"), format!("{name} · STEREO")).read(API_PATH, format!("/channels/{index}/stereo")).write(API_PATH, channel_body("stereo")));
         for sub in 1..=crate::SUBS {
             parameters.push(Param::boolean(MODULE, format!("{path}/sub/{sub}"), format!("{name} · SUB {sub}")).read(API_PATH, format!("/channels/{index}/subs/{}", sub - 1)).write(API_PATH, format!(r#"{{"ch": {number}, "subs": {{"{sub}": $v}}}}"#)));
         }
-        for auxiliary in 1..=4 {
+        for auxiliary in 1..=crate::AUXILIARIES {
             let auxiliary_body = |key: &str| format!(r#"{{"ch": {number}, "aux": {auxiliary}, "{key}": $v}}"#);
             let (auxiliary_path, auxiliary_name, auxiliary_pointer) = (format!("{path}/aux/{auxiliary}"), format!("{name} · AUX {auxiliary}"), format!("/channels/{index}/aux/{}", auxiliary - 1));
             parameters.push(Param::number(MODULE, format!("{auxiliary_path}/level"), format!("{auxiliary_name} · LEVEL"), auxiliary_range[0], auxiliary_range[1], "dB", 0.1).read(API_PATH, format!("{auxiliary_pointer}/level_db")).write(API_PATH, auxiliary_body("level_db")));
             parameters.push(Param::boolean(MODULE, format!("{auxiliary_path}/on"), format!("{auxiliary_name} · ON")).read(API_PATH, format!("{auxiliary_pointer}/on")).write(API_PATH, auxiliary_body("on")));
             parameters.push(Param::boolean(MODULE, format!("{auxiliary_path}/pre"), format!("{auxiliary_name} · PRE")).read(API_PATH, format!("{auxiliary_pointer}/pre")).write(API_PATH, auxiliary_body("pre")));
+            parameters.push(Param::number(MODULE, format!("{auxiliary_path}/pan"), format!("{auxiliary_name} · PAN"), -1.0, 1.0, "", 0.01).read(API_PATH, format!("{auxiliary_pointer}/pan")).write(API_PATH, auxiliary_body("pan")));
+            parameters.push(Param::number(MODULE, format!("{auxiliary_path}/rear"), format!("{auxiliary_name} · REAR"), 0.0, 1.0, "", 0.01).read(API_PATH, format!("{auxiliary_pointer}/rear")).write(API_PATH, auxiliary_body("rear")));
         }
     }
     for number in 1..=crate::SUBS {
@@ -340,7 +343,7 @@ pub fn params() -> Vec<wbs_plugin::params::Param> {
         parameters.push(Param::boolean(MODULE, format!("{path}/comp"), format!("{name} · COMPRESSOR INSERT")).read(API_PATH, format!("/groups/{index}/comp")).write(API_PATH, group_body("comp")));
         parameters.push(Param::boolean(MODULE, format!("{path}/ins"), format!("{name} · INSERT")).read(API_PATH, format!("/groups/{index}/ins")).write(API_PATH, group_body("ins")));
     }
-    for auxiliary in 1..=4 {
+    for auxiliary in 1..=crate::AUXILIARIES {
         let (index, path, name) = (auxiliary - 1, format!("faders/aux/{auxiliary}"), format!("M479 AUX {auxiliary}"));
         let master_body = |key: &str| format!(r#"{{"aux_master": {auxiliary}, "{key}": $v}}"#);
         parameters.push(Param::number(MODULE, format!("{path}/level"), format!("{name} · LEVEL"), auxiliary_range[0], auxiliary_range[1], "dB", 0.1).read(API_PATH, format!("/aux_masters/{index}/level_db")).write(API_PATH, master_body("level_db")).on_air());

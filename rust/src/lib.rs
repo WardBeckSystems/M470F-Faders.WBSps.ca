@@ -129,6 +129,7 @@
 
 mod mix_manifest;
 mod inserts;
+mod auxiliary;
 mod mix;
 mod names;
 mod plugin;
@@ -163,12 +164,6 @@ pub const STRIPS: usize = 128;
 pub const WIDE: usize = 48;
 /// The number of channels that a placement fills. Why: the inserts of 25 … 128 use other module copies.
 pub const PLACED: usize = 24;
-/// Tells if strip `_strip_index` is stereo. Each channel is mono now (the stereo ST 9 … 12 were removed on 2026-12-09).
-///
-/// Why: the function stays, so that a stereo strip can come back without a change in each caller.
-pub fn stereo(_strip_index: usize) -> bool {
-    false
-}
 /// The fader range as gain, decibels: off at the bottom, +15 at the top. The scale on the face is 0 at the top and its −15
 /// mark is unity (0 decibels of gain), where a fader starts (user, 2026-12-16: "across all things 0 is the top and -15 is unity and
 /// the starting point").
@@ -225,6 +220,13 @@ fn summing_outputs_wanted(strips: &[Strip], groups: &[Group]) -> [bool; SUMMING_
     }
     wanted
 }
+/// Gives the width of each AUXILIARY bus: 5.1 when a sub-group with a flow wider than stereo sends to it, else stereo.
+fn auxiliary_widths(groups: &[Group]) -> [usize; AUXILIARIES] {
+    std::array::from_fn(|auxiliary_index| {
+        let widest = groups.iter().filter(|group| !group.flow.is_empty() && group.auxiliary_sends[auxiliary_index].live()).map(|group| group.channels).max().unwrap_or(0);
+        auxiliary::bus_width(widest)
+    })
+}
 /// The number of coefficients of a strip: master L, R, sub 1 … 8, auxiliary 1 … 8.
 const COEFFICIENT_COUNT: usize = 2 + SUBS + AUXILIARIES;
 /// The index of the coefficient of AUXILIARY 1.
@@ -239,6 +241,10 @@ pub struct AuxiliarySend {
     pub before_fader: bool,
     /// The ON key of the send.
     pub on: bool,
+    /// The send's own PAN (−1 … +1). None: the send follows the PAN of its strip (a sub-group: centre).
+    pub pan: Option<f64>,
+    /// In a 5.1 bus: 0 front … 1 surrounds.
+    pub rear: f64,
 }
 
 impl AuxiliarySend {
@@ -255,6 +261,8 @@ impl AuxiliarySend {
 pub struct Strip {
     /// The id of the input flow ("": none).
     pub flow: String,
+    /// STEREO: the strip takes two channels of its flow (user, 2026-12-29: a stereo effect return). Off: mono.
+    pub stereo: bool,
     /// The last known name of the input flow.
     pub label: String,
     /// SENS, the input trim, decibels (`SENSITIVITY_RANGE`).
@@ -289,6 +297,8 @@ pub struct Strip {
     pub group_control_amplifier: usize,
     /// The sends to AUXILIARY 1 … 8.
     pub auxiliary_sends: [AuxiliarySend; AUXILIARIES],
+    /// Where each send sits now: (pan, rear). The worker ramps from here.
+    auxiliary_places: [(f64, f64); AUXILIARIES],
     /// The peak of each channel after the fader, for the meter.
     peak: Vec<f32>,
     /// The coefficients now (ramped to their targets).
@@ -304,6 +314,7 @@ impl Strip {
     pub fn new() -> Strip {
         Strip {
             flow: String::new(),
+            stereo: false,
             label: String::new(),
             sensitivity_decibels: 0.0,
             // The EQUALISER is in from the start, between the router and the fader (user, 2026-12-10: "the EQs are inserted
@@ -322,7 +333,8 @@ impl Strip {
             master_2: true,
             subs: [false; SUBS],
             group_control_amplifier: 0,
-            auxiliary_sends: [AuxiliarySend { level_decibels: AUXILIARY_RANGE[0], before_fader: false, on: true }; AUXILIARIES],
+            auxiliary_sends: [AuxiliarySend { level_decibels: AUXILIARY_RANGE[0], before_fader: false, on: true, pan: None, rear: 0.0 }; AUXILIARIES],
+            auxiliary_places: [(0.0, 0.0); AUXILIARIES],
             peak: Vec::new(),
             coefficients: [0.0; COEFFICIENT_COUNT],
             sensitivity_gain: 1.0,
@@ -396,6 +408,8 @@ pub struct Group {
     pub master_2: bool,
     /// The sends to AUXILIARY 1 … 8.
     pub auxiliary_sends: [AuxiliarySend; AUXILIARIES],
+    /// Where each send sits now: (pan, rear). The worker ramps from here.
+    auxiliary_places: [(f64, f64); AUXILIARIES],
     /// The peak of each channel after the level, for the meter.
     peak: Vec<f32>,
     /// The coefficients now (ramped to their targets).
@@ -406,7 +420,7 @@ impl Group {
     /// Makes a sub-group with the defaults: no flow, 0 decibels, ON, M1 and M2, EQUALISER and COMPRESSOR in. Why: the rack starts so.
     pub fn new() -> Group {
         Group { flow: String::new(), label: String::new(), channels: 0, inserts: [true; 2], point: false, insert_label: String::new(), level_decibels: 0.0, on: true, master_1: true, master_2: true,
-            auxiliary_sends: [AuxiliarySend { level_decibels: AUXILIARY_RANGE[0], before_fader: false, on: true }; AUXILIARIES], peak: Vec::new(), coefficients: [0.0; COEFFICIENT_COUNT] }
+            auxiliary_sends: [AuxiliarySend { level_decibels: AUXILIARY_RANGE[0], before_fader: false, on: true, pan: None, rear: 0.0 }; AUXILIARIES], auxiliary_places: [(0.0, 0.0); AUXILIARIES], peak: Vec::new(), coefficients: [0.0; COEFFICIENT_COUNT] }
     }
     /// Gives the gain after the level: the level × ON. Why: the bus coefficients and the meter use it.
     pub fn post(&self) -> f64 {
@@ -538,17 +552,17 @@ pub fn status() -> Value {
 
 /// Gives the typed reply of rack `state` (types.rs). Why: `status` serves it as JSON, and the tests check its JSON.
 fn reply(state: &Rack) -> types::Faders {
-    let auxiliary_replies = |sends: &[AuxiliarySend; AUXILIARIES]| sends.iter().map(|send| types::Auxiliary { level_decibels: send.level_decibels, before_fader: send.before_fader, on: send.on }).collect::<Vec<_>>();
+    let auxiliary_replies = |sends: &[AuxiliarySend; AUXILIARIES]| sends.iter().map(|send| types::Auxiliary { level_decibels: send.level_decibels, before_fader: send.before_fader, on: send.on, pan: send.pan, rear: send.rear }).collect::<Vec<_>>();
     let channels = state
         .strips
         .iter()
         .enumerate()
         .map(|(strip_index, strip)| {
-            let width = if stereo(strip_index) { 2 } else { 1 };
+            let width = if strip.stereo { 2 } else { 1 };
             let mut levels = peaks_in_decibels(&strip.peak);
             levels.resize(width, -120.0);
             types::FaderChannel {
-                channel: strip_index + 1, stereo: stereo(strip_index), flow: strip.flow.clone(), label: strip.label.clone(), sensitivity_decibels: strip.sensitivity_decibels, equaliser: strip.inserts[0], compressor: strip.inserts[1],
+                channel: strip_index + 1, stereo: strip.stereo, flow: strip.flow.clone(), label: strip.label.clone(), sensitivity_decibels: strip.sensitivity_decibels, equaliser: strip.inserts[0], compressor: strip.inserts[1],
                 equaliser_module: insert_module(strip_index, 0), compressor_module: insert_module(strip_index, 1), insert: strip.point, insert_send: insert_send_flow(strip_index), insert_return: insert_return_flow(strip_index), insert_label: strip.insert_label.clone(),
                 level_decibels: strip.level_decibels, pan: strip.pan, push: strip.push, pull: strip.pull, on: strip.on, solo: strip.solo, master_1: strip.master_1, master_2: strip.master_2, subs: strip.subs.to_vec(), gca: strip.group_control_amplifier, auxiliary_sends: auxiliary_replies(&strip.auxiliary_sends), dbfs: levels,
             }
@@ -580,7 +594,8 @@ fn reply(state: &Rack) -> types::Faders {
             }
         })
         .collect();
-    let auxiliary_masters = state.auxiliary_masters.iter().zip(&TALK).map(|(master, talk)| types::AuxiliaryMaster { level_decibels: master.level_decibels, on: master.on, talk: talk.load(Ordering::Relaxed) }).collect();
+    let widths = auxiliary_widths(&state.groups);
+    let auxiliary_masters = state.auxiliary_masters.iter().zip(&TALK).zip(widths).map(|((master, talk), channels)| types::AuxiliaryMaster { level_decibels: master.level_decibels, on: master.on, talk: talk.load(Ordering::Relaxed), channels }).collect();
     let group_control_amplifiers = state.group_control_amplifiers.iter().enumerate().map(|(amplifier_index, amplifier)| types::Gca { gca: amplifier_index + 1, level_decibels: amplifier.level_decibels, on: amplifier.on, strips: state.strips.iter().enumerate().filter(|(_, strip)| strip.group_control_amplifier == amplifier_index + 1).map(|(strip_index, _)| strip_index + 1).collect() }).collect();
     types::Faders { channels, groups, auxiliary_masters, group_control_amplifiers, buses: types::Buses { master: bus(0), sub: bus(1), auxiliary: bus(2) }, summing_outputs, error: state.error.clone() }
 }
@@ -714,7 +729,17 @@ fn own_out(flow: &str) -> bool {
 }
 
 /// Applies a change to one send `send` (AUXILIARY n of a strip or a sub-group). Why: both have the same four sends.
-fn apply_auxiliary_send(send: &mut AuxiliarySend, level_decibels: Option<f64>, before_fader: Option<bool>, on: Option<bool>) {
+fn apply_auxiliary_send(send: &mut AuxiliarySend, keys: body::SendKeys) {
+    let body::SendKeys { level_decibels, before_fader, on, pan, follow, rear } = keys;
+    if follow == Some(true) {
+        send.pan = None;
+    }
+    if let Some(value) = pan {
+        send.pan = Some(value);
+    }
+    if let Some(value) = rear {
+        send.rear = value;
+    }
     if let Some(level) = level_decibels {
         send.level_decibels = level;
     }
@@ -786,7 +811,15 @@ fn post_strip(body: ChannelSet) {
     let inserts = [body.equaliser, body.compressor, body.insert];
     let mut state = lock(rack());
     let was: [bool; INSERT_SLOTS] = std::array::from_fn(|insert_index| Slot::Strip(strip_index).wired(&state, insert_index));
+    let rewire = body.stereo.is_some_and(|stereo| stereo != state.strips[strip_index].stereo);
     let strip = &mut state.strips[strip_index];
+    if let Some(stereo) = body.stereo {
+        if rewire {
+            strip.stereo = stereo;
+            strip.peak.clear();
+            REVISION.fetch_add(1, Ordering::AcqRel);
+        }
+    }
     if let Some(flow) = body.flow {
         if strip.flow != flow {
             strip.flow = flow;
@@ -837,8 +870,14 @@ fn post_strip(body: ChannelSet) {
     // A channel without a flow gives them back.
     let now: [bool; INSERT_SLOTS] = std::array::from_fn(|insert_index| Slot::Strip(strip_index).wired(&state, insert_index));
     drop(state);
-    for slot in (0..INSERT_SLOTS).filter(|&slot| was[slot] != now[slot]) {
-        link(Slot::Strip(strip_index), slot, now[slot]);
+    for slot in 0..INSERT_SLOTS {
+        // A new width needs the send flows made again.
+        if rewire && was[slot] && now[slot] {
+            link(Slot::Strip(strip_index), slot, false);
+            link(Slot::Strip(strip_index), slot, true);
+        } else if was[slot] != now[slot] {
+            link(Slot::Strip(strip_index), slot, now[slot]);
+        }
     }
 }
 
@@ -850,7 +889,7 @@ fn post_strip(body: ChannelSet) {
 pub fn post(body: &Map<String, Value>) -> Result<Value, String> {
     match body::parse(body)? {
         FadersPost::Group(setting) => post_group(setting),
-        FadersPost::GroupAuxiliary(setting) => apply_auxiliary_send(&mut lock(rack()).groups[setting.group - 1].auxiliary_sends[setting.auxiliary - 1], setting.level_decibels, setting.before_fader, setting.on),
+        FadersPost::GroupAuxiliary(setting) => apply_auxiliary_send(&mut lock(rack()).groups[setting.group - 1].auxiliary_sends[setting.auxiliary - 1], body::SendKeys { level_decibels: setting.level_decibels, before_fader: setting.before_fader, on: setting.on, pan: setting.pan, follow: setting.follow, rear: setting.rear }),
         FadersPost::AuxiliaryMaster(setting) => {
             let mut state = lock(rack());
             let master = &mut state.auxiliary_masters[setting.auxiliary_master - 1];
@@ -871,7 +910,7 @@ pub fn post(body: &Map<String, Value>) -> Result<Value, String> {
                 amplifier.on = value;
             }
         }
-        FadersPost::ChannelAuxiliary(setting) => apply_auxiliary_send(&mut lock(rack()).strips[setting.channel - 1].auxiliary_sends[setting.auxiliary - 1], setting.level_decibels, setting.before_fader, setting.on),
+        FadersPost::ChannelAuxiliary(setting) => apply_auxiliary_send(&mut lock(rack()).strips[setting.channel - 1].auxiliary_sends[setting.auxiliary - 1], body::SendKeys { level_decibels: setting.level_decibels, before_fader: setting.before_fader, on: setting.on, pan: setting.pan, follow: setting.follow, rear: setting.rear }),
         FadersPost::Channel(setting) => post_strip(setting),
     }
     save();
@@ -953,6 +992,7 @@ mod tests {
     fn run(strip: &Strip, left: f64, right: f64) -> [Vec<Vec<f64>>; 3] {
         let mut buses: [Vec<Vec<f64>>; 3] = std::array::from_fn(|bus_index| vec![vec![0.0; 1]; OUTPUTS[bus_index].2]);
         apply(&[left], &[right], &[strip.coefficients()], &mut buses);
+            add_mono_sends((left + right) * 0.5, &strip.coefficients(), &mut buses);
         buses
     }
 
@@ -969,7 +1009,7 @@ mod tests {
         assert_eq!((left[0], right[0]), (0.5, 0.5));
         // A group goes onto the masters at its level, without pan. Its auxiliary takes its mono sum.
         let mut group = Group::new();
-        group.auxiliary_sends[1] = AuxiliarySend { level_decibels: 0.0, before_fader: false, on: true };
+        group.auxiliary_sends[1] = AuxiliarySend { level_decibels: 0.0, before_fader: false, on: true, pan: None, rear: 0.0 };
         let coefficients = group.coefficients();
         assert_eq!((coefficients[0], coefficients[1]), (1.0, 1.0));
         assert_eq!(coefficients[FIRST_AUXILIARY_COEFFICIENT + 1], 1.0);
@@ -981,7 +1021,7 @@ mod tests {
         assert!(wanted.iter().all(|output| !output), "nothing sent yet");
         let mut second_group = Group::new();
         second_group.flow = "x".into();
-        second_group.auxiliary_sends[3] = AuxiliarySend { level_decibels: -6.0, before_fader: true, on: true };
+        second_group.auxiliary_sends[3] = AuxiliarySend { level_decibels: -6.0, before_fader: true, on: true, pan: None, rear: 0.0 };
         assert!(summing_outputs_wanted(&[], &[second_group])[SUBS + 3]);
         assert!(own_out("wbs-faders-master") && own_out("wbs-faders-a2") && own_out("wbs-faders-sub") && own_out("wbs-faders-s3") && !own_out("wbs-place-mix"));
     }
@@ -1040,8 +1080,8 @@ mod tests {
     #[test]
     fn auxiliary_sends_before_and_after_the_fader() {
         let mut strip = Strip::new();
-        strip.auxiliary_sends[0] = AuxiliarySend { level_decibels: 0.0, before_fader: false, on: true };
-        strip.auxiliary_sends[1] = AuxiliarySend { level_decibels: 0.0, before_fader: true, on: true };
+        strip.auxiliary_sends[0] = AuxiliarySend { level_decibels: 0.0, before_fader: false, on: true, pan: None, rear: 0.0 };
+        strip.auxiliary_sends[1] = AuxiliarySend { level_decibels: 0.0, before_fader: true, on: true, pan: None, rear: 0.0 };
         strip.level_decibels = -6.0;
         let buses = run(&strip, 1.0, 0.0); // a stereo strip's mono sum: (1 + 0) / 2
         let fader = fader_gain(-6.0);
@@ -1064,14 +1104,16 @@ mod tests {
     fn solo_in_place() {
         let mut first = Strip::new();
         let mut second = Strip::new();
-        first.auxiliary_sends[0] = AuxiliarySend { level_decibels: 0.0, before_fader: false, on: true };
-        second.auxiliary_sends[0] = AuxiliarySend { level_decibels: 0.0, before_fader: false, on: true };
+        first.auxiliary_sends[0] = AuxiliarySend { level_decibels: 0.0, before_fader: false, on: true, pan: None, rear: 0.0 };
+        second.auxiliary_sends[0] = AuxiliarySend { level_decibels: 0.0, before_fader: false, on: true, pan: None, rear: 0.0 };
         second.subs[0] = true;
         let mix = |first: &Strip, second: &Strip| {
             let any_solo = first.solo || second.solo;
             let mut buses: [Vec<Vec<f64>>; 3] = std::array::from_fn(|bus_index| vec![vec![0.0; 1]; OUTPUTS[bus_index].2]);
             apply(&[1.0], &[1.0], &[first.coefficients_with(any_solo)], &mut buses);
+            add_mono_sends(1.0, &first.coefficients_with(any_solo), &mut buses);
             apply(&[0.5], &[0.5], &[second.coefficients_with(any_solo)], &mut buses);
+            add_mono_sends(0.5, &second.coefficients_with(any_solo), &mut buses);
             buses
         };
         let root_half = std::f64::consts::FRAC_1_SQRT_2;
@@ -1158,8 +1200,8 @@ mod tests {
         assert_eq!((group_insert_module(0, 0), group_insert_module(7, 0)), ("M462B.31".to_string(), "M462B.38".to_string()));
         assert_eq!((group_insert_module(0, 1), group_insert_module(7, 1)), ("M466.31".to_string(), "M466.38".to_string()));
         assert_eq!((group_send_flow(0, 0), group_send_flow(7, 1)), ("wbs-faders-gfilt-1".to_string(), "wbs-faders-gcomp-8".to_string()));
-        assert_eq!(Slot::Group(2).label(0), "M473 SUB-GROUP 3 EQ SEND");
-        assert_eq!(Slot::Group(0).channels(), 2, "a group's send is its folded stereo");
+        assert_eq!(Slot::Group(2).label(&Rack::new(), 0), "M473 SUB-GROUP 3 EQ SEND");
+        assert_eq!(Slot::Group(0).channels(&Rack::new()), 2, "a group's send is its folded stereo");
         assert!(own_out("wbs-faders-gfilt-1") && own_out("wbs-faders-gcomp-8") && own_out("wbs-faders-filt-24") && !own_out("wbs-faders-gfilt-9"), "the sends are the rack's own");
         // Each id is a valid rack id (MODEL or MODEL.n, n 2 … 999: apps/racks valid_id).
         for id in (0..STRIPS).flat_map(|strip_index| [insert_module(strip_index, 0), insert_module(strip_index, 1)]).chain((0..GROUPS).flat_map(|group_index| [group_insert_module(group_index, 0), group_insert_module(group_index, 1)])) {
@@ -1180,12 +1222,12 @@ mod tests {
         // Strips: the send has the width of the strip, and comes back from "INS CH n" of the ROUTER.
         assert_eq!(Slot::Strip(0).send(2), "wbs-faders-ins-1");
         assert_eq!(Slot::Strip(23).return_flow(2), "wbs-router-ins-ch-24");
-        assert_eq!(Slot::Strip(2).label(2), "M470F CH 3 INSERT SEND");
-        assert_eq!(Slot::Strip(0).channels(), 1);
+        assert_eq!(Slot::Strip(2).label(&Rack::new(), 2), "M470F CH 3 INSERT SEND");
+        assert_eq!(Slot::Strip(0).channels(&Rack::new()), 1);
         // Groups: 2 channels, back from "INS SG n".
         assert_eq!(Slot::Group(0).send(2), "wbs-faders-gins-1");
         assert_eq!(Slot::Group(7).return_flow(2), "wbs-router-ins-sg-8");
-        assert_eq!(Slot::Group(4).label(2), "M473 SUB-GROUP 5 INSERT SEND");
+        assert_eq!(Slot::Group(4).label(&Rack::new(), 2), "M473 SUB-GROUP 5 INSERT SEND");
         // The EQUALISER and COMPRESSOR returns are the outputs of the modules.
         assert_eq!(Slot::Group(0).return_flow(0), "wbs-rack-m462b-31");
         assert_eq!(Slot::Strip(8).return_flow(0), "wbs-rack-m462a-11");
@@ -1206,7 +1248,7 @@ mod tests {
         let strip = Strip::new();
         assert!(strip.on && !strip.solo && strip.master_1 && strip.master_2 && strip.subs.iter().all(|sub| !sub) && strip.level_decibels == 0.0 && strip.pan == 0.0);
         assert!(strip.auxiliary_sends.iter().all(|send| send.level_decibels == -60.0 && !send.before_fader && send.on));
-        assert!((0..STRIPS).all(|strip_index| !stereo(strip_index)), "sixteen mono");
+        assert!(Rack::new().strips.iter().all(|strip| !strip.stereo), "every channel starts mono");
     }
 
     /// Checks that a summing output exists only while a strip sends to it.
@@ -1223,5 +1265,12 @@ mod tests {
         assert!(!summing_outputs_wanted(&strips, &[])[SUBS + 1], "AUX 2 off: no output");
         assert_eq!(summing_output(2).0, "wbs-faders-s3");
         assert_eq!(summing_output(SUBS + 1), ("wbs-faders-a2".to_string(), "FADERS AUX 2".to_string()));
+    }
+
+    /// Adds one sample into the mono fold of each auxiliary at its send gain. Why: the tests check the send gains.
+    fn add_mono_sends(sample: f64, coefficients: &[f64; COEFFICIENT_COUNT], buses: &mut [Vec<Vec<f64>>; 3]) {
+        for (bus, gain) in buses[2].iter_mut().zip(&coefficients[FIRST_AUXILIARY_COEFFICIENT..]) {
+            bus[0] += sample * gain;
+        }
     }
 }

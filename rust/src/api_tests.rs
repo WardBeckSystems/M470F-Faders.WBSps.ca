@@ -19,12 +19,12 @@ fn json_before(state: &Rack) -> Value {
         .iter()
         .enumerate()
         .map(|(strip_index, strip)| {
-            let width = if stereo(strip_index) { 2 } else { 1 };
+            let width = if strip.stereo { 2 } else { 1 };
             let mut levels = peaks_in_decibels(&strip.peak);
             levels.resize(width, -120.0);
-            json!({"ch": strip_index + 1, "stereo": stereo(strip_index), "flow": strip.flow, "label": strip.label, "sens_db": strip.sensitivity_decibels, "filt": strip.inserts[0], "comp": strip.inserts[1],
+            json!({"ch": strip_index + 1, "stereo": strip.stereo, "flow": strip.flow, "label": strip.label, "sens_db": strip.sensitivity_decibels, "filt": strip.inserts[0], "comp": strip.inserts[1],
                 "filt_module": insert_module(strip_index, 0), "comp_module": insert_module(strip_index, 1), "ins": strip.point, "ins_send": insert_send_flow(strip_index), "ins_ret": insert_return_flow(strip_index), "ins_label": strip.insert_label, "level_db": strip.level_decibels, "pan": strip.pan, "push": strip.push, "pull": strip.pull, "on": strip.on, "solo": strip.solo,
-                "m1": strip.master_1, "m2": strip.master_2, "subs": strip.subs, "gca": strip.group_control_amplifier, "aux": strip.auxiliary_sends.iter().map(|send| json!({"level_db": send.level_decibels, "pre": send.before_fader, "on": send.on})).collect::<Vec<_>>(),
+                "m1": strip.master_1, "m2": strip.master_2, "subs": strip.subs, "gca": strip.group_control_amplifier, "aux": strip.auxiliary_sends.iter().map(|send| json!({"level_db": send.level_decibels, "pre": send.before_fader, "on": send.on, "pan": send.pan, "rear": send.rear})).collect::<Vec<_>>(),
                 "dbfs": levels})
         })
         .collect();
@@ -48,10 +48,10 @@ fn json_before(state: &Rack) -> Value {
             let mut levels = peaks_in_decibels(&group.peak);
             levels.resize(if group.flow.is_empty() { 1 } else { group.channels.max(1) }, -120.0);
             json!({"group": group_index + 1, "sub": group_index + 1, "flow": group.flow, "label": if group.flow.is_empty() { format!("SUB {}", group_index + 1) } else { group.label.clone() }, "channels": if group.flow.is_empty() { 1 } else { group.channels }, "filt": group.inserts[0], "comp": group.inserts[1], "filt_module": group_insert_module(group_index, 0), "comp_module": group_insert_module(group_index, 1), "ins": group.point, "ins_send": group_insert_send_flow(group_index), "ins_ret": group_insert_return_flow(group_index), "ins_label": group.insert_label, "level_db": group.level_decibels, "on": group.on, "m1": group.master_1, "m2": group.master_2,
-                "aux": group.auxiliary_sends.iter().map(|send| json!({"level_db": send.level_decibels, "pre": send.before_fader, "on": send.on})).collect::<Vec<_>>(), "dbfs": levels})
+                "aux": group.auxiliary_sends.iter().map(|send| json!({"level_db": send.level_decibels, "pre": send.before_fader, "on": send.on, "pan": send.pan, "rear": send.rear})).collect::<Vec<_>>(), "dbfs": levels})
         })
         .collect();
-    let auxiliary_masters: Vec<Value> = state.auxiliary_masters.iter().zip(&TALK).map(|(master, talk)| json!({"level_db": master.level_decibels, "on": master.on, "talk": talk.load(Ordering::Relaxed)})).collect();
+    let auxiliary_masters: Vec<Value> = state.auxiliary_masters.iter().zip(&TALK).map(|(master, talk)| json!({"level_db": master.level_decibels, "on": master.on, "talk": talk.load(Ordering::Relaxed), "channels": 2})).collect();
     let group_control_amplifiers: Vec<Value> = state.group_control_amplifiers.iter().enumerate().map(|(amplifier_index, amplifier)| json!({"gca": amplifier_index + 1, "level_db": amplifier.level_decibels, "on": amplifier.on, "strips": state.strips.iter().enumerate().filter(|(_, strip)| strip.group_control_amplifier == amplifier_index + 1).map(|(strip_index, _)| strip_index + 1).collect::<Vec<_>>()})).collect();
     json!({"channels": channels, "groups": groups, "aux_masters": auxiliary_masters, "gcas": group_control_amplifiers, "buses": {"master": bus(0), "sub": bus(1), "aux": bus(2)}, "outs": summing_outputs, "error": state.error})
 }
@@ -69,7 +69,7 @@ fn same_json_as_before() {
     strip.peak = vec![0.5];
     strip.level_decibels = -6.5;
     strip.subs[3] = true;
-    strip.auxiliary_sends[1] = AuxiliarySend { level_decibels: -3.0, before_fader: true, on: false };
+    strip.auxiliary_sends[1] = AuxiliarySend { level_decibels: -3.0, before_fader: true, on: false, pan: Some(0.25), rear: 0.5 };
     let group = &mut state.groups[1];
     group.flow = "wbs-surround".into();
     group.label = "5.1".into();
@@ -116,12 +116,12 @@ fn typed_bodies_parse_back() {
     use body::*;
     let subs = |change| ChannelSet { channel: 48, subs: Some(change), ..Default::default() };
     let bodies = [
-        FadersPost::Channel(ChannelSet { channel: 3, flow: Some("wbs-test".into()), level_decibels: Some(-6.5), pan: Some(-0.5), push: Some(0.25), pull: Some(0.75), sensitivity_decibels: Some(4.0), equaliser: Some(true), compressor: Some(false), insert: Some(true), on: Some(false), solo: Some(true), master_1: Some(false), master_2: Some(true), subs: None, gca: None }),
+        FadersPost::Channel(ChannelSet { channel: 3, flow: Some("wbs-test".into()), level_decibels: Some(-6.5), pan: Some(-0.5), push: Some(0.25), pull: Some(0.75), sensitivity_decibels: Some(4.0), equaliser: Some(true), compressor: Some(false), insert: Some(true), on: Some(false), solo: Some(true), master_1: Some(false), master_2: Some(true), subs: None, gca: None, stereo: Some(true) }),
         FadersPost::Channel(subs(SubsSet::All(vec![true, false, true, false, false, false, false, true]))),
         FadersPost::Channel(subs(SubsSet::Some([("4".to_string(), true)].into_iter().collect()))),
-        FadersPost::ChannelAuxiliary(ChannelAuxiliarySet { channel: 1, auxiliary: 4, level_decibels: Some(5.0), before_fader: Some(true), on: Some(false) }),
+        FadersPost::ChannelAuxiliary(ChannelAuxiliarySet { channel: 1, auxiliary: 4, level_decibels: Some(5.0), before_fader: Some(true), on: Some(false), pan: None, follow: Some(true), rear: Some(1.0) }),
         FadersPost::Group(GroupSet { group: 8, flow: Some(String::new()), level_decibels: Some(-10.0), on: Some(false), master_1: Some(true), master_2: Some(false), equaliser: Some(true), compressor: Some(true), insert: Some(false) }),
-        FadersPost::GroupAuxiliary(GroupAuxiliarySet { group: 2, auxiliary: 3, level_decibels: Some(-20.0), before_fader: Some(false), on: Some(true) }),
+        FadersPost::GroupAuxiliary(GroupAuxiliarySet { group: 2, auxiliary: 3, level_decibels: Some(-20.0), before_fader: Some(false), on: Some(true), pan: Some(-0.5), follow: None, rear: None }),
         FadersPost::AuxiliaryMaster(AuxiliaryMasterSet { auxiliary_master: 2, level_decibels: Some(-3.0), on: Some(false) }),
     ];
     for body in bodies {

@@ -57,8 +57,8 @@ fn cases() -> Vec<(&'static str, Feed, Vec<&'static str>)> {
             "aux-pre-post",
             strip(&|strip| {
                 strip.level_decibels = -10.0;
-                strip.auxiliary_sends[0] = AuxiliarySend { level_decibels: -6.0, before_fader: true, on: true };
-                strip.auxiliary_sends[1] = AuxiliarySend { level_decibels: 0.0, before_fader: false, on: true };
+                strip.auxiliary_sends[0] = AuxiliarySend { level_decibels: -6.0, before_fader: true, on: true, pan: None, rear: 0.0 };
+                strip.auxiliary_sends[1] = AuxiliarySend { level_decibels: 0.0, before_fader: false, on: true, pan: None, rear: 0.0 };
             }),
             vec!["L", "R", "AUX 1", "AUX 2"],
         ),
@@ -89,12 +89,16 @@ fn run(feed: &Feed, names: &[&str], signal: &[f64]) -> Vec<Vec<f64>> {
     let mut out = vec![Vec::with_capacity(signal.len()); names.len()];
     in_blocks(signal.len(), |block_start, block_end| {
         let frame_count = block_end - block_start;
-        let mut buses: [Vec<Vec<f64>>; 3] = [vec![vec![0.0; frame_count]; 2], vec![vec![0.0; frame_count]; SUBS], vec![vec![0.0; frame_count]; 4]];
+        let mut buses: [Vec<Vec<f64>>; 3] = [vec![vec![0.0; frame_count]; 2], vec![vec![0.0; frame_count]; SUBS], vec![vec![0.0; frame_count]; 8]];
         match feed {
             Feed::Strip(strip) => {
                 let gain = sensitivity_to_gain(strip.sensitivity_decibels);
                 let trimmed: Vec<f64> = signal[block_start..block_end].iter().map(|sample| sample * gain).collect();
                 apply(&trimmed, &trimmed, &vec![strip.coefficients(); frame_count], &mut buses);
+                // A mono send at the centre of a stereo auxiliary, folded back to mono, keeps its level: the send gain alone.
+                for (bus, gain) in buses[2].iter_mut().zip(&strip.coefficients()[2 + SUBS..]) {
+                    bus.iter_mut().zip(&trimmed).for_each(|(sum, sample)| *sum += sample * gain);
+                }
             }
             Feed::Group(group) => {
                 let flow: Vec<Vec<f64>> = SURROUND.iter().map(|channel_gain| signal[block_start..block_end].iter().map(|sample| sample * channel_gain).collect()).collect();

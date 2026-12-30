@@ -212,7 +212,8 @@
       "required": [
         "level_db",
         "on",
-        "pre"
+        "pre",
+        "rear"
       ],
       "properties": {
         "level_db": {
@@ -227,6 +228,19 @@
         "on": {
           "description": "The ON key of the send (off = silent).",
           "type": "boolean"
+        },
+        "pan": {
+          "description": "The send's own PAN (−1 … +1), or null: the send follows the channel PAN.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "rear": {
+          "description": "In a 5.1 bus: 0 front … 1 surrounds.",
+          "type": "number",
+          "format": "double"
         }
       }
     },
@@ -344,6 +358,7 @@
       "description": "An auxiliary master (M479). Why: the M479 face draws from it.",
       "type": "object",
       "required": [
+        "channels",
         "level_db",
         "on",
         "talk"
@@ -360,6 +375,12 @@
         "talk": {
           "description": "The INTERCOM talk into this auxiliary (wbs-coms-aux<n>) is read now.",
           "type": "boolean"
+        },
+        "channels": {
+          "description": "The width of the bus now: 2 (stereo) or 6 (5.1).",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
         }
       }
     },

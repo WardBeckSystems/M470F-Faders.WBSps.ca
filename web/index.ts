@@ -11,6 +11,8 @@
  * Used by: src/app.ts (FadersView, for the FADERS and FADER ROUTE racks).
  */
 
+import { openAuxiliaryPan } from './aux-pan';
+import { paired, PAIR_EQUALISER_EVENT } from './rack-pair';
 import { patchRack } from '../../src/modules/rack-patch';
 import { InsertRack } from '../../src/modules/insert-rack';
 import { CONSOLE_EQUALISER_FACES } from './console-inserts';
@@ -70,6 +72,8 @@ export class FadersView {
   private held = false;      // A fader or knob is in the hand: do not draw over it.
   /** The client stamp of the last paint. */
   private stamp = -1;
+  /** True while this rack shows together with the other half of the console (rack-pair.ts). */
+  private paired = false;
   private last = new Map<string, number>(); // The time of the last send of each control (about 15 a second).
   /** `routeRack`: the FADERS ROUTE rack, with each M470F on its ROUTE page (user, 2026-12-06: "When the faders are on
    *  the bottom the routing should open up top", "and visa versa"). */
@@ -78,7 +82,7 @@ export class FadersView {
   private eq = new Set<number>();
   constructor(private element: HTMLElement, private routeRack = false) { this.route = flipLoad(this.rackKey); this.eq = flipLoad(`${this.rackKey}eq`); }
   /** The name of this rack in the kept flips ('faders' or 'fadersroute'). */
-  private get rackKey(): string { return this.routeRack ? 'fadersroute' : 'faders'; }
+  private get rackKey(): 'faders' | 'fadersroute' { return this.routeRack ? 'fadersroute' : 'faders'; }
 
   /** Connects the view to the TAP, the racks and the placement, and sets the event handlers. Why: the XTM calls it once. */
   build(): this {
@@ -89,6 +93,13 @@ export class FadersView {
     if (was) this.per = banksPerRow(+was);
     faders.onChange(() => this.renderSoon());
     faders.watch(this.element);
+    window.addEventListener(PAIR_EQUALISER_EVENT, (pairEvent) => {
+      if (!this.routeRack) return;
+      const channelNumber = (pairEvent as CustomEvent<{ channel: number }>).detail.channel;
+      if (!this.eq.delete(channelNumber)) this.eq.add(channelNumber);
+      flipSave(`${this.rackKey}eq`, this.eq);
+      this.render();
+    });
     racks.onChange(() => this.renderSoon());
     racks.watch(this.element);
     // Channel n is position n of the placement: its name and level. The placement is polled while the faders show.
@@ -128,6 +139,16 @@ export class FadersView {
     for (const eventName of ['pointerup', 'pointercancel'] as const) window.addEventListener(eventName, () => { if (this.held) { this.held = false; if (this.owed) this.render(); } });
     // A rack that is not on the screen is drawn again once when it shows, not at each change while it is hidden.
     onShown(this.element, (on) => { if (on && this.owed) this.render(); });
+    // a right click on an auxiliary knob: where that send sits (aux-pan.ts)
+    this.element.addEventListener('contextmenu', (menuEvent) => {
+      const knob = (menuEvent.target as HTMLElement).closest<HTMLElement>('.mf-send');
+      const auxiliary = knob?.querySelector<HTMLElement>('[data-mf^="aux"]')?.dataset.mf?.slice(3);
+      const channel = +(knob?.closest<HTMLElement>('[data-mf-mod]')?.dataset.mfMod ?? 0);
+      if (!auxiliary || !channel || !faders.online) return;
+      menuEvent.preventDefault();
+      menuEvent.stopPropagation();
+      openAuxiliaryPan(channel, +auxiliary);
+    });
     this.element.addEventListener('dblclick', (doubleClick) => {
       const slider = (doubleClick.target as HTMLElement).closest<HTMLInputElement>('input[data-mf]');
       if (!slider) return;
@@ -145,11 +166,21 @@ export class FadersView {
       const channelNumber = +target.dataset.ceqCh!, route = target.dataset.ceqTo === 'fadersroute';
       this.eq.delete(channelNumber);
       flipSave(`${this.rackKey}eq`, this.eq);
-      if (route !== (this.routeRack !== this.route.has(channelNumber))) { if (!this.route.delete(channelNumber)) this.route.add(channelNumber); flipSave(this.rackKey, this.route); }
+      // paired: the router strip goes back to its router face; no strip turns over to the other half's face
+      if (!this.paired && route !== (this.routeRack !== this.route.has(channelNumber))) { if (!this.route.delete(channelNumber)) this.route.add(channelNumber); flipSave(this.rackKey, this.route); }
       this.render();
     }, true);
     this.element.addEventListener('click', (clickEvent) => {
       // CHANNELS: the console to another bank. On the FADER ROUTE rack, ROUTE / equaliser / FADER turn the rack.
+      // paired: the fader rack stays. Its EQ bank key turns the router rack, and its ROUTE key has nothing to do.
+      const turn = this.paired ? (clickEvent.target as HTMLElement).closest<HTMLElement>('.mf-banks [data-rack-to]') : null;
+      if (turn && (this.routeRack ? turn.dataset.rackTo === 'faders' : true)) {
+        clickEvent.stopPropagation();
+        if (!this.routeRack && turn.dataset.rackTo === 'consoleeq') {
+          window.dispatchEvent(new CustomEvent('xtm-rack-swap', { detail: { from: 'fadersroute', to: 'consoleeq', page: +(turn.closest<HTMLElement>('.mf-banks')?.dataset.mfBank ?? 0) } }));
+        }
+        return;
+      }
       if (channelsClick(clickEvent, this.routeRack ? 'fadersroute' : 'faders')) return;
       const nameTape = (clickEvent.target as HTMLElement).closest<HTMLElement>('.mf-name[data-mtape]');
       if (nameTape) {
@@ -173,6 +204,10 @@ export class FadersView {
       if (keyName === 'mic') { openBoardOf(module); return; } // TRANSDUCER: the microphone, on the circuit board.
       if (keyName === 'gcas') { window.dispatchEvent(new CustomEvent('xtm-rack-swap', { detail: { from: this.rackKey, to: 'gca', page: 0 } })); return; }
       if (keyName === 'gca') { if (faders.online) faders.set({ ch: channelNumber, gca: ((channel.gca ?? 0) + 1) % 9 }); this.render(); return; }
+      if (keyName === 'eq' && this.paired && !this.routeRack && CONSOLE_EQUALISER_FACES[channelNumber - 1]) {
+        window.dispatchEvent(new CustomEvent(PAIR_EQUALISER_EVENT, { detail: { channel: channelNumber } }));
+        return;
+      }
       if (keyName === 'eq' && CONSOLE_EQUALISER_FACES[channelNumber - 1]) {
         // Only this strip turns to its equaliser (its CONSOLE equaliser module, the same copy as the CONSOLE equaliser rack); its ROUTER /
         // FADER keys turn it back (below).
@@ -182,9 +217,10 @@ export class FadersView {
         return;
       }
       if (keyName === 'eq') {
-        window.dispatchEvent(new CustomEvent('xtm-rack-swap', { detail: { from: this.routeRack ? 'fadersroute' : 'faders', to: 'consoleeq', page: Math.floor((channelNumber - 1) / 8) } }));
+        window.dispatchEvent(new CustomEvent('xtm-rack-swap', { detail: { from: this.routeRack || this.paired ? 'fadersroute' : 'faders', to: 'consoleeq', page: Math.floor((channelNumber - 1) / 8) } }));
         return;
       }
+      if (keyName === 'page' && this.paired) return; // the fader stays a fader, the router stays a router
       if (keyName === 'page') {
         // Only that channel turns over (user, 2026-12-09: "when a fader or router is push only that channel should show
         // up as a router the whole pannel should not change"). This is in each rack; the other rack does not open or close.
@@ -342,7 +378,9 @@ export class FadersView {
     const mods = Array.from({ length: CHANNELS }, (_, channelIndex) => {
       // a strip turned to its equaliser: a stand-in, filled with its equaliser module once (equaliserMount); patchRack keeps it while it stays
       const channelNumber = channelIndex + 1;
-      let moduleHtml = this.eq.has(channelNumber) && CONSOLE_EQUALISER_FACES[channelNumber - 1] ? `<div class="mf-eq-slot" data-mf-eq="${channelNumber}"></div>` : faderModuleHtml(channelNumber, this.routeRack !== this.route.has(channelNumber));
+      // paired: the kept flips wait; the fader rack is all faders, the router rack routers and equalisers
+      const equaliser = this.eq.has(channelNumber) && !(this.paired && !this.routeRack) && CONSOLE_EQUALISER_FACES[channelNumber - 1];
+      let moduleHtml = equaliser ? `<div class="mf-eq-slot" data-mf-eq="${channelNumber}"></div>` : faderModuleHtml(channelNumber, this.routeRack !== (!this.paired && this.route.has(channelNumber)));
       moduleHtml = moduleHtml.replace(' data-rack-break="rack"', '');
       if (available.has(channelNumber)) moduleHtml = moduleHtml.replace('class="', 'class="mf-available ');
       if (channelNumber > 1 && (channelNumber - 1) % row === 0) moduleHtml = moduleHtml.replace(/^<(\w+) /, '<$1 data-rack-break="rack" ');
@@ -444,6 +482,9 @@ export class FadersView {
    */
   private paint(): void {
     this.drawShown();
+    // the other half of the console came on screen, or left it: the strips are drawn again (rack-pair.ts)
+    const together = paired(this.element, this.rackKey);
+    if (together !== this.paired) { this.paired = together; this.element.classList.toggle('mf-paired', together); this.render(); }
     // The levels of the placement as they move (dragged on the map): the caps follow, but not the cap in the hand.
     // Each value is as the TAP has it, so that two windows on one TAP show the same (user, 2026-12-09: "say i have two
     // windows... and one local core... they should be mirrored no?"): caps, PAN / PUSH, PICK, SENS and the auxiliary knobs.

@@ -4,7 +4,7 @@
 //! Why a separate file: the save and the restore are one job, apart from the API (Application Programming Interface) and the mix. lib.rs calls `save`
 //! after each POST and `restore` from `start`.
 
-use crate::{own_out, rack, AuxiliarySend, AuxiliaryMaster, GroupControlAmplifier, Group, Strip, AUXILIARY_MASTER_START, GROUP_CONTROL_AMPLIFIER_START, GROUP_CONTROL_AMPLIFIERS, AUXILIARY_RANGE, FADER_RANGE, SENSITIVITY_RANGE, SUBS};
+use crate::{AUXILIARIES, own_out, rack, AuxiliarySend, AuxiliaryMaster, GroupControlAmplifier, Group, Strip, AUXILIARY_MASTER_START, GROUP_CONTROL_AMPLIFIER_START, GROUP_CONTROL_AMPLIFIERS, AUXILIARY_RANGE, FADER_RANGE, SENSITIVITY_RANGE, SUBS};
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use wbs_rackio::lock;
@@ -16,13 +16,13 @@ fn file() -> PathBuf {
 
 /// Gives a send as faders.json keeps it. Why: the strips and the groups have the same four sends.
 fn auxiliary_send_json(send: &AuxiliarySend) -> Value {
-    json!({"level_db": send.level_decibels, "pre": send.before_fader, "on": send.on})
+    json!({"level_db": send.level_decibels, "pre": send.before_fader, "on": send.on, "pan": send.pan, "rear": send.rear})
 }
 
 /// Gives a strip as faders.json keeps it, with each value. Why: `save` writes it, less the defaults. The label is the
 /// last known name of the flow: the face shows it when the flow is gone (XTM (Ward-Beck XTM console)#161).
 fn strip_json(strip: &Strip) -> Value {
-    json!({"flow": strip.flow, "label": strip.label, "sens_db": strip.sensitivity_decibels, "filt": strip.inserts[0], "comp": strip.inserts[1], "ins": strip.point, "level_db": strip.level_decibels, "pan": strip.pan, "push": strip.push, "pull": strip.pull, "on": strip.on, "solo": strip.solo, "m1": strip.master_1, "m2": strip.master_2,
+    json!({"flow": strip.flow, "stereo": strip.stereo, "label": strip.label, "sens_db": strip.sensitivity_decibels, "filt": strip.inserts[0], "comp": strip.inserts[1], "ins": strip.point, "level_db": strip.level_decibels, "pan": strip.pan, "push": strip.push, "pull": strip.pull, "on": strip.on, "solo": strip.solo, "m1": strip.master_1, "m2": strip.master_2,
         "subs": strip.subs, "gca": strip.group_control_amplifier, "aux": strip.auxiliary_sends.iter().map(auxiliary_send_json).collect::<Vec<_>>()})
 }
 
@@ -138,8 +138,8 @@ pub(crate) fn load_groups(settings: &Value, groups: &mut [Group]) {
         group.master_1 = switch(saved_group, "m1", true);
         group.master_2 = switch(saved_group, "m2", true);
         if let Some(sends) = saved_group.get("aux").and_then(Value::as_array) {
-            for (send_index, send) in sends.iter().take(4).enumerate() {
-                group.auxiliary_sends[send_index] = AuxiliarySend { level_decibels: number(send, "level_db", AUXILIARY_RANGE[0]).clamp(AUXILIARY_RANGE[0], AUXILIARY_RANGE[1]), before_fader: switch(send, "pre", false), on: switch(send, "on", true) };
+            for (send_index, send) in sends.iter().take(AUXILIARIES).enumerate() {
+                group.auxiliary_sends[send_index] = AuxiliarySend { level_decibels: number(send, "level_db", AUXILIARY_RANGE[0]).clamp(AUXILIARY_RANGE[0], AUXILIARY_RANGE[1]), before_fader: switch(send, "pre", false), on: switch(send, "on", true), pan: send.get("pan").and_then(Value::as_f64).map(|pan| pan.clamp(-1.0, 1.0)), rear: number(send, "rear", 0.0).clamp(0.0, 1.0) };
             }
         }
     }
@@ -157,6 +157,7 @@ pub(crate) fn load_into(settings: &Value, strips: &mut [Strip]) {
         let strip = &mut strips[strip_index];
         strip.flow = saved_strip.get("flow").and_then(Value::as_str).unwrap_or_default().to_string();
         strip.label = label_of(saved_strip, &strip.flow);
+        strip.stereo = switch(saved_strip, "stereo", false);
         strip.sensitivity_decibels = number(saved_strip, "sens_db", 0.0).clamp(SENSITIVITY_RANGE[0], SENSITIVITY_RANGE[1]);
         strip.inserts = [switch(saved_strip, "filt", true), switch(saved_strip, "comp", false)];
         strip.point = switch(saved_strip, "ins", false);
@@ -176,8 +177,8 @@ pub(crate) fn load_into(settings: &Value, strips: &mut [Strip]) {
             }
         }
         if let Some(sends) = saved_strip.get("aux").and_then(Value::as_array) {
-            for (send_index, send) in sends.iter().take(4).enumerate() {
-                strip.auxiliary_sends[send_index] = AuxiliarySend { level_decibels: number(send, "level_db", AUXILIARY_RANGE[0]).clamp(AUXILIARY_RANGE[0], AUXILIARY_RANGE[1]), before_fader: switch(send, "pre", false), on: switch(send, "on", true) };
+            for (send_index, send) in sends.iter().take(AUXILIARIES).enumerate() {
+                strip.auxiliary_sends[send_index] = AuxiliarySend { level_decibels: number(send, "level_db", AUXILIARY_RANGE[0]).clamp(AUXILIARY_RANGE[0], AUXILIARY_RANGE[1]), before_fader: switch(send, "pre", false), on: switch(send, "on", true), pan: send.get("pan").and_then(Value::as_f64).map(|pan| pan.clamp(-1.0, 1.0)), rear: number(send, "rear", 0.0).clamp(0.0, 1.0) };
             }
         }
     }
