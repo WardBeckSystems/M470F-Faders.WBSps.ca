@@ -25,7 +25,7 @@ import { equaliserId as equaliserId, faders, CHANNELS } from './faders';
 import { names as channelTapes, chName } from './M470F';
 import { SummingView, m473Html } from './summing';
 import { maskingTape, tapeStore, type TapeStore } from '../../src/modules/masking-tape';
-import { channelsHtml, channelsClick, consoleViews, bankOf, banksPerRow, GAP_HTML } from '../../src/modules/channels-bank';
+import { channelsHtml, channelsClick, consoleViews, bankOf, banksPerRow } from '../../src/modules/channels-bank';
 import { bankInUse, SHOWS_EVENT } from '../../src/core/shows';
 
 /** The names of the sub-groups: the tapes on the M473s (summing.ts uses the same store, xtm.summing). */
@@ -67,15 +67,15 @@ export const groupCompressorId = (groupNumber: number) => `M466.${30 + groupNumb
 const BANK_CHANNELS = [1, 2, 3, 4, 5, 6, 7, 8];
 /**
  * Gives the faces of the CONSOLE equaliser racks: sixteen banks of eight EQs, `per` banks a row (a wide rack: user,
- * 2026-12-14, "fill it with the others"), each row's EQs then one blank and its CHANNELS module, as in the FADER ROUTE
- * rack (user, 2026-12-12: `"the channel and EQ selectors with the EQ as well"`): its banks, then ROUTE · equaliser (lit) · FADER.
+ * 2026-12-14, "fill it with the others"), each row's EQs then its CHANNELS module beside the last one (user, 2026-12-30), as in
+ * the FADER ROUTE rack (user, 2026-12-12: `"the channel and EQ selectors with the EQ as well"`): its banks, then ROUTE · equaliser (lit) · FADER.
  */
 export const consoleEqualiserFaces = (per = 1): InsertFace[] => BANKS.flatMap(([face, from], bank) =>
   BANK_CHANNELS.map((bankChannel) => {
     const last = bankChannel === BANK_CHANNELS.length && ((bank + 1) % per === 0 || bank === BANKS.length - 1), lead = bank - (bank % per);
     return {
       ...taped({ ...face, id: equaliserId(from + bankChannel - 1), rackBreak: bank > 0 && bank % per === 0 && bankChannel === 1 }, channelTapes, String(from + bankChannel - 1), () => chName(from + bankChannel - 1), from + bankChannel - 1),
-      ...(last ? { after: () => GAP_HTML + channelsHtml(lead, consoleViews('consoleeq'), per) } : {}),
+      ...(last ? { after: () => channelsHtml(lead, consoleViews('consoleeq'), per) } : {}),
     };
   }));
 /** The faces of the CONSOLE equaliser racks at one bank a row (a strip turned to its equaliser takes its face from here). */
