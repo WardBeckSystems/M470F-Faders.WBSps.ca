@@ -31,8 +31,8 @@ import { microphoneExtra, loadMicrophones, anyMicrophone } from './mic-panel';
 import { boardSource, openBoardOf } from '../../src/modules/board-parts';
 import { channelsHtml, channelsClick, consoleViews, bankOf, BANK, banksPerRow, setBanksAvailable } from '../../src/modules/channels-bank';
 import { bankInUse, SHOWS_EVENT } from '../../src/core/shows';
-import { m526Html } from '../../Status.WBSps.ca/web/m526';
-import { m524aHtml, wireM524a } from '../../Status.WBSps.ca/web/m524a';
+import { m526Html } from '../../SUB MODULE - Status.WBSps.ca/web/m526';
+import { m524aHtml, wireM524a } from '../../SUB MODULE - Status.WBSps.ca/web/m524a';
 
 /**
  * Gives the empty panel of a module: its own opening tag (classes, data-mf-mod, the rack break, the label), no inside.
