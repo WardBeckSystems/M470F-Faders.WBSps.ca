@@ -235,11 +235,25 @@ class FadersClient {
     return this.s.groups.find((group) => group.group === groupNumber) ?? freshGroup(groupNumber);
   }
 
+  /** The request of the last `set` that sent one. */
+  private lastRequest: Promise<unknown> = Promise.resolve();
+
+  /**
+   * Sets a listen key (SOLO, PFL or AFL) of a channel, and gives its request: done when the TAP answered, or could not.
+   * Why: a held key sends on, then off; the off must wait for the on (src/core/tap-or-hold.ts). The request is sent
+   * with `keepalive`, so that the off of a held key still goes when the page closes.
+   */
+  setListenKey(channelNumber: number, keyName: ListenKeyName, on: boolean): Promise<unknown> {
+    this.lastRequest = Promise.resolve();
+    this.set({ ch: channelNumber, [keyName]: on } as FadersPost);
+    return this.lastRequest;
+  }
+
   /** Sends a change (`{ch, …}`, `{ch, aux, …}`, `{group, …}`, `{group, aux, …}` or `{aux_master, …}`) and shows it at once.
    *  Why: the face must not wait for the next poll. The body's type (FadersPost) comes from the Rust POST body (#22). */
   set(body: FadersPost): void {
     if (!this.online) return;
-    const post = () => void fetch(`${DAEMON}/api/faders`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => {});
+    const post = () => { this.lastRequest = fetch(`${DAEMON}/api/faders`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: isListenKey(body) }).catch(() => {}); };
     // The settings of the console as a whole (the SOLO mode, the PFL point): the next poll shows them.
     if ('solo_in_place' in body || 'pfl_point' in body || 'listen_clear' in body) return post();
     if ('gca' in body && !('ch' in body)) {
@@ -288,6 +302,11 @@ class FadersClient {
     post();
   }
 }
+
+/** The listen keys of a channel: on only while somebody listens, and never saved. */
+export type ListenKeyName = 'solo' | 'pfl' | 'afl';
+/** Tells if the body sets a listen key of a channel. */
+const isListenKey = (body: FadersPost): boolean => 'ch' in body && ('solo' in body || 'pfl' in body || 'afl' in body);
 
 /** The one client of the console. */
 export const faders = new FadersClient();
