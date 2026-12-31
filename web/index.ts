@@ -177,7 +177,7 @@ export class FadersView {
     }, true);
     this.element.addEventListener('click', (clickEvent) => {
       // CHANNELS: the console to another bank. On the FADER ROUTE rack, ROUTE / equaliser / FADER turn the rack.
-      // paired: the fader rack stays. Its EQ bank key turns the router rack, and its ROUTE key has nothing to do.
+      // paired: the fader rack stays. Its equaliser bank key turns the router rack, and its ROUTE key has nothing to do.
       const turn = this.paired ? (clickEvent.target as HTMLElement).closest<HTMLElement>('.mf-banks [data-rack-to]') : null;
       if (turn && (this.routeRack ? turn.dataset.rackTo === 'faders' : true)) {
         clickEvent.stopPropagation();
