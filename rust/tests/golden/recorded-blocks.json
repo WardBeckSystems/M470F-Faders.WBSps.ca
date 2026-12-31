@@ -650,20 +650,20 @@
   },
   "made-again": {
     "flows": {
-      "wbs-faders-a1": "111264 frames cb3ba464751eab0e",
-      "wbs-faders-a2": "111264 frames 3342f59e8453b80d",
-      "wbs-faders-a3": "38400 frames c4d9727bc306ee0c",
-      "wbs-faders-a4": "111264 frames 27cacc221d8c9102",
-      "wbs-faders-a5": "111264 frames 871d702a6d056a64",
-      "wbs-faders-aux": "111264 frames 38efe7416e9988aa",
-      "wbs-faders-comp-2": "111264 frames 93e40c194084486a",
-      "wbs-faders-filt-2": "111264 frames 93e40c194084486a",
-      "wbs-faders-filt-49": "111264 frames 408e136ef4e7275b",
-      "wbs-faders-master": "111264 frames f701aaf4ddcd68dd",
-      "wbs-faders-s1": "111264 frames 386dc89b6f1d1208",
-      "wbs-faders-s3": "111264 frames b17afb552e80921f",
-      "wbs-faders-s4": "111264 frames 0b1e815161ee4fb4",
-      "wbs-faders-sub": "111264 frames a8003e3b2a139c06"
+      "wbs-faders-a1": "111264 frames 0181cb3f2d835e32",
+      "wbs-faders-a2": "111264 frames 4ff72d3c93e1cc7f",
+      "wbs-faders-a3": "38400 frames bea9de989672443c",
+      "wbs-faders-a4": "111264 frames 8a609bb28ddb39af",
+      "wbs-faders-a5": "111264 frames 46ff482024c045ab",
+      "wbs-faders-aux": "111264 frames 6e5fac827f358879",
+      "wbs-faders-comp-2": "111264 frames 4861a3e2638a461f",
+      "wbs-faders-filt-2": "111264 frames 4861a3e2638a461f",
+      "wbs-faders-filt-49": "111264 frames 773c22676c0f2110",
+      "wbs-faders-master": "111264 frames 93092b924d5e8327",
+      "wbs-faders-s1": "111264 frames 188f4f8a607e7470",
+      "wbs-faders-s3": "111264 frames 20f14cf64ec03f97",
+      "wbs-faders-s4": "111264 frames 40f910b0c7a14369",
+      "wbs-faders-sub": "111264 frames 7ad883bdc9eff7cb"
     },
     "channels": [
       "\"NAME test-first\" \"\" [-11.0]",
@@ -714,7 +714,7 @@
       "\"\" \"\" [-120.0]",
       "\"\" \"\" [-120.0]",
       "\"\" \"\" [-120.0]",
-      "\"NAME test-stereo\" \"\" [-10.5,-10.5]",
+      "\"NAME test-stereo\" \"\" [-10.5,-10.6]",
       "\"\" \"\" [-120.0]",
       "\"\" \"\" [-120.0]",
       "\"\" \"\" [-120.0]",
@@ -797,15 +797,15 @@
     ],
     "groups": [
       "\"SUB 1\" \"\" [-45.2]",
-      "\"NAME test-stereo\" \"\" [-18.0,-18.1]",
-      "\"NAME test-quad\" \"\" [-19.0,-19.1,-19.0,-19.0]",
-      "\"NAME test-wide\" \"\" [-19.0,-19.0,-19.0,-19.0,-19.0,-19.0,-19.1,-19.0]",
+      "\"NAME test-stereo\" \"\" [-18.0,-18.0]",
+      "\"NAME test-quad\" \"\" [-19.0,-19.0,-19.0,-19.0]",
+      "\"NAME test-wide\" \"\" [-19.0,-19.0,-19.0,-19.0,-19.0,-19.0,-19.0,-19.0]",
       "\"SUB 5\" \"\" [-120.0]",
       "\"SUB 6\" \"\" [-120.0]",
       "\"SUB 7\" \"\" [-120.0]",
       "\"SUB 8\" \"\" [-120.0]"
     ],
-    "buses": "{\"master\":{\"flow\":\"wbs-faders-master\",\"dbfs\":[-1.0,0.3]},\"sub\":{\"flow\":\"wbs-faders-sub\",\"dbfs\":[-25.2,-18.1,-15.6,-12.1,-120.0,-120.0,-120.0,-120.0]},\"aux\":{\"flow\":\"wbs-faders-aux\",\"dbfs\":[-25.2,-12.6,-30.3,-17.3,-6.0,-120.0,-120.0,-120.0]}}",
+    "buses": "{\"master\":{\"flow\":\"wbs-faders-master\",\"dbfs\":[-2.1,0.2]},\"sub\":{\"flow\":\"wbs-faders-sub\",\"dbfs\":[-25.2,-18.9,-15.6,-12.2,-120.0,-120.0,-120.0,-120.0]},\"aux\":{\"flow\":\"wbs-faders-aux\",\"dbfs\":[-19.4,-12.6,-31.1,-17.4,-6.4,-120.0,-120.0,-120.0]}}",
     "error": "CH 2 EQ: M462B.12 not running (dry); CH 2 COMPRESSOR: M466.2 not running (dry); CH 3 EQ: M462B.13 not running (dry); SUB-GROUP 1 EQ: M462B.31 not running (dry); SUB-GROUP 2 EQ: M462B.32 not running (dry); SUB-GROUP 2 COMPRESSOR: M466.32 not running (dry); SUB-GROUP 3 EQ: M462B.33 not running (dry); SUB-GROUP 3 COMPRESSOR: M466.33 not running (dry); SUB-GROUP 4 EQ: M462B.34 not running (dry); SUB-GROUP 4 COMPRESSOR: M466.34 not running (dry); SUB-GROUP 5 EQ: M462B.35 not running (dry); SUB-GROUP 5 COMPRESSOR: M466.35 not running (dry); SUB-GROUP 6 EQ: M462B.36 not running (dry); SUB-GROUP 6 COMPRESSOR: M466.36 not running (dry); SUB-GROUP 7 EQ: M462B.37 not running (dry); SUB-GROUP 7 COMPRESSOR: M466.37 not running (dry); SUB-GROUP 8 EQ: M462B.38 not running (dry); SUB-GROUP 8 COMPRESSOR: M466.38 not running (dry); CH 3: test-missing not found"
   }
 }

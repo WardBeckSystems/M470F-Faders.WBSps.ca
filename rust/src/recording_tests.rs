@@ -186,8 +186,11 @@ fn the_recorded_blocks_are_the_same() {
     // A flow that its writer makes again, wider.
     console.make_again("test-first", 2);
     console.make_again("wbs-coms-aux1", 1);
-    TestClock::advance(Duration::from_secs(1));
-    console.settle();
+    // Twice: the talk of the INTERCOM may take a second to come back.
+    for _second in 0..2 {
+        TestClock::advance(Duration::from_secs(1));
+        console.settle();
+    }
     console.run(200, |_, _| true);
     results.insert("made-again".into(), console.result());
 
