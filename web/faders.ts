@@ -36,8 +36,9 @@ import type { Aux, Bus, FaderCh, Faders, FadersPost, Gca, Group } from './api-ty
 /** An INSERT return: the ROUTER destination `INS CH n` / `INS SG n` (apps/router of the TAP, out 13 … 44). `inputs`: what
  *  is routed there. `channels` > 0 while its flow runs (no flow while nothing is routed). */
 export interface InsertReturn { flow: string; label: string; inputs: string[]; channels: number }
-/** The owner of an INSERT return: a channel (`'ch'`) or a sub-group (`'sg'`). */
-export type InsertKind = 'ch' | 'sg';
+/** The INSERT point of a return: before the fader on a channel (`'ch'`) or a sub-group (`'sg'`), and on a channel also
+ *  before the equaliser (`'pre_eq'`) and after the fader (`'post'`). The ROUTER names them `ins_<kind>`. */
+export type InsertKind = 'ch' | 'sg' | 'pre_eq' | 'post';
 
 /**
  * The number of channels: 128, sixteen banks of eight (user, 2026-12-10: "I would like there to be 24 faders. 3 racks
@@ -113,6 +114,7 @@ export const OWN = ['wbs-faders-master', 'wbs-faders-sub', 'wbs-faders-aux'];
 /** Gives channel `ch` with the defaults of the TAP. Why: the face draws the rack before the first poll. */
 const freshChannel = (channel: number): FaderCh => ({
   ch: channel, stereo: false, flow: '', label: '', sens_db: 0, filt: true, comp: false, filt_module: '', comp_module: '', ins: false, ins_send: '', ins_ret: '', ins_label: '',
+  ins_pre_eq: false, ins_pre_eq_send: '', ins_pre_eq_ret: '', ins_pre_eq_label: '', ins_post: false, ins_post_send: '', ins_post_ret: '', ins_post_label: '',
   level_db: 0, pan: 0, push: 0, pull: 0, on: true, solo: false, solo_safe: false, pfl: false, afl: false, m1: true, m2: true,
   subs: Array(SUBS).fill(false), gca: 0, aux: Array.from({ length: 8 }, () => 0).map(() => ({ level_db: AUXILIARY_OFF, pre: false, on: true, pan: null, rear: 0 })), dbfs: [],
 });
@@ -139,7 +141,7 @@ class FadersClient {
   private timer = new ShownTimer(250, () => void this.poll());
   private busy = false;
   /** The INSERT returns as the ROUTER has them (GET /api/router, once a second while the faders show). */
-  ret: Record<InsertKind, InsertReturn[]> = { ch: [], sg: [] };
+  ret: Record<InsertKind, InsertReturn[]> = { ch: [], sg: [], pre_eq: [], post: [] };
   private polls = 0;
 
   /** Calls `cb` when the shape of the console changes. Why: the views draw their racks again. */
@@ -181,7 +183,7 @@ class FadersClient {
     }
     if (this.polls++ % 4 === 0) await this.pollReturns();
     // Draw again only when a value other than the meters (and the fader in the hand) changed.
-    const shape = JSON.stringify([[this.ret.ch, this.ret.sg].map((returns) => returns.map((insertReturn) => [insertReturn.inputs, insertReturn.channels > 0])),this.s.channels.map((channel) => [channel.flow, channel.label, channel.on, channel.solo, channel.solo_safe, channel.pfl, channel.afl, channel.filt, channel.comp, channel.ins, channel.ins_label, channel.m1, channel.m2, channel.subs, channel.gca, channel.aux.map((send) => [send.pre, send.on])]),
+    const shape = JSON.stringify([Object.values(this.ret).map((returns) => returns.map((insertReturn) => [insertReturn.inputs, insertReturn.channels > 0])),this.s.channels.map((channel) => [channel.flow, channel.label, channel.on, channel.solo, channel.solo_safe, channel.pfl, channel.afl, channel.filt, channel.comp, channel.ins, channel.ins_label, channel.ins_pre_eq, channel.ins_pre_eq_label, channel.ins_post, channel.ins_post_label, channel.m1, channel.m2, channel.subs, channel.gca, channel.aux.map((send) => [send.pre, send.on])]),
       this.s.groups.map((group) => [group.flow, group.label, group.channels, group.ins, group.ins_label, group.on, group.m1, group.m2, group.aux.map((send) => [send.pre, send.on])]), this.s.aux_masters.map((master) => master.on), this.s.error, this.s.solo_in_place, !!this.s.buses.pfl, !!this.s.buses.afl]);
     if (shape !== this.shape) { this.shape = shape; this.emit(); }
   }
@@ -193,11 +195,11 @@ class FadersClient {
       const outputs: any[] = Array.isArray(reply?.outputs) ? reply.outputs : [];
       const of = (kind: string) => outputs.filter((output) => output?.kind === kind).sort((first, second) => first.n - second.n)
         .map((output) => ({ flow: String(output.flow ?? ''), label: String(output.label ?? ''), inputs: Array.isArray(output.inputs) ? output.inputs.map(String) : [], channels: +output.channels || 0 }));
-      this.ret = { ch: of('ins_ch'), sg: of('ins_sg') };
+      this.ret = { ch: of('ins_ch'), sg: of('ins_sg'), pre_eq: of('ins_pre_eq'), post: of('ins_post') };
     } catch { /* The router answers with the rest. */ }
   }
 
-  /** Gives INSERT return n of a strip (`'ch'`) or a sub-group (`'sg'`), if the router of the TAP has it. */
+  /** Gives INSERT return n of kind `kind`, if the router of the TAP has it (an older TAP has no `pre_eq` and `post`). */
   insReturn(kind: InsertKind, returnNumber: number): InsertReturn | undefined {
     return this.ret[kind][returnNumber - 1];
   }

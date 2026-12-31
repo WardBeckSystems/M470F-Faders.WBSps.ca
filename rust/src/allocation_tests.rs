@@ -41,6 +41,16 @@ fn a_warm_pass_allocates_nothing_and_opens_no_file() {
         passes += 50;
     }
 
+    // With the `PRE EQ` and the POST FADER INSERT in, and a return on each.
+    console.add_source(&crate::before_equaliser_return_flow(0));
+    console.add_source(&crate::after_fader_return_flow(0));
+    let body = serde_json::json!({"ch": 1, "ins_pre_eq": true, "ins_post": true});
+    crate::post(body.as_object().expect("an object")).expect("the rack takes the body");
+    console.settle();
+    console.run(50, |_, _| true);
+    assert_eq!(watched(&mut console, 100), Found::NOTHING, "in passes with the INSERT points in");
+    assert!(console.worker.returns[crate::BEFORE_EQUALISER_SLOT].reader.is_some() && console.worker.returns[crate::AFTER_FADER_SLOT].reader.is_some(), "both returns are read");
+
     // The settings change and a source is made again while the audio runs: the opener thread does the work of it.
     console.change();
     assert_eq!(watched(&mut console, 100), Found::NOTHING, "in the passes after a change of the settings");

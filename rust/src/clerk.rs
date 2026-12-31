@@ -6,7 +6,7 @@
 //! (WardBeckSystems/WBSps.ca-Site-building-tools#64).
 
 use crate::inserts::{set_insert_label, Slot};
-use crate::{auxiliary_widths, rack, summing_output, summing_outputs_wanted, Rack, GROUPS, INSERT_NAME, INSERT_SLOTS, RATE, STRIPS, SUBS, SUMMING_OUTPUTS};
+use crate::{auxiliary_widths, FIRST_ROUTER_POINT, rack, summing_output, summing_outputs_wanted, Rack, GROUPS, INSERT_NAME, INSERT_SLOTS, RATE, STRIPS, SUBS, SUMMING_OUTPUTS};
 use std::sync::Arc;
 use wbs_mxl::{engine, MxlFlow};
 use wbs_rackio::opener::{Clerk, Tried};
@@ -78,12 +78,13 @@ impl Clerk for FadersClerk {
 fn settle_return(entry: &Tried) -> Option<String> {
     let return_index = entry.place - FIRST_RETURN;
     let (owner, slot) = (Slot::of(return_index / INSERT_SLOTS), return_index % INSERT_SLOTS);
-    if slot == 2 {
-        set_insert_label(owner, entry.reader.as_ref().map(|opened| opened.label()).unwrap_or_default());
+    let is_router_point = slot >= FIRST_ROUTER_POINT;
+    if is_router_point {
+        set_insert_label(owner, slot, entry.reader.as_ref().map(|opened| opened.label()).unwrap_or_default());
     }
     match (&entry.reader, slot) {
         (Some(_), _) => None,
-        (None, 2) => Some(format!("{} INSERT: {} not found (dry)", owner.name(), entry.source)),
+        (None, _) if is_router_point => Some(format!("{} {}: {} not found (dry)", owner.name(), INSERT_NAME[slot], entry.source)),
         (None, _) => Some(format!("{} {}: {} not running (dry)", owner.name(), INSERT_NAME[slot], owner.module(slot))),
     }
 }

@@ -4,10 +4,11 @@
 //!
 //! - PFL takes the strip before its fader and before CHANNEL ON, at unity gain (a mono strip on both sides), from one
 //!   of four places of the strip (`ListenPoint`, one choice for the console; PRE FADER at the start):
-//!   input + SENSITIVITY → [PRE EQUALISER insert] → EQUALISER → width → [POST EQUALISER insert] → fader → [POST FADER insert] → routing.
-//!   In the strip of now the EQUALISER is the EQUALISER insert, and the COMPRESSOR and the INSERT point come after it. It has
-//!   no PRE EQUALISER insert yet, so INPUT and PRE EQUALISER are the same signal until one is there. No PFL place is after the fader.
-//! - AFL takes the strip after its fader, CHANNEL ON and GCA (Group Control Amplifier), with its PAN.
+//!   input + SENSITIVITY → [PRE EQ INSERT] → EQUALISER → [COMPRESSOR → INSERT] → fader → [POST FADER INSERT] → routing.
+//!   INPUT is after the SENSITIVITY, PRE EQUALISER after the `PRE EQ INSERT`, POST EQUALISER before the blocks after the
+//!   EQUALISER and PRE FADER after them. No PFL place is after the fader.
+//! - AFL takes the strip after its fader, CHANNEL ON and GCA (Group Control Amplifier), with its PAN, and after its
+//!   POST FADER INSERT when that is in.
 //!
 //! SOLO goes onto AFL too while the console is not in the solo in place mode (`solo_in_place` off).
 //!
@@ -18,7 +19,7 @@
 //!
 //! Why a separate file: the listen buses are one job, apart from the mix that goes to air.
 
-use crate::{pan_law, Strip};
+use crate::{pan_law, Strip, BEFORE_FADER_ORDER};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -60,12 +61,14 @@ impl ListenPoint {
         ListenPoint::ALL.into_iter().find(|point| point.name() == name)
     }
 
-    /// Gives how many of the strip's inserts (EQUALISER, COMPRESSOR, INSERT) are in the signal that PFL takes.
-    pub(crate) fn inserts_before(self) -> usize {
+    /// Gives how many slots before the fader (`BEFORE_FADER_ORDER`: `PRE EQ INSERT`, EQUALISER, COMPRESSOR, INSERT) are in the
+    /// signal that PFL takes.
+    pub(crate) fn slots_before(self) -> usize {
         match self {
-            ListenPoint::Input | ListenPoint::BeforeEqualiser => 0,
-            ListenPoint::AfterEqualiser => 1,
-            ListenPoint::BeforeFader => 3,
+            ListenPoint::Input => 0,
+            ListenPoint::BeforeEqualiser => 1,
+            ListenPoint::AfterEqualiser => 2,
+            ListenPoint::BeforeFader => BEFORE_FADER_ORDER.len(),
         }
     }
 }
@@ -130,7 +133,9 @@ fn on_after_fader_bus(strip: &Strip, solo_in_place: bool) -> bool {
 ///
 /// Why: SOLO in place does not change them: a listen key hears its own strip.
 pub(crate) fn listen_gains(strip: &Strip, amplifier_gain: f64, solo_in_place: bool) -> ListenGains {
-    let after = if on_after_fader_bus(strip, solo_in_place) { strip.post() * amplifier_gain } else { 0.0 };
+    // With the POST FADER INSERT in, the fader is already on the signal that comes back.
+    let fader = if strip.after_fader_gain.is_some() { 1.0 } else { strip.post() * amplifier_gain };
+    let after = if on_after_fader_bus(strip, solo_in_place) { fader } else { 0.0 };
     let (gain_left, gain_right) = pan_law(strip.pan);
     [if strip.before_fader_listen { 1.0 } else { 0.0 }, gain_left * after, gain_right * after]
 }

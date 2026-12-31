@@ -22,7 +22,7 @@ fn auxiliary_send_json(send: &AuxiliarySend) -> Value {
 /// Gives a strip as faders.json keeps it, with each value. Why: `save` writes it, less the defaults. The label is the
 /// last known name of the flow: the face shows it when the flow is gone (XTM (Ward-Beck XTM console)#161).
 fn strip_json(strip: &Strip) -> Value {
-    json!({"flow": strip.flow, "stereo": strip.stereo, "label": strip.label, "sens_db": strip.sensitivity_decibels, "filt": strip.inserts[0], "comp": strip.inserts[1], "ins": strip.point, "level_db": strip.level_decibels, "pan": strip.pan, "push": strip.push, "pull": strip.pull, "on": strip.on, "solo": strip.solo, "solo_safe": strip.solo_safe, "m1": strip.master_1, "m2": strip.master_2,
+    json!({"flow": strip.flow, "stereo": strip.stereo, "label": strip.label, "sens_db": strip.sensitivity_decibels, "filt": strip.inserts[0], "comp": strip.inserts[1], "ins": strip.point, "ins_pre_eq": strip.before_equaliser, "ins_post": strip.after_fader, "level_db": strip.level_decibels, "pan": strip.pan, "push": strip.push, "pull": strip.pull, "on": strip.on, "solo": strip.solo, "solo_safe": strip.solo_safe, "m1": strip.master_1, "m2": strip.master_2,
         "subs": strip.subs, "gca": strip.group_control_amplifier, "aux": strip.auxiliary_sends.iter().map(auxiliary_send_json).collect::<Vec<_>>()})
 }
 
@@ -176,6 +176,8 @@ pub(crate) fn load_into(settings: &Value, strips: &mut [Strip]) {
         strip.sensitivity_decibels = number(saved_strip, "sens_db", 0.0).clamp(SENSITIVITY_RANGE[0], SENSITIVITY_RANGE[1]);
         strip.inserts = [switch(saved_strip, "filt", true), switch(saved_strip, "comp", false)];
         strip.point = switch(saved_strip, "ins", false);
+        strip.before_equaliser = switch(saved_strip, "ins_pre_eq", false);
+        strip.after_fader = switch(saved_strip, "ins_post", false);
         strip.level_decibels = number(saved_strip, "level_db", 0.0).clamp(FADER_RANGE[0], FADER_RANGE[1]);
         strip.pan = number(saved_strip, "pan", 0.0).clamp(-1.0, 1.0);
         strip.push = number(saved_strip, "push", 0.0).clamp(-1.0, 1.0);
@@ -205,6 +207,21 @@ pub(crate) fn load_into(settings: &Value, strips: &mut [Strip]) {
 mod tests {
     use super::*;
     use crate::{GROUPS, STRIPS};
+
+    /// Checks that a file from before the `PRE EQ` and POST FADER INSERT points leaves them out and keeps its INSERT, and
+    /// that the two points are saved and read back.
+    #[test]
+    fn the_insert_points_load() {
+        let mut strips = vec![Strip::new()];
+        load_into(&json!({"channels": [{"ins": true, "comp": true}]}), &mut strips);
+        assert!(strips[0].point && !strips[0].before_equaliser && !strips[0].after_fader && strips[0].inserts == [true, true]);
+        (strips[0].before_equaliser, strips[0].after_fader) = (true, true);
+        let kept = saved(&strips, &[], &[]);
+        assert_eq!((&kept["channels"][0]["ins_pre_eq"], &kept["channels"][0]["ins_post"]), (&json!(true), &json!(true)));
+        let mut read = vec![Strip::new()];
+        load_into(&kept, &mut read);
+        assert!(read[0].before_equaliser && read[0].after_fader && read[0].point);
+    }
 
     /// Checks that a new rack saves nothing, and that a changed rack reads back the same.
     #[test]

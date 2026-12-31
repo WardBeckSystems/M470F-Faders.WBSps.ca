@@ -86,6 +86,14 @@
         "gca",
         "ins",
         "ins_label",
+        "ins_post",
+        "ins_post_label",
+        "ins_post_ret",
+        "ins_post_send",
+        "ins_pre_eq",
+        "ins_pre_eq_label",
+        "ins_pre_eq_ret",
+        "ins_pre_eq_send",
         "ins_ret",
         "ins_send",
         "label",
@@ -155,6 +163,38 @@
         },
         "ins_label": {
           "description": "What comes back on the INSERT return (\"\" for nothing).",
+          "type": "string"
+        },
+        "ins_pre_eq": {
+          "description": "The `PRE EQ INSERT` point is in (after SENSITIVITY, before the EQUALISER).",
+          "type": "boolean"
+        },
+        "ins_pre_eq_send": {
+          "description": "The flow of the `PRE EQ INSERT` send.",
+          "type": "string"
+        },
+        "ins_pre_eq_ret": {
+          "description": "The ROUTER return of the `PRE EQ INSERT` point (`PRE EQ INS CH n`).",
+          "type": "string"
+        },
+        "ins_pre_eq_label": {
+          "description": "What comes back on the `PRE EQ INSERT` return (\"\" for nothing).",
+          "type": "string"
+        },
+        "ins_post": {
+          "description": "The POST FADER INSERT point is in (after the fader, before the PAN and the assigns).",
+          "type": "boolean"
+        },
+        "ins_post_send": {
+          "description": "The flow of the POST FADER INSERT send.",
+          "type": "string"
+        },
+        "ins_post_ret": {
+          "description": "The ROUTER return of the POST FADER INSERT point (`POST INS CH n`).",
+          "type": "string"
+        },
+        "ins_post_label": {
+          "description": "What comes back on the POST FADER INSERT return (\"\" for nothing).",
           "type": "string"
         },
         "level_db": {

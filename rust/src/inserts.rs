@@ -5,7 +5,7 @@
 //! Why a separate file: the wiring of the inserts is one job. A plugin talks to another plugin only through the host
 //! (POST /api/racks), never through its crate. lib.rs calls `link` from POST and `start`; worker.rs reads the returns.
 
-use crate::{group_insert_return_flow, group_insert_send_flow, group_insert_module, group_send_flow, insert_return_flow, insert_send_flow, insert_module, rack, rack_out, send_flow, Rack, INSERT_NAME, RATE, STRIPS};
+use crate::{after_fader_return_flow, after_fader_send_flow, before_equaliser_return_flow, before_equaliser_send_flow, group_insert_return_flow, group_insert_send_flow, group_insert_module, group_send_flow, insert_return_flow, insert_send_flow, insert_module, rack, rack_out, send_flow, Rack, AFTER_FADER_SLOT, BEFORE_FADER_SLOT, FIRST_ROUTER_POINT, INSERT_NAME, BEFORE_EQUALISER_SLOT, RATE, STRIPS};
 use serde_json::{json, Value};
 use std::sync::Arc;
 use wbs_mxl::{engine, MxlFlow};
@@ -33,7 +33,8 @@ fn rack_source(id: &str) -> Option<String> {
 
 /// The owner of an insert: strip k or sub-group g (both 0-based).
 ///
-/// Why: the strips and the sub-groups have the same three inserts, with different names and modules.
+/// Why: the strips and the sub-groups have the same three inserts, with different names and modules. A strip also has the
+/// `PRE EQ` and POST FADER points; a sub-group has none, and its names for them are empty.
 #[derive(Clone, Copy)]
 pub(crate) enum Slot {
     Strip(usize),
@@ -48,28 +49,39 @@ impl Slot {
             Slot::Group(g) => group_insert_module(g, slot),
         }
     }
-    /// Gives the send flow of insert `w` (2: the INSERT point).
+    /// Gives the send flow of insert `slot` ("" for a point that a sub-group does not have).
     pub(crate) fn send(self, slot: usize) -> String {
         match (self, slot) {
-            (Slot::Strip(k), 2) => insert_send_flow(k),
-            (Slot::Group(g), 2) => group_insert_send_flow(g),
-            (Slot::Strip(k), _) => send_flow(k, slot),
-            (Slot::Group(g), _) => group_send_flow(g, slot),
+            (Slot::Strip(strip_index), BEFORE_FADER_SLOT) => insert_send_flow(strip_index),
+            (Slot::Strip(strip_index), BEFORE_EQUALISER_SLOT) => before_equaliser_send_flow(strip_index),
+            (Slot::Strip(strip_index), AFTER_FADER_SLOT) => after_fader_send_flow(strip_index),
+            (Slot::Group(group_index), BEFORE_FADER_SLOT) => group_insert_send_flow(group_index),
+            (Slot::Group(_), BEFORE_EQUALISER_SLOT | AFTER_FADER_SLOT) => String::new(),
+            (Slot::Strip(strip_index), _) => send_flow(strip_index, slot),
+            (Slot::Group(group_index), _) => group_send_flow(group_index, slot),
         }
     }
-    /// Gives the return flow of insert `w`: the output of the rack module, or the ROUTER return of the INSERT point.
+    /// Gives the return flow of insert `slot`: the output of the rack module, or the ROUTER return of an INSERT point
+    /// ("" for a point that a sub-group does not have).
     pub(crate) fn return_flow(self, slot: usize) -> String {
         match (self, slot) {
-            (Slot::Strip(k), 2) => insert_return_flow(k),
-            (Slot::Group(g), 2) => group_insert_return_flow(g),
+            (Slot::Strip(strip_index), BEFORE_FADER_SLOT) => insert_return_flow(strip_index),
+            (Slot::Strip(strip_index), BEFORE_EQUALISER_SLOT) => before_equaliser_return_flow(strip_index),
+            (Slot::Strip(strip_index), AFTER_FADER_SLOT) => after_fader_return_flow(strip_index),
+            (Slot::Group(group_index), BEFORE_FADER_SLOT) => group_insert_return_flow(group_index),
+            (Slot::Group(_), BEFORE_EQUALISER_SLOT | AFTER_FADER_SLOT) => String::new(),
             _ => rack_out(&self.module(slot)),
         }
     }
-    /// Tells if insert `w` is switched in now.
+    /// Tells if insert `slot` is switched in now.
     fn on(self, state: &Rack, slot: usize) -> bool {
         match self {
-            Slot::Strip(k) => if slot < 2 { state.strips[k].inserts[slot] } else { state.strips[k].point },
-            Slot::Group(g) => if slot < 2 { state.groups[g].inserts[slot] } else { state.groups[g].point },
+            Slot::Strip(strip_index) => state.strips[strip_index].switches()[slot],
+            Slot::Group(group_index) => match slot {
+                BEFORE_FADER_SLOT => state.groups[group_index].point,
+                BEFORE_EQUALISER_SLOT | AFTER_FADER_SLOT => false,
+                _ => state.groups[group_index].inserts[slot],
+            },
         }
     }
     /// Tells if insert `w` is wired now: switched in, and (for a channel) a flow is assigned. A channel without a flow
@@ -126,7 +138,7 @@ fn ensure_send(state: &mut Rack, owner: Slot, slot: usize) -> Arc<MxlFlow> {
     let media_engine = engine();
     let flow = Arc::new(MxlFlow::new(&media_engine.shared_memory_base_folder(), &media_engine.domain_id(), &id, &label, RATE, channels, RATE as usize * RING_SECONDS, 256, "rack"));
     wbs_mxl::register_flow(flow.clone());
-    wbs_log::information("faders", &format!("writing {id} ({channels} ch) to {}", if slot == 2 { "the ROUTER".to_string() } else { owner.module(slot) }));
+    wbs_log::information("faders", &format!("writing {id} ({channels} ch) to {}", if slot >= FIRST_ROUTER_POINT { "the ROUTER".to_string() } else { owner.module(slot) }));
     state.sends[owner.index()][slot] = Some(flow.clone());
     flow
 }
@@ -135,21 +147,22 @@ fn ensure_send(state: &mut Rack, owner: Slot, slot: usize) -> Arc<MxlFlow> {
 ///
 /// - In: the rack makes the send and points the module at it.
 /// - Out: the rack clears the source of the module (only if it is still the send of the rack) and closes the send.
-/// - The INSERT point (w 2) has no module: the rack only makes or closes its send. The ROUTER does the rest.
+/// - An INSERT point (slot 2 and up) has no module: the rack only makes or closes its send. The ROUTER does the rest.
 ///
 /// Why: POST and `start` call it when an insert changes.
 pub(crate) fn link(owner: Slot, slot: usize, on: bool) {
-    let id = if slot == 2 { String::new() } else { owner.module(slot) };
+    let is_router_point = slot >= FIRST_ROUTER_POINT;
+    let id = if is_router_point { String::new() } else { owner.module(slot) };
     let send = owner.send(slot);
-    if slot == 2 && on {
+    if is_router_point && on {
         ensure_send(&mut lock(rack()), owner, slot);
-        wbs_log::information("faders", &format!("{} INSERT in: {send} → the ROUTER, back from {}", owner.name(), owner.return_flow(slot)));
+        wbs_log::information("faders", &format!("{} {} in: {send} → the ROUTER, back from {}", owner.name(), INSERT_NAME[slot], owner.return_flow(slot)));
     } else if on {
         ensure_send(&mut lock(rack()), owner, slot);
         rack_post(json!({"id": id, "source": send}));
         wbs_log::information("faders", &format!("{} {} in: {id}", owner.name(), INSERT_NAME[slot]));
     } else {
-        if slot < 2 && rack_source(&id).as_deref() == Some(send.as_str()) {
+        if !is_router_point && rack_source(&id).as_deref() == Some(send.as_str()) {
             rack_post(json!({"id": id, "source": ""}));
         }
         if let Some(flow) = lock(rack()).sends[owner.index()][slot].take() {
@@ -160,13 +173,17 @@ pub(crate) fn link(owner: Slot, slot: usize, on: bool) {
     }
 }
 
-/// Sets the label of the signal that comes back into the INSERT point of `at` ("" while none comes).
+/// Sets the label of the signal that comes back into an INSERT point ("" while none comes).
 ///
 /// Why: GET shows it, and the signal path uses the return only while a signal comes back.
-pub(crate) fn set_insert_label(owner: Slot, label: String) {
+pub(crate) fn set_insert_label(owner: Slot, slot: usize, label: String) {
     let mut state = lock(rack());
     match owner {
-        Slot::Strip(k) => state.strips[k].insert_label = label,
-        Slot::Group(g) => state.groups[g].insert_label = label,
+        Slot::Strip(strip_index) => match slot {
+            BEFORE_EQUALISER_SLOT => state.strips[strip_index].before_equaliser_label = label,
+            AFTER_FADER_SLOT => state.strips[strip_index].after_fader_label = label,
+            _ => state.strips[strip_index].insert_label = label,
+        },
+        Slot::Group(group_index) => state.groups[group_index].insert_label = label,
     }
 }

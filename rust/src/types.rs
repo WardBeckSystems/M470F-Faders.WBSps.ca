@@ -69,6 +69,30 @@ pub struct FaderChannel {
     /// What comes back on the INSERT return ("" for nothing).
     #[serde(rename = "ins_label")]
     pub insert_label: String,
+    /// The `PRE EQ INSERT` point is in (after SENSITIVITY, before the EQUALISER).
+    #[serde(rename = "ins_pre_eq")]
+    pub before_equaliser_insert: bool,
+    /// The flow of the `PRE EQ INSERT` send.
+    #[serde(rename = "ins_pre_eq_send")]
+    pub before_equaliser_send: String,
+    /// The ROUTER return of the `PRE EQ INSERT` point (`PRE EQ INS CH n`).
+    #[serde(rename = "ins_pre_eq_ret")]
+    pub before_equaliser_return: String,
+    /// What comes back on the `PRE EQ INSERT` return ("" for nothing).
+    #[serde(rename = "ins_pre_eq_label")]
+    pub before_equaliser_label: String,
+    /// The POST FADER INSERT point is in (after the fader, before the PAN and the assigns).
+    #[serde(rename = "ins_post")]
+    pub after_fader_insert: bool,
+    /// The flow of the POST FADER INSERT send.
+    #[serde(rename = "ins_post_send")]
+    pub after_fader_send: String,
+    /// The ROUTER return of the POST FADER INSERT point (`POST INS CH n`).
+    #[serde(rename = "ins_post_ret")]
+    pub after_fader_return: String,
+    /// What comes back on the POST FADER INSERT return ("" for nothing).
+    #[serde(rename = "ins_post_label")]
+    pub after_fader_label: String,
     /// The fader, decibels (−80 = OFF … +15; 0 = unity, the −15 mark).
     #[serde(rename = "level_db")]
     pub level_decibels: f64,

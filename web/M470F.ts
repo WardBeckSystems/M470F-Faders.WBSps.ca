@@ -9,13 +9,13 @@
  *
  * - FADER: the red input selector (the source, any MXL (Media eXchange Layer) flow), channel ON and SOLO, PAN · PUSH · PICK, and the P&G fader of
  *   the AMS-81 with the meter of the channel beside it.
- * - ROUTE: the assigns of the M470C, MASTER 1 · 2 and SUB 1 … 8 (PAN between the pairs); SENS, INSERT and TRANSDUCER;
+ * - ROUTE: the assigns of the M470C, MASTER 1 · 2 and SUB 1 … 8 (PAN between the pairs); SENS, the three INSERT keys and TRANSDUCER;
  *   and the four auxiliary sends of the M470A, each with ON, PRE / PST and its level.
  *
  * The key at the foot turns the page. This file draws the module. Other files:
  * - strip-keys.ts: the keys and the text helpers.
  * - placed.ts: the values that a placed channel takes from the placement.
- * - insert-return.ts: the INSERT key and the INSERT RETURN screw.
+ * - insert-return.ts: the INSERT keys and the INSERT RETURN screw.
  * - tape-stack.ts: the name tapes and their stack.
  * - lost-source.ts: the name of a source that is gone.
  *
@@ -32,7 +32,7 @@ import { faders, FADER_OFF, FADER_MAXIMUM, faderPosition, faderMark, AUXILIARY_O
 import { decibelsText, key, winkKey, wink, winkRow } from './strip-keys';
 import { levelOf, panOf, pullOf, pushOf, channelName } from './placed';
 import { automationKeys, channelIdentifier } from './automation-keys';
-import { insertKey, insertReturnSelect } from './insert-return';
+import { channelInsertKeys, channelInsertReturns } from './insert-return';
 import { lostSource } from './lost-source';
 import { names, stackedTapes } from './tape-stack';
 import { escapeMarkup } from '../../src/core/escape-markup';
@@ -269,7 +269,7 @@ function routePage(channel: FaderCh): string {
     </div>
     <!-- TRANSDUCER beside SENS (user, 2026-12-09: "beside the sens should be a button called Transducer, this should load the
          microphone selector from the data list"): opens this channel's microphone (mic-panel.ts), as holding the model number does -->
-    ${insertKey(channel, `INS CH ${channel.ch}`)}
+    ${channelInsertKeys(channel)}
     <div class="mf-sens mf-xdcr">
       ${winkKey('data-mf-key="mic"', false, 'amber', 'MIC', 'TRANSDUCER: pick this channel\'s microphone (maker, model, type, pattern) from the microphone list').replace(' disabled', '')}
       <span class="mf-lbl">TRANSDUCER</span>
@@ -289,7 +289,7 @@ export function faderModuleHtml(channelNumber: number, route: boolean): string {
   const channel = faders.ch(channelNumber);
   const name = channel.stereo ? `ST ${channelNumber}` : channelName(channelNumber);
   const routeModel = channelNumber >= M460_FIRST_CHANNEL ? 'M460' : 'M470R';
-  const insertReturn = insertReturnSelect('ch', channelNumber, channel);
+  const insertReturn = channelInsertReturns(channel);
   return `<section class="wbs-mod mf-mod${route ? ' mf-route' : ''}${faders.online ? '' : ' ir-idle'}${insertReturn.className}" data-mf-mod="${channelNumber}"${channelNumber > 1 && channelNumber % 8 === 1 ? ' data-rack-break="rack"' : ''} aria-label="${escapeMarkup(`${route ? `${routeModel} assignment` : 'M470F fader'} ${name}`)}">
     <!-- M470F the fader, M470R its routing page (user, 2026-12-06: "M470F … f Fader", "then the M470R") -->
     <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>${route ? routeModel : 'M470F'}</span></div>

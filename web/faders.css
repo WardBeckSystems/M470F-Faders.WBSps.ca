@@ -176,6 +176,16 @@ html.xtm-console-stacked #fadersStage .mf-fm > .mf-pg { right: 0; }
 .mf-mod.ir-slot { --wbs-screw-b: none; }
 .mf-mod.ir-slot > .ir-rx-screw.ir-rx-live { box-shadow: 0 0 0 2px #22c55e, 0 0 6px #22c55e; }
 .mf-ins-rx .ir-tx { text-align: left; }
+/* a channel's three INSERT returns, in the order of the signal (insert-return.ts channelInsertReturns) */
+.mf-ins-point { display: flex; flex-direction: column; gap: 1px; }
+.mf-ins-point > b { font-size: 0.5rem; letter-spacing: 0.06em; text-align: left; }
+/* the three INSERT keys, one under the other beside SENS (insert-return.ts channelInsertKeys) */
+.mf-points { gap: 2px; }
+.mf-points > .mf-lbl { font-size: 0.48rem; letter-spacing: 0.02em; }
+.mf-point { display: flex; align-items: center; gap: 3px; align-self: flex-start; }
+.mf-point > .mf-wink.mf-wink-key { width: 22px; height: 13px; }
+.mf-point > .mf-lbl { font-size: 0.42rem; letter-spacing: 0; white-space: nowrap; }
+.mf-point-none { opacity: 0.45; }
 
 /* the triangle's keys on a channel's EQ (console-inserts.ts): ROUTER over FADER, left of the LF gain */
 .ceq-nav { display: flex; flex-direction: column; align-items: stretch; gap: 4px; pointer-events: auto; }
