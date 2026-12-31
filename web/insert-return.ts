@@ -116,27 +116,55 @@ function channelReturnHtml(channel: FaderCh, point: ChannelPoint, attribute: (cu
       <div class="ir-tx${state.fault ? ' ir-tx-err' : ''}" title="${escapeMarkup(state.send ? `sends ${state.send}` : NOT_IN_TAP)}">${escapeMarkup(back)}</div></div>`;
 }
 
+/** Gives the selectors of the three INSERT returns of a channel: what the bottom screw shows while it is open. */
+function channelReturnsHtml(channel: FaderCh): string {
+  const options = (current: string) => flowOptions('faders-insret', (flow) => flow.id.startsWith('wbs-router-'), current);
+  return CHANNEL_POINTS.map((point) => channelReturnHtml(channel, point, options)).join('');
+}
+
+/** Gives the key of the bottom screw of channel `channelNumber`. */
+const channelScrewId = (channelNumber: number): string => `faders.ch.${channelNumber}`;
+
 /**
  * Gives the three INSERT returns of a channel in the bottom screw of its module, in the order of the signal. The screw
  * is lit while a return runs, and red while a point is in and nothing comes back into it.
+ *
+ * The selectors are built only while the screw is open (`openChannelReturns` builds them at the press): a closed screw
+ * shows nothing, and the page at launch does not carry three hidden selectors for each strip.
  */
 export function channelInsertReturns(channel: FaderCh): { className: string; html: string } {
-  const id = `faders.ch.${channel.ch}`;
+  const id = channelScrewId(channel.ch);
   const states = CHANNEL_POINTS.map((point) => pointState(channel, point));
   const said = !faders.online ? 'needs the Ward-Beck Audio Tap' : states.map((state, index) => `${CHANNEL_POINTS[index]!.short} ${state.back || (state.into ? 'nothing back' : 'out')}`).join(', ');
   const live = states.some((state) => state.live);
   const screw = receiverScrew(id, `INSERT RETURNS ${said}`, states.some((state) => state.fault)).replace('class="ir-rx-screw', `class="ir-rx-screw${live ? ' ir-rx-live' : ''}`);
-  const options = (current: string) => flowOptions('faders-insret', (flow) => flow.id.startsWith('wbs-router-'), current);
+  const open = receiverSlotOpen(id);
   return {
-    className: ` ir-slot${receiverSlotOpen(id)}`,
-    html: `<div class="wbs-mod-grp ir-rx mf-ins-rx" data-title="INSERT RETURNS">${CHANNEL_POINTS.map((point) => channelReturnHtml(channel, point, options)).join('')}</div>${screw}`,
+    className: ` ir-slot${open}`,
+    html: `<div class="wbs-mod-grp ir-rx mf-ins-rx" data-title="INSERT RETURNS" data-mf-returns="${channel.ch}">${open ? channelReturnsHtml(channel) : ''}</div>${screw}`,
   };
+}
+
+/**
+ * Builds the selectors of a channel's INSERT returns when its screw was opened and they are not there yet.
+ *
+ * Why here: the screw is opened on each page that shows the module (FADERS, FADER ROUTE, the channel path), and not each of
+ * them draws its modules again after a click.
+ */
+function openChannelReturns(screw: HTMLElement): void {
+  const returns = screw.closest('.ir-slot')?.querySelector<HTMLElement>('[data-mf-returns]');
+  if (!returns || returns.childElementCount > 0 || screw.getAttribute('aria-expanded') !== 'true') return;
+  const channelNumber = +returns.dataset.mfReturns!;
+  if (screw.dataset.irRxScrew === channelScrewId(channelNumber)) returns.innerHTML = channelReturnsHtml(faders.ch(channelNumber));
 }
 
 // The screws and their selectors, on each M470F / M470R / M473 (one listener for the page).
 if (typeof document !== 'undefined') {
   document.addEventListener('click', (clickEvent) => {
-    if ((clickEvent.target as HTMLElement).closest?.('.mf-mod [data-ir-rx-screw]')) receiverScrewClick(clickEvent);
+    const screw = (clickEvent.target as HTMLElement).closest?.<HTMLElement>('.mf-mod [data-ir-rx-screw]');
+    if (!screw) return;
+    receiverScrewClick(clickEvent);
+    openChannelReturns(screw);
   });
   document.addEventListener('change', (changeEvent) => {
     const select = (changeEvent.target as HTMLElement).closest?.<HTMLSelectElement>('select[data-mf-insret]');
