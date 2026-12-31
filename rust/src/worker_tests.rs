@@ -181,7 +181,7 @@ fn a_bursty_clock_input_never_sets_the_outputs_back() {
         if let Some(previous_end) = end {
             assert!(place >= previous_end, "block {step_index} went back {} ms", (previous_end - place) as f64 / 48.0);
         }
-        assert!(place + frame_count as u64 <= media_now + RATE as u64 * wbs_mxl::HOLD_MS / 1000, "block {step_index} more than 40 ms ahead");
+        assert!(place + frame_count as u64 <= media_now + RATE as u64 * wbs_mxl::HOLD_MILLISECONDS / 1000, "block {step_index} more than 40 ms ahead");
         end = Some(place + frame_count as u64);
         have -= frame_count;
     }

@@ -162,7 +162,7 @@ fn ensure_outputs() -> [Arc<MxlFlow>; 3] {
 }
 
 /// Gives the frames to mix in this block: what the clock input gives (wbs_rackio lead.rs), but no more than keeps
-/// the outputs within `HOLD_MS` (40 milliseconds) of the clock's `now_m` (`ClockedWriter::room`). The rest waits in the input.
+/// the outputs within `HOLD_MILLISECONDS` (40 milliseconds) of the clock's `now_m` (`ClockedWriter::room`). The rest waits in the input.
 ///
 /// Why: an input that came in a burst (a writer that rests 20 milliseconds on silence) put the head of the outputs more than
 /// 50 milliseconds ahead of the clock; the flow set it back, 9 … 20 milliseconds behind where it was, and every intercom reader of
