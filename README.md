@@ -175,7 +175,7 @@ The Audio Tap mixes the sound on this computer. The source goes through the sens
 
 | No. | Control | What it does |
 |---|---|---|
-| 1 | **Source screen** | Selects the flow of the channel. When the source goes away, the screen keeps its last name and shows GONE. |
+| 1 | **Source screen** | Selects the flow of the channel. When the source goes away, the screen keeps its last name, shows GONE and is inverted. |
 | 2 | **CH ON** | Turns the channel on or off. Off also stops the aux sends that are set to PRE. It starts on. |
 | 3 | **PAN** | Moves the sound from left to right. On a stereo source it is the balance, and it shows BAL. A double-click centres it. |
 | 4 | **PUSH** | Moves the sound closer (F) or away (B). A double-click centres it. |
@@ -234,7 +234,7 @@ The Audio Tap mixes the sound on this computer. The source goes through the sens
 | The meter moves, but the channel is not in the mix. | Another channel is soloed in place, or no bus is selected. | Push SOLO CLEAR on a monitor module. Then push ROUTE and make sure that M1 and M2 are lit. |
 | The fader moves by itself. | The strip follows a take of the automation. | Push OFF or SAFE on the strip. |
 | The fader is up, but the channel is quiet or silent. | The channel is on a GCA master that is down or off. | Push GCAS and raise that master, or push GCA until no number shows. |
-| The source screen shows GONE. | The sender of the flow stopped. | Start the sender again, or pick another flow. |
+| The source screen is inverted and shows GONE. | The sender of the flow stopped. | Start the sender again, or pick another flow. |
 
 #### Good to know
 
