@@ -125,6 +125,7 @@ flowchart LR
 | Module | What it does | Live module | Archive document | Core code |
 |---|---|---|---|---|
 | **M470F Fader Module** | ONE CONSOLE CHANNEL: ON, PAN, FADER, METER | [#faders](https://xtm.wbsps.ca/#faders) | new; from [M470](https://github.com/WardBeckSystems/MODULES.INPUT-PRE-AMPS.M470-Input-Module) | [wbs-faders](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tree/main/rust/src) |
+| **M460 M460 Assignment Module** | THE M460 BUS ASSIGN KEYS AND AUX SENDS OF ONE CHANNEL, CHANNELS 57-128 | [#fadersroute](https://xtm.wbsps.ca/#fadersroute) | new; from [M460](https://github.com/WardBeckSystems/MODULES.INPUT-PRE-AMPS.M460-Input-Module) | [wbs-faders](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tree/main/rust/src) |
 | **M470R Assignment Module** | THE BUSES AND AUX SENDS OF ONE CHANNEL | [#fadersroute](https://xtm.wbsps.ca/#fadersroute) | new; from [M470](https://github.com/WardBeckSystems/MODULES.INPUT-PRE-AMPS.M470-Input-Module) | [wbs-faders](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tree/main/rust/src) |
 | **M473 Submaster Module** | ONE SUB GROUP TO THE MASTERS AND AUXES | [#summing](https://xtm.wbsps.ca/#summing) | [M473](https://github.com/WardBeckSystems/MODULES.SUMMING.M473-Submaster-Module) | [wbs-faders](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tree/main/rust/src) |
 | **M479 AUX Summing Module** | THE FOUR AUX MASTERS, EACH WITH A VU | [#summing](https://xtm.wbsps.ca/#summing) | [M479](https://github.com/WardBeckSystems/MODULES.SUMMING.M479-Dual-Auxiliary-Module) | [wbs-faders](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tree/main/rust/src) |
@@ -444,7 +445,7 @@ The M479 has the masters of four aux buses. Use it to set the level that leaves 
 
 #### How it works
 
-The aux sends of the channels and of the sub groups add up on their bus. The M479 sets the level of that sum, and the Audio Tap sends it out as a flow. One module has AUX 1 to AUX 4, and the other has AUX 5 to AUX 8. From top to bottom the highest number comes first. Each master starts on, at 0 dB.
+The aux sends of the channels and of the sub groups add up on their bus. The M479 sets the level of that sum, and the Audio Tap sends it out as a flow. One module has AUX 1 to AUX 4, and the other has AUX 5 to AUX 8. From top to bottom the highest number comes first. Each master starts on, at 0 dB. Each master also has a PRE rule. It says when the PRE sends into its bus are cut. CH ONLY: only CH ON of the channel cuts them. This is the rule at the start. CUT DOWN: they are also cut while the fader is closed. CUT UP: they are also cut while the fader is open. CH ON off cuts a PRE send under each rule. A fader is open from −75 dB and closed below −78 dB. The fader of a channel includes its GCA. A closed GCA, or a GCA that is off, counts as a closed fader. For a sub group, the fader is its level. The POST sends and the INTERCOM talk do not follow the rule.
 
 #### On the face
 
@@ -453,7 +454,8 @@ The aux sends of the channels and of the sub groups add up on their bus. The M47
 | 1 | **VU meter** | Shows the level of the bus. 0 VU is −20 dBFS. |
 | 2 | **ON** | Turns the bus on or off. |
 | 3 | **LEVEL** | Sets the level of the bus from off to +10 dB. A double-click sets 0 dB. |
-| 4 | **Tape** | Holds the name of the bus, such as the effect that it feeds. Click it to write. |
+| 4 | **PRE rule** | The printed name AUX n is the key of the PRE rule. Click it, or right click it, and select when the PRE sends into this bus are cut: CH ONLY, CUT DOWN (also while the fader is closed) or CUT UP (also while the fader is open). It starts at CH ONLY. A mark beside the name shows CUT DOWN or CUT UP. With an older Audio Tap the name is not a key. |
+| 5 | **Tape** | Holds the name of the bus, such as the effect that it feeds. Click it to write. |
 
 #### How to feed an effect from an aux bus
 
@@ -472,12 +474,30 @@ The aux sends of the channels and of the sub groups add up on their bus. The M47
 
 **Result:** The lamp of the key is out, and the bus is silent. The sends of the channels do not change.
 
+#### How to stop a cue feed when the channel goes on air
+
+1. Set the cue send of each channel to PRE: turn its knob left from the 6 o'clock position.
+2. Find the AUX master of the cue bus on the M479.
+3. Click its printed name, and select CUT UP.
+4. Open the fader of one channel.
+5. Close the fader again.
+
+**Result:** The cue feed of a channel is silent while its fader is open, and comes back when the fader is closed. On the routing face, the blue light of a send that is cut is a ring.
+
+#### How to make a foldback follow the faders
+
+1. Find the AUX master of the foldback on the M479.
+2. Click its printed name, and select CUT DOWN.
+
+**Result:** Each PRE send into this bus is silent while its fader is closed. The level of the send does not follow the fader.
+
 #### If something is wrong
 
 | What you see or hear | Why | What to do |
 |---|---|---|
 | The needle does not move. | No channel sends to the bus, or the sends are off. | Turn the knob of this aux on a channel, away from off. |
 | The needle moves, but the receiver is silent. | The receiver does not take the flow of this bus. | Pick the aux flow in the source list of the receiver. |
+| A PRE send is silent, and the blue light in its knob is a ring. | The PRE rule of its AUX master cuts the send now. | Click the printed name of that AUX master and select CH ONLY, or move the fader. |
 
 ### M470G GCA Master Module
 
@@ -571,7 +591,7 @@ M470F (FADER page):
 | Control | What it does |
 |---|---|
 | Input selector | The MXL flow of the channel. The outputs of the bucket are not in the list. A source that is gone shows its last name and GONE; its id is in the tooltip. |
-| CH ON | Turns the channel on and off (also the PRE sends). |
+| CH ON | Turns the channel on and off (also the PRE sends, under each PRE rule of the M479). |
 | SOLO | The monitor hears the channel after its fader (the AFL bus). In the solo in place mode (the key reads SIP, red) the masters and subs carry only the soloed and the SOLO SAFE channels. |
 | PFL | Pre-fader listen: the monitor hears the channel before its fader. |
 | AFL | After-fader listen: the monitor hears the channel after its fader, PAN kept. |
@@ -595,7 +615,7 @@ M470R (ROUTE page):
 | AUX knobs | One knob for each send, in pages A1-A4 and A5-A8. OFF is at 6 o'clock. Left of it is PRE (before the fader), right of it is PST (post fader). The level is −60 (off) … +10 dB. Push the middle: send off or on, level kept. Double-click: change PRE and PST. Control + click: 0 dB. |
 
 M473 (SUMMING): INSERT, ON, the input selector, M1 · M2, the AUX sends, the fader, the meter and the name tape.
-M479 (SUMMING): ON, the level knob (double-click: 0 dB), the VU meter and the name tape for each AUX master. CHANNELS (M470B, from Channels.WBSps.ca) banks the console.
+M479 (SUMMING): ON, the level knob (double-click: 0 dB), the VU meter, the PRE rule and the name tape for each AUX master. A click or a right click on the printed name (AUX n) opens the PRE rule; a mark beside the name shows a rule other than CH ONLY. The PRE rule says when the PRE sends into the bus are cut: CH ONLY (`channel_on`, by CH ON alone, the rule at the start), CUT DOWN (`cut_when_closed`, also while the fader is closed) or CUT UP (`cut_when_open`, also while the fader is open: a cue feed that stops on air). A fader is open from −75 dB and closed below −78 dB; between the two it stays as it was. The fader of a channel includes the level and ON of its GCA; the fader of a sub-group is its level. On the M470R and the M473, the blue light of a PRE send that its rule cuts is a ring. CHANNELS (M470B, from Channels.WBSps.ca) banks the console.
 
 M470G (GCA):
 
@@ -615,6 +635,8 @@ Without the Tap, the buckets are dim and the controls do nothing.
 |---|---|---|---|---|
 | M470F | in | the MXL flow that you pick, `wbs-rack-m462b-<n>` | – | – |
 | M470F | out | `wbs-faders-filt-<n>` | – | – |
+| M460 | in | the MXL flow that you pick, `wbs-rack-m462b-<n>` | – | – |
+| M460 | out | `wbs-faders-filt-<n>` | – | – |
 | M470R | in | the MXL flow that you pick, `wbs-rack-m462b-<n>` | – | – |
 | M470R | out | `wbs-faders-filt-<n>` | – | – |
 | M473 | in | `wbs-rack-m462b-<n>`, `wbs-rack-m466-<n>` | – | – |
@@ -674,7 +696,7 @@ POST /api/faders   {"ch": 1…128, "flow"?, "sens_db"?, "filt"?, "comp"?, "ins"?
 POST /api/faders   {"ch": 1…128, "aux": 1…8, "level_db"?, "pre"?, "on"?}
 POST /api/faders   {"group": 1…8, "flow"?, "filt"?, "comp"?, "ins"?, "level_db"?, "on"?, "m1"?, "m2"?}
 POST /api/faders   {"group": 1…8, "aux": 1…8, "level_db"?, "pre"?, "on"?}
-POST /api/faders   {"aux_master": 1…8, "level_db"?, "on"?}
+POST /api/faders   {"aux_master": 1…8, "level_db"?, "on"?, "pre_rule"?: "channel_on" | "cut_when_closed" | "cut_when_open"}
 POST /api/faders   {"gca": 1…8, "level_db"?, "on"?}
 ```
 
@@ -689,6 +711,8 @@ the nearest limit. The typed schema is in [rust/schema](rust/schema).
 | `filt`, `comp`, `ins` | The EQ (equalizer), COMPRESSOR and INSERT switches |
 | `subs` | `[bool ×8]`, or `{"n": bool}` for SUB n only |
 | `outs` | The summing outputs now: `{flow, label, bus: "sub"|"aux", n}` |
+| `pre_rule` | The PRE rule of an AUX master: when the PRE sends into its bus are cut. `channel_on` (the start), `cut_when_closed`, `cut_when_open`. Another word is an error and changes nothing. An older `faders.json` has none: `channel_on` |
+| `fader_open` | Read only, on each channel and each group: the fader (with its GCA) is open. Open from −75 dB, closed below −78 dB; after a restart a fader between the two starts as closed |
 
 The Tap transmits `wbs-faders-master` (2 channels), `wbs-faders-sub` (8 channels) and `wbs-faders-aux` (8 channels) as
 MXL (Media eXchange Layer) flows. It also makes `wbs-faders-s<n>` and `wbs-faders-a<n>` (1 channel) while a strip is
@@ -697,7 +721,7 @@ routed to SUB n or AUX n. The insert sends are `wbs-faders-filt-<n>`, `-comp-<n>
 
 The Tap keeps the settings in `faders.json` beside its log. The strip, group and AUX 1-4 settings are also parameters of
 the Tap registry (`rust/src/plugin.rs` `params()`, `GET /api/params?module=faders`), for example `faders/3/level`,
-`faders/3/aux/2/on`, `faders/group/1/level` and `faders/aux/4/on`. Each is an NMOS IS-07 tally and an IS-12 object with
+`faders/3/aux/2/on`, `faders/group/1/level`, `faders/aux/4/on` and `faders/aux/4/pre_rule`. Each is an NMOS IS-07 tally and an IS-12 object with
 the same path. AUX 5-8 and the GCA masters have no parameter yet: use `POST /api/faders`.
 
 ## Parameters
@@ -755,20 +779,36 @@ A new parameter goes at the end of the list in `rust/src/plugin.rs`: NMOS IS-12 
 Crate [`wbs-faders`](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tree/main/rust/src)
 
 <details>
-<summary>72 public items</summary>
+<summary>108 public items</summary>
 
 | Public item | What it does |
 |---|---|
+| `enum BeforeFaderRule` (`before_fader_rule`) | When the PRE-FADER sends into one auxiliary bus are cut. |
+| `const RULES_AT_THE_START: [BeforeFaderRule; AUXILIARIES] = [BeforeFaderRule::Ch …` (`before_fader_rule`) | The rule of each auxiliary bus at the start: CHANNEL ON alone. |
+| `const RULE_WORDS: [(BeforeFaderRule, &str); 3] = [(BeforeFaderRule::ChannelOn …` (`before_fader_rule`) | The three rules with their words on the wire, `channel_on` first. |
+| `fn word(self) -> &'static str` (`before_fader_rule`, `BeforeFaderRule`) | Gives the word of the rule on the wire and in faders.json. |
+| `fn from_word(word: &str) -> Option<BeforeFaderRule>` (`before_fader_rule`, `BeforeFaderRule`) | Reads a rule from its word. |
+| `fn before_fader_gain(rule: BeforeFaderRule, on: bool, fader_is_open: bool) -> f64` (`before_fader_rule`) | Gives the gain of a PRE-FADER send before its level: 1 when it is heard, 0 when it is cut. |
+| `enum ListenPoint` | The place of the strip that PFL takes, one choice for the console. |
+| `const ALL: [ListenPoint; 4] = [ListenPoint::Input, ListenPoint::BeforeEqualiser …` (`ListenPoint`) | Every place, in the order of the signal. |
+| `fn name(self) -> &'static str` (`ListenPoint`) | Gives the name on the wire and in faders.json. |
+| `fn from_name(name: &str) -> Option<ListenPoint>` (`ListenPoint`) | Gives the place of a name, or None. |
+| `const LISTEN_OUTPUTS: [(&str, &str, usize); 2] = [("wbs-faders-pfl", "FADERS PF …` | The two listen transmitters: flow id, label, channels. |
+| `fn listening_flow() -> Option<&'static str>` | Gives the flow that the monitor controller should play now, or None. |
 | `fn sensitivity_to_gain(decibels: f64) -> f64` | Gives the gain of SENSITIVITY (the input trim), clamped to `SENSITIVITY_RANGE`. |
 | `fn fader_gain(decibels: f64) -> f64` | Gives the gain of the fader. |
 | `fn auxiliary_gain(decibels: f64) -> f64` | Gives the gain of an auxiliary send or auxiliary master. |
 | `fn send_live(on: bool, level_decibels: f64) -> bool` | Tells if an auxiliary send is live: its ON key is on and its level is above the bottom of `AUXILIARY_RANGE` (off). |
 | `fn pan_law(pan: f64) -> (f64, f64)` | Gives the constant-power pan law: (left, right), −3 decibels each at the centre. |
-| `fn fold(bus: &[Vec<f64>], frame_count: usize) -> (Vec<f64>, Vec<f64>)` | Folds a bus of any width to stereo (left, right) for `n` samples. - Mono goes to both sides. |
-| `fn apply(left: &[f64], right: &[f64], coefficients: &[[f64; COEFFICIENT_COUNT]], buses: &mut [Vec<Vec<f64>>; 3])` | Adds one block of a strip (left, right; the same for mono) into the buses (master 2, sub 8, auxiliary 4), with the coefficients `c[i][k]` of each sample … |
+| `fn fold(bus: &[Vec<f64>], frame_count: usize) -> (Vec<f64>, Vec<f64>)` | Folds a bus of any width to stereo (left, right) for `frame_count` samples. - Mono goes to both sides. |
+| `fn apply(left: &[f64], right: &[f64], coefficients: &[[f64; COEFFICIENT_COUNT]], buses: &mut [Vec<Vec<f64>>; 3])` | Adds one block of a strip (left, right; the same for mono) into the masters and the subs (auxiliary.rs does the auxiliaries), with the coefficients `c[i][k]` … |
 | `fn insert_module(strip_index: usize, which: usize) -> String` | Gives the bucket module of insert `which` (0 equaliser, 1 COMPRESSOR) of strip `k` (0-based). - The equaliser, by bank of eight: channel 1-8 the M462Bs, 9-16 … |
 | `fn group_insert_module(group_index: usize, which: usize) -> String` | Gives the bucket module of insert `which` of sub-group `g` (0-based): M462B.31 … .38, M466.31 … .38. |
 | `fn insert_send_flow(strip_index: usize) -> String` | Gives the flow of the INSERT point send of strip `k`. |
+| `fn before_equaliser_send_flow(strip_index: usize) -> String` | Gives the flow of the `PRE EQ INSERT` send of strip `strip_index`. |
+| `fn before_equaliser_return_flow(strip_index: usize) -> String` | Gives the `PRE EQ INSERT` return of strip `strip_index` in the ROUTER. |
+| `fn after_fader_send_flow(strip_index: usize) -> String` | Gives the flow of the POST FADER INSERT send of strip `strip_index`. |
+| `fn after_fader_return_flow(strip_index: usize) -> String` | Gives the POST FADER INSERT return of strip `strip_index` in the ROUTER. |
 | `fn group_insert_send_flow(group_index: usize) -> String` | Gives the flow of the INSERT point send of sub-group `g`. |
 | `fn insert_return_flow(strip_index: usize) -> String` | Gives the INSERT point return of strip `k`: the insert return destination of the ROUTER. |
 | `fn group_insert_return_flow(group_index: usize) -> String` | Gives the INSERT point return of sub-group `g` in the ROUTER. |
@@ -777,7 +817,18 @@ Crate [`wbs-faders`](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tr
 | `fn send_flow(strip_index: usize, which: usize) -> String` | Gives the flow that strip `k` sends to its insert `which`. |
 | `fn after_inserts(strip_index: usize, flow: &str, inserts: [bool; 2]) -> String` | Gives the flow that carries the signal of strip `k` after its inserts (`flow`: its input). |
 | `fn insert_feed(strip_index: usize, flow: &str, inserts: [bool; 2], which: usize) -> String` | Gives the flow that feeds insert `which` of strip `k`: the input, or the output of the equaliser when both inserts are in. |
+| `const OPEN_FROM_DECIBELS: f64 = -75.0` (`on_air`) | A fader at this level or above is open, decibels. |
+| `const CLOSED_BELOW_DECIBELS: f64 = -78.0` (`on_air`) | A fader below this level is closed, decibels. |
+| `fn stays_open(was_open: bool, level_decibels: f64) -> bool` (`on_air`) | Tells if a fader at `level_decibels` is open: open from −75 decibels, closed below −78 decibels, and between the two it stays as it was (`was_open`). |
 | `fn plug()` | Plugs the faders into the host: the route, the signal path, the parameters and the start. |
+| `const TRACKS: usize = 32` | The number of track busses: TRACK 1 … 32. |
+| `const TRACK_FLOW: &str = "wbs-faders-track"` | The flow that carries all the tracks, one channel each. |
+| `struct TrackSet(u128)` | A set of tracks. |
+| `fn has(self, track_index: usize) -> bool` (`TrackSet`) | Tells if track `track_index` (from 0) is in the set. |
+| `fn put(&mut self, track_index: usize, on: bool)` (`TrackSet`) | Puts track `track_index` (from 0) in the set, or takes it out. |
+| `fn numbers(self) -> Vec<usize>` (`TrackSet`) | Gives the tracks of the set by number, from 1. |
+| `struct TrackSend` | The track assigns of one channel, and the gain of each track now (ramped). |
+| `fn targets(&self, post_gain: f64, pan: f64) -> [f64; TRACKS]` (`TrackSend`) | Gives the gain that each track takes of a channel with the gain `post_gain` after its fader and the PAN `pan`. |
 | `struct Auxiliary` (`types`) | One auxiliary send of a strip or a sub-group. |
 | `struct FaderChannel` (`types`) | One M470F channel. |
 | `struct Group` (`types`) | One M473 sub-group: a flow of any width, its level and ON onto M1 / M2 (folded to stereo) and the four auxiliary sends. |
@@ -788,20 +839,27 @@ Crate [`wbs-faders`](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tr
 | `struct SumOut` (`types`) | A summing output that the bucket made on demand (wbs-faders-s&lt;n>, wbs-faders-a&lt;n>). |
 | `struct Gca` (`types`) | A GCA master (M470G): one fader over every strip assigned to it. |
 | `struct Faders` (`types`) | The GET /api/faders reply. |
+| `struct Track` (`types`) | One track bus (multitrack out). |
+| `struct TrackFeed` (`types`) | One direct track feed: a flow at unity gain onto tracks. |
 | `enum SubsSet` (`body`) | The SUB assigns of a strip in a POST. |
+| `struct ListenPointSet` (`body`) | The choice of the place that PFL (pre-fader listen) takes: `pfl_point`. |
+| `struct SoloModeSet` (`body`) | The mode of SOLO for the console: `solo_in_place`. |
+| `struct ListenClearSet` (`body`) | SOLO CLEAR: `listen_clear`. |
 | `struct ChannelSet` (`body`) | A change to one M470F strip: `ch` and the keys that change. |
 | `struct ChannelAuxiliarySet` (`body`) | A change to one auxiliary send of a strip: `ch`, `aux` and the keys that change. |
 | `struct GroupSet` (`body`) | A change to one M473 sub-group: `group` and the keys that change. |
 | `struct GroupAuxiliarySet` (`body`) | A change to one auxiliary send of a sub-group: `group`, `aux` and the keys that change. |
 | `struct AuxiliaryMasterSet` (`body`) | A change to one auxiliary master (M479): `aux_master` 1 … 8 and the keys that change. |
 | `struct GcaSet` (`body`) | A change to one GCA master (M470G): `gca` 1 … 8 and the keys that change. |
+| `struct TrackOutputSet` (`body`) | A change to the output of one track: `track` 1 … 32. |
+| `struct TrackFeedSet` (`body`) | A change to one direct track feed: `feed` 1 … 8. |
 | `enum FadersPost` (`body`) | The POST /api/faders body: one strip, one send of a strip, one sub-group, one send of a sub-group or one auxiliary master. |
 | `fn parse(body: &Map<String, Value>) -> Result<FadersPost, String>` (`body`) | Reads a POST /api/faders body into its typed form, with the errors that `post` gives. |
 | `fn applied(&self, mut current: [bool; SUBS]) -> [bool; SUBS]` (`body`, `SubsSet`) | Gives the SUB assigns `cur` with this change. |
+| `const SOLO_IN_PLACE_AT_START: bool = false` | The mode of SOLO on a console that nobody set: false, SOLO only feeds the monitor; true, solo in place. |
 | `const STRIPS: usize = 128` | The number of channels of the console: 1 … 24 are the placement's, 25 … 128 are the user's own (not placed). |
 | `const WIDE: usize = 48` | The console's width before 2026-12-13 (48). |
 | `const PLACED: usize = 24` | The number of channels that a placement fills. |
-| `fn stereo(_strip_index: usize) -> bool` | Tells if strip `_strip_index` is stereo. |
 | `const FADER_RANGE: [f64; 2] = [-80.0, 15.0]` | The fader range as gain, decibels: off at the bottom, +15 at the top. |
 | `const AUXILIARY_RANGE: [f64; 2] = [-60.0, 10.0]` | The range of an AUXILIARY send and an AUXILIARY master, decibels (the bottom is off). |
 | `const AUXILIARIES: usize = 8` | The AUXILIARY buses: eight, each with its M479 master. |
@@ -818,17 +876,19 @@ Crate [`wbs-faders`](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tr
 | `fn coefficients(&self) -> [f64; COEFFICIENT_COUNT]` (`Strip`) | Gives the coefficient of each bus when no strip is soloed. |
 | `fn coefficients_with(&self, any_solo: bool) -> [f64; COEFFICIENT_COUNT]` (`Strip`) | Gives the coefficient of each bus: [0, 1] master L / R from the left / right shares, [2 … 9] sub 1 … 8, [10 … 17] auxiliary 1 … 8 (from the mono sum). |
 | `fn coefficients_with_amplifier(&self, any_solo: bool, amplifier_gain: f64) -> [f64; COEFFICIENT_COUNT]` (`Strip`) | The same as `coefficients_with`, with the gain `amplifier_gain` of the strip's GCA master on the fader: MASTER, SUB and the post-fader sends follow it; the … |
+| `fn coefficients_with_rules(&self, any_solo: bool, amplifier_gain: f64, rules: &[BeforeFaderRule; AUXILIARIES]) -> [f64; COEFFICIENT_COUNT]` (`Strip`) | The same as `coefficients_with_amplifier`, with the PRE rule of each AUXILIARY master (before_fader_rule.rs): a PRE-FADER send is × CHANNEL ON, and by its rule … |
 | `const GROUPS: usize = 8` | The number of sub-groups (M473): eight summing points. |
 | `struct Group` | The settings and the meter of one sub-group (one M473). |
 | `fn new() -> Group` (`Group`) | Makes a sub-group with the defaults: no flow, 0 decibels, ON, M1 and M2, EQUALISER and COMPRESSOR in. |
 | `fn post(&self) -> f64` (`Group`) | Gives the gain after the level: the level × ON. |
 | `fn coefficients(&self) -> [f64; COEFFICIENT_COUNT]` (`Group`) | Gives the coefficient of each bus: the masters from the left / right of the fold at the level (no pan), the auxes from its mono sum. |
-| `struct AuxiliaryMaster` | An AUXILIARY master (M479): its level and ON. |
+| `fn coefficients_with_rules(&self, rules: &[BeforeFaderRule; AUXILIARIES]) -> [f64; COEFFICIENT_COUNT]` (`Group`) | The same as `coefficients`, with the PRE rule of each AUXILIARY master (before_fader_rule.rs); the level of the group is its fader. |
+| `struct AuxiliaryMaster` | An AUXILIARY master (M479): its level, ON and the PRE rule of the sends into its bus. |
 | `fn gain(&self) -> f64` (`AuxiliaryMaster`) | Gives the gain of the AUXILIARY master: the level × ON. |
 | `struct GroupControlAmplifier` | A GCA master (M470G): its level and ON, a gain on the fader of each strip assigned to it. |
 | `fn gain(&self) -> f64` (`GroupControlAmplifier`) | Gives the gain of the GCA: the level × ON (−80 decibels is off). |
 | `fn status() -> Value` | Gives the GET /api/faders reply: the channels, the groups, the AUXILIARY masters, the buses, the summing outputs and the error. |
-| `fn devices() -> Vec<wbs_plugin::Device>` | Gives the devices of the bucket (GET /api/plugins): the 128 M470F channels, the eight M473 sub-groups, then the buses MASTER, SUB 1 … 8, AUXILIARY 1 … 8 (with … |
+| `fn devices() -> Vec<wbs_plugin::Device>` | Gives the devices of the bucket (GET /api/plugins): the 128 M470F channels, the eight M473 sub-groups, then the buses MASTER, PFL, AFL, SUB 1 … 8, AUXILIARY 1 … |
 | `fn post(body: &Map<String, Value>) -> Result<Value, String>` | Applies POST /api/faders: one sub-group (`group`), one AUXILIARY master (`aux_master`), or one strip (`ch`) or one of its AUXILIARY sends (`ch` + `aux`). |
 | `fn start()` | Starts the bucket: it restores the saved settings, starts the worker thread, and wires the saved inserts again. |
 
@@ -837,7 +897,7 @@ Crate [`wbs-faders`](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tr
 ### Face
 
 <details>
-<summary>87 exports</summary>
+<summary>105 exports</summary>
 
 | Export | File | What it is |
 |---|---|---|
@@ -851,16 +911,25 @@ Crate [`wbs-faders`](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tr
 | `const sendPosition` | [web/M470F.ts](web/M470F.ts) | Gives the place −1 … +1 of a send's knob. |
 | `sendOfPosition(position)` | [web/M470F.ts](web/M470F.ts) | Gives what a place of the knob writes. |
 | `const sendTap` | [web/M470F.ts](web/M470F.ts) | Gives the tap a place of the knob shows. |
+| `const cutRule` | [web/M470F.ts](web/M470F.ts) | Gives the PRE rule that cuts send `sendIndex` of `owner` now, or undefined. |
 | `const sendRotation` | [web/M470F.ts](web/M470F.ts) | Gives the knob angle: 6 o'clock at OFF, the pointer to the left for PRE and to the right for POST. |
-| `sendKnob(send, sendIndex, online)` | [web/M470F.ts](web/M470F.ts) | Gives the knob of one auxiliary send with its push switch. |
+| `const BEFORE_FADER_RULES` | [web/M470F.ts](web/M470F.ts) | The words of each PRE rule of an auxiliary master (M479): on its window, and in full for the tooltip and the spoken name. |
+| `sendIsCut(send, owner, master)` | [web/M470F.ts](web/M470F.ts) | Tells if the PRE rule of the auxiliary master cuts PRE-FADER send `send` of `owner` (a channel or a sub-group) now (XTM #433). |
+| `sendKnob(send, sendIndex, online, cutBy?)` | [web/M470F.ts](web/M470F.ts) | Gives the knob of one auxiliary send with its push switch. |
 | `paintSendKnob(slider, held)` | [web/M470F.ts](web/M470F.ts) | Draws a send knob at its slider's place while it turns (the bucket is built again when the hand lets go), and gives that place. |
 | `const FADER_SCALE` | [web/M470F.ts](web/M470F.ts) | Gives the scale of the fader (its marks). |
 | `const NO_TAP_WHY` | [web/M470F.ts](web/M470F.ts) | Why a mixing key does nothing without the TAP (its title, so its description; the source picker says the same). |
 | `const M460_FIRST_CHANNEL` | [web/M470F.ts](web/M470F.ts) | From this channel on, the ROUTE page has the assign keys of the M460. |
 | `faderModuleHtml(channelNumber, route)` | [web/M470F.ts](web/M470F.ts) | Gives the HTML (HyperText Markup Language) of the module of channel n: the M470F (FADER page) or, with `route`, the M470R (ROUTE page). |
+| `const channelIdentifier` | [web/automation-keys.ts](web/automation-keys.ts) | The identifiers of the editor's tracks (AudioAutomation.WBSps.ca/web/sources/console.ts). |
+| `const groupIdentifier` | [web/automation-keys.ts](web/automation-keys.ts) | – |
+| `automationKeys(identifier)` | [web/automation-keys.ts](web/automation-keys.ts) | – |
+| `chooseAutomation(button)` | [web/automation-keys.ts](web/automation-keys.ts) | A press of one of the keys. |
+| `openAuxiliaryPan(channel, auxiliary)` | [web/aux-pan.ts](web/aux-pan.ts) | Opens the panel of send `auxiliary` (1 … 8) of channel `channel`. |
+| `openBeforeFaderRule(masterNumber, changed)` | [web/before-fader-rule.ts](web/before-fader-rule.ts) | Opens the panel of auxiliary master `masterNumber` (1 … 8). |
 | `const groupEqualiserId` | [web/console-inserts.ts](web/console-inserts.ts) | Gives the equaliser id of sub-group `groupNumber`. |
 | `const groupCompressorId` | [web/console-inserts.ts](web/console-inserts.ts) | Gives the compressor id of sub-group `g`. |
-| `const consoleEqualiserFaces` | [web/console-inserts.ts](web/console-inserts.ts) | Gives the faces of the CONSOLE equaliser buckets: sixteen banks of eight EQs, `per` banks a row (a wide bucket), each row's EQs then one blank and its CHANNELS … |
+| `const consoleEqualiserFaces` | [web/console-inserts.ts](web/console-inserts.ts) | Gives the faces of the CONSOLE equaliser buckets: sixteen banks of eight EQs, `per` banks a row (a wide bucket), each row's EQs then its CHANNELS module beside … |
 | `const CONSOLE_EQUALISER_FACES` | [web/console-inserts.ts](web/console-inserts.ts) | The faces of the CONSOLE equaliser buckets at one bank a row (a strip turned to its equaliser takes its face from here). |
 | `const SUMMING_EFFECTS_FACES` | [web/console-inserts.ts](web/console-inserts.ts) | The faces of the SUMMING effects bucket: for each sub-group, four modules in signal order: M462B equaliser, M466 compressor, M466M meter, then its M473 bus. |
 | `class ConsoleEqualiserView` | [web/console-inserts.ts](web/console-inserts.ts) | The CONSOLE equaliser view. |
@@ -887,6 +956,9 @@ Crate [`wbs-faders`](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tr
 | `class FadersView` | [web/index.ts](web/index.ts) | The FADERS or FADER ROUTE bucket view. |
 | `insertKey(owner, destination)` | [web/insert-return.ts](web/insert-return.ts) | Gives the INSERT key: lit when in. |
 | `insertReturnSelect(kind, returnNumber, owner)` | [web/insert-return.ts](web/insert-return.ts) | Gives the INSERT RETURN in the bottom screw of the module, as the receivers of the insert buckets (src/modules/insert-bucket.ts receiverScrew). - A click on … |
+| `const CHANNEL_POINTS` | [web/insert-return.ts](web/insert-return.ts) | The three INSERT points of a channel, in the order of the signal. |
+| `channelInsertKeys(channel)` | [web/insert-return.ts](web/insert-return.ts) | Gives the three INSERT keys of a channel, one under the other in the order of the signal, each lit when in. |
+| `channelInsertReturns(channel)` | [web/insert-return.ts](web/insert-return.ts) | Gives the three INSERT returns of a channel in the bottom screw of its module, in the order of the signal. |
 | `sourceName(flow, label)` | [web/lost-source.ts](web/lost-source.ts) | Gives the name of flow `flow`: `label` (the last one that the TAP knew), else its name in the list, else ''. |
 | `const sourceGone` | [web/lost-source.ts](web/lost-source.ts) | Tells if the list of flows is here and `flow` is not in it. |
 | `lostSource(flow, label, columns)` | [web/lost-source.ts](web/lost-source.ts) | Gives the option of a picked flow that the list does not have, and the tooltip of the selector ('' and '' when the list has it). |
@@ -904,13 +976,19 @@ Crate [`wbs-faders`](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tr
 | `microphoneClick(clickEvent, channelNumber, redraw)` | [web/mic-panel.ts](web/mic-panel.ts) | Handles a click on the microphone boards: a ring step or the list of a screen. |
 | `const placedLive` | [web/placed.ts](web/placed.ts) | Gives the live placement if channel n is one of its channels (25 … 48 are the user's own, never placed). |
 | `const placed` | [web/placed.ts](web/placed.ts) | Gives the placement if channel n is one of its channels. |
+| `positionOf(channelNumber)` | [web/placed.ts](web/placed.ts) | The position of the placement that channel n is, or 0 for none. |
+| `const movingAtTap` | [web/placed.ts](web/placed.ts) | True while the channel is being moved at the Tap. |
+| `followTap(channel)` | [web/placed.ts](web/placed.ts) | Follows a channel's fader, PAN, PUSH and PICK at the Tap (automation playback, a snapshot recall, a control protocol, another window). |
 | `levelOf(channel)` | [web/placed.ts](web/placed.ts) | Gives the level of the channel as the fader shows it: the level of position n of the placement (−60 off … +10, the top of the fader is +15), else the level of … |
 | `panOf(channel)` | [web/placed.ts](web/placed.ts) | Gives PAN from position n of the placement (its x), else the PAN of the channel. |
 | `pullOf(channel)` | [web/placed.ts](web/placed.ts) | Gives PICK from position n of the placement (its height, the 3D STAGE), else the PICK of the channel. |
 | `pushOf(channel)` | [web/placed.ts](web/placed.ts) | Gives PUSH from position n of the placement (its depth, closer … away as −1 … +1), else the PUSH of the channel. |
 | `const depthOf` | [web/placed.ts](web/placed.ts) | Gives the depth on the placement for a PUSH (−1 closer … +1 away). |
 | `const channelName` | [web/placed.ts](web/placed.ts) | Gives the name of channel n: the name of position n of the placement, else channel n. |
-| `const escapeHtml` | [web/strip-keys.ts](web/strip-keys.ts) | Escapes text for HTML. |
+| `const PAIR_EQUALISER_EVENT` | [web/rack-pair.ts](web/rack-pair.ts) | The event that asks the router bucket to turn one strip to its equaliser, or back. |
+| `paired(element, rack)` | [web/rack-pair.ts](web/rack-pair.ts) | True when the bucket of stage `element` shows together with its other half. |
+| `routingExtra(channelNumber)` | [web/routing-circuit.ts](web/routing-circuit.ts) | Gives what a strip adds to its circuit board: its routing on CIRCUIT and its tracks on SETTINGS. |
+| `withMicrophone(routing, microphone, asked, taken)` | [web/routing-circuit.ts](web/routing-circuit.ts) | Gives the board of a route face, which has a microphone too: the routing, or the microphone when TRANSDUCER opened it. |
 | `const decibelsText` | [web/strip-keys.ts](web/strip-keys.ts) | Gives a level as text: OFF at or below `off`, else ±n.n decibels. |
 | `const key` | [web/strip-keys.ts](web/strip-keys.ts) | Gives a square lamp key. |
 | `const winkKey` | [web/strip-keys.ts](web/strip-keys.ts) | Gives a wink key with its name on the lens, in place of a lamp key: Insert, microphone, ON and PRE / PST of each auxiliary. |
@@ -931,19 +1009,19 @@ Crate [`wbs-faders`](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tr
 
 </details>
 
-`data-*` handles (the code looks for them): `data-am-name`, `data-am-vu`, `data-ceq-ch`, `data-ceq-to`, `data-gca`, `data-gca-key`, `data-gca-mod`, `data-gca-off`, `data-ir-rx-screw`, `data-meter-ch`, `data-mf`, `data-mf-auxpage`, `data-mf-back`, `data-mf-back-flow`, `data-mf-bank`, `data-mf-ch`, `data-mf-eq`, `data-mf-eq-up`, `data-mf-insret`, `data-mf-key`, `data-mf-mod`, `data-mf-name`, `data-mf-shell`, `data-mic-step`, `data-mic-val`, `data-mtape`, `data-rack-across`, `data-sg-group`, `data-step`, `data-strip-meter`, `data-tap`, `data-vu-w`, `data-wink-at`.
+`data-*` handles (the code looks for them): `data-am-name`, `data-am-rule`, `data-am-vu`, `data-automation`, `data-ceq-ch`, `data-ceq-to`, `data-close`, `data-dm-ink`, `data-dm-state`, `data-follow`, `data-gca`, `data-gca-key`, `data-gca-mod`, `data-gca-off`, `data-ir-face`, `data-ir-rx-screw`, `data-meter-ch`, `data-mf`, `data-mf-automation`, `data-mf-auxpage`, `data-mf-back`, `data-mf-back-flow`, `data-mf-bank`, `data-mf-ch`, `data-mf-eq`, `data-mf-eq-up`, `data-mf-insret`, `data-mf-key`, `data-mf-mod`, `data-mf-name`, `data-mf-shell`, `data-mic-step`, `data-mic-val`, `data-mtape`, `data-pan`, `data-pan-says`, `data-rack-across`, `data-rack-to`, `data-rb-turn`, `data-rear`, `data-rule`, `data-sg-group`, `data-step`, `data-stereo`, `data-strip-meter`, `data-tap`, `data-vu-w`, `data-wink-at`, `data-writing`.
 
-`data-*` marks (the face writes them; the XTM's shell or CSS reads them): `data-detents`, `data-dm-cols`, `data-dm-rows`, `data-dm-split`, `data-gca-name`, `data-on`, `data-rack-break`, `data-rack-seen`, `data-sg-name`, `data-title`, `data-turns`.
+`data-*` marks (the face writes them; the XTM's shell or CSS reads them): `data-cut`, `data-detents`, `data-dm-cols`, `data-dm-rows`, `data-dm-split`, `data-gca-name`, `data-on`, `data-rack-break`, `data-rack-seen`, `data-sg-name`, `data-title`, `data-turns`.
 <!-- /made:hooks -->
 
 ## Build with it
 
 <!-- made:build -->
-The crate `wbs-faders` is a member of the workspace of the [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap), where this repo is `modules/Faders.WBSps.ca`. It builds there, not alone. Another crate of the workspace uses it with:
+The crate `wbs-faders` is a member of the workspace of the [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap), where this repo is `modules/SUB MODULE - Faders.WBSps.ca`. It builds there, and alone in a clone of this repository. Another crate of the workspace uses it with:
 
 ```toml
 [dependencies]
-wbs-faders = { path = "../../Faders.WBSps.ca/rust" }
+wbs-faders = { path = "../../SUB MODULE - Faders.WBSps.ca/rust" }
 ```
 
 The example [rust/examples/use_it.rs](rust/examples/use_it.rs):
@@ -965,6 +1043,9 @@ fn main() {
 Build and test:
 
 ```sh
+cargo test --manifest-path rust/Cargo.toml
+cargo run --manifest-path rust/Cargo.toml --example use_it
+
 git clone --recurse-submodules https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap && cd Ward-Beck-Audio-Tap
 cargo test -p wbs-faders
 cargo run -p wbs-faders --example use_it
@@ -979,10 +1060,10 @@ npm install && npx vite
 
 <!-- made:reuse -->
 - **As a Tap plugin**: `wbs-faders` plugs into the Audio Tap. Put it in the dependencies of `host/`; the host finds its `plug()`. Leave it out, and the Tap runs without it.
-- **As a face**: the XTM mounts this repo as `Faders.WBSps.ca/`. The face imports the parts that it shares (the module shell, the dot screens) from the `src/` of the XTM, so it runs inside the XTM or a page with that folder. The XTM uses it so (`src/app.ts`):
+- **As a face**: the XTM mounts this repo as `SUB MODULE - Faders.WBSps.ca/`. The face imports the parts that it shares (the module shell, the dot screens) from the `src/` of the XTM, so it runs inside the XTM or a page with that folder. The XTM uses it so (`src/app.ts`):
 
   ```ts
-  mountLazy(fadersStageElement, () => import('../Faders.WBSps.ca/web'), (loaded, element) => new loaded.FadersView(element).build());
+  mountLazy(fadersStageElement, () => import('../SUB MODULE - Faders.WBSps.ca/web'), (loaded, element) => new loaded.FadersView(element).build());
   ```
 - **Licence**: Apache 2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)). Keep the notices. Ward-Beck Systems is a trademark; the licence does not cover the name.
 <!-- /made:reuse -->

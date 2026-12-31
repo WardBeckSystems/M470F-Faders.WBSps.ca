@@ -13,6 +13,7 @@
 //!
 //! The names of the structs are the names of the TypeScript types.
 
+use crate::before_fader_rule::{BeforeFaderRule, RULE_WORDS};
 use crate::{own_out, ListenPoint, AUXILIARY_RANGE, FADER_RANGE, GROUP_CONTROL_AMPLIFIERS, GROUPS, INSERTS, SENSITIVITY_RANGE, STRIPS, SUBS};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -250,6 +251,17 @@ pub struct AuxiliaryMasterSet {
     pub level_decibels: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub on: Option<bool>,
+    /// The PRE rule: when the PRE-FADER sends into this bus are cut.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(rename = "pre_rule")]
+    pub before_fader_rule: Option<BeforeFaderRule>,
+}
+
+/// Reads the PRE rule `pre_rule` from a POST body. Why: a word that is not a rule is an error, and changes nothing.
+fn before_fader_rule(body: &Map<String, Value>) -> Result<Option<BeforeFaderRule>, String> {
+    let Some(value) = body.get("pre_rule") else { return Ok(None) };
+    let words: Vec<&str> = RULE_WORDS.iter().map(|(_, word)| *word).collect();
+    value.as_str().and_then(BeforeFaderRule::from_word).map(Some).ok_or_else(|| format!("pre_rule is one of {}", words.join(", ")))
 }
 
 /// A change to one GCA master (M470G): `gca` 1 … 8 and the keys that change. Why: the GCA rack sends it.
@@ -423,7 +435,7 @@ pub fn parse(body: &Map<String, Value>) -> Result<FadersPost, String> {
     }
     if body.contains_key("aux_master") {
         let auxiliary_master = index(body, "aux_master", crate::AUXILIARIES, "aux_master must be 1 … 8")?;
-        return Ok(FadersPost::AuxiliaryMaster(AuxiliaryMasterSet { auxiliary_master, level_decibels: number_at(body, "level_db", AUXILIARY_RANGE)?, on: switch(body, "on") }));
+        return Ok(FadersPost::AuxiliaryMaster(AuxiliaryMasterSet { auxiliary_master, level_decibels: number_at(body, "level_db", AUXILIARY_RANGE)?, on: switch(body, "on"), before_fader_rule: before_fader_rule(body)? }));
     }
     // a GCA master: `gca` without `ch` (with `ch`, `gca` puts the strip on a GCA)
     if body.contains_key("gca") && !body.contains_key("ch") {

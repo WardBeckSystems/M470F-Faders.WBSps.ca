@@ -341,8 +341,42 @@
         },
         "on": {
           "type": "boolean"
+        },
+        "pre_rule": {
+          "description": "The PRE rule: when the PRE-FADER sends into this bus are cut.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/BeforeFaderRule"
+            }
+          ]
         }
       }
+    },
+    "BeforeFaderRule": {
+      "description": "When the PRE-FADER sends into one auxiliary bus are cut.",
+      "oneOf": [
+        {
+          "description": "CHANNEL ON alone decides (as before the rule existed).",
+          "type": "string",
+          "enum": [
+            "channel_on"
+          ]
+        },
+        {
+          "description": "Also cut while the fader is closed: a foldback that stops with the fader.",
+          "type": "string",
+          "enum": [
+            "cut_when_closed"
+          ]
+        },
+        {
+          "description": "Also cut while the fader is open: a cue feed that stops on air.",
+          "type": "string",
+          "enum": [
+            "cut_when_open"
+          ]
+        }
+      ]
     },
     "GcaSet": {
       "description": "A change to one GCA master (M470G): `gca` 1 … 8 and the keys that change. Why: the GCA rack sends it.",

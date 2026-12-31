@@ -747,7 +747,7 @@
       "model": "M479",
       "name": "AUX Summing Module",
       "purpose": "The M479 has the masters of four aux buses. Use it to set the level that leaves the console for an effect, a foldback or another user of the bus.",
-      "works": "The aux sends of the channels and of the sub groups add up on their bus. The M479 sets the level of that sum, and the Audio Tap sends it out as a flow. One module has AUX 1 to AUX 4, and the other has AUX 5 to AUX 8. From top to bottom the highest number comes first. Each master starts on, at 0 dB.",
+      "works": "The aux sends of the channels and of the sub groups add up on their bus. The M479 sets the level of that sum, and the Audio Tap sends it out as a flow. One module has AUX 1 to AUX 4, and the other has AUX 5 to AUX 8. From top to bottom the highest number comes first. Each master starts on, at 0 dB. Each master also has a PRE rule. It says when the PRE sends into its bus are cut. CH ONLY: only CH ON of the channel cuts them. This is the rule at the start. CUT DOWN: they are also cut while the fader is closed. CUT UP: they are also cut while the fader is open. CH ON off cuts a PRE send under each rule. A fader is open from −75 dB and closed below −78 dB. The fader of a channel includes its GCA. A closed GCA, or a GCA that is off, counts as a closed fader. For a sub group, the fader is its level. The POST sends and the INTERCOM talk do not follow the rule.",
       "controls": [
         {
           "name": "VU meter",
@@ -769,6 +769,13 @@
           "does": "Sets the level of the bus from off to +10 dB. A double-click sets 0 dB.",
           "match": [
             "[data-mf^=\"am\"]"
+          ]
+        },
+        {
+          "name": "PRE rule",
+          "does": "The printed name AUX n is the key of the PRE rule. Click it, or right click it, and select when the PRE sends into this bus are cut: CH ONLY, CUT DOWN (also while the fader is closed) or CUT UP (also while the fader is open). It starts at CH ONLY. A mark beside the name shows CUT DOWN or CUT UP. With an older Audio Tap the name is not a key.",
+          "match": [
+            ".sg-prerule"
           ]
         },
         {
@@ -798,6 +805,25 @@
             "Push its ON key."
           ],
           "result": "The lamp of the key is out, and the bus is silent. The sends of the channels do not change."
+        },
+        {
+          "title": "stop a cue feed when the channel goes on air",
+          "steps": [
+            "Set the cue send of each channel to PRE: turn its knob left from the 6 o'clock position.",
+            "Find the AUX master of the cue bus on the M479.",
+            "Click its printed name, and select CUT UP.",
+            "Open the fader of one channel.",
+            "Close the fader again."
+          ],
+          "result": "The cue feed of a channel is silent while its fader is open, and comes back when the fader is closed. On the routing face, the blue light of a send that is cut is a ring."
+        },
+        {
+          "title": "make a foldback follow the faders",
+          "steps": [
+            "Find the AUX master of the foldback on the M479.",
+            "Click its printed name, and select CUT DOWN."
+          ],
+          "result": "Each PRE send into this bus is silent while its fader is closed. The level of the send does not follow the fader."
         }
       ],
       "faults": [
@@ -810,6 +836,11 @@
           "sign": "The needle moves, but the receiver is silent.",
           "cause": "The receiver does not take the flow of this bus.",
           "remedy": "Pick the aux flow in the source list of the receiver."
+        },
+        {
+          "sign": "A PRE send is silent, and the blue light in its knob is a ring.",
+          "cause": "The PRE rule of its AUX master cuts the send now.",
+          "remedy": "Click the printed name of that AUX master and select CH ONLY, or move the fader."
         }
       ]
     },

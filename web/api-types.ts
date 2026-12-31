@@ -108,6 +108,8 @@ export interface FaderCh {
   tracks: number[];
   /** PAN TO TRACK: the channel PAN shares the signal between the odd and the even tracks. */
   track_pan: boolean;
+  /** The fader with its GCA is open (open from −75 decibels, closed below −78): the PRE rule of an M479 reads it. */
+  fader_open: boolean;
 }
 
 /** One auxiliary send of a strip or a sub-group. Why: the auxiliary keys and knobs of the M470A and the M473 draw from it. */
@@ -157,6 +159,8 @@ export interface Group {
   aux: Aux[];
   /** The peak of each channel, dBFS. */
   dbfs: number[];
+  /** The LEVEL is open (open from −75 decibels, closed below −78): the PRE rule of an M479 reads it. */
+  fader_open: boolean;
 }
 
 /** An auxiliary master (M479). Why: the M479 face draws from it. */
@@ -168,7 +172,12 @@ export interface AuxMaster {
   talk: boolean;
   /** The width of the bus now: 2 (stereo) or 6 (5.1). */
   channels: number;
+  /** The PRE rule, when the PRE-FADER sends into this bus are cut: "channel_on" (CHANNEL ON alone), "cut_when_closed" (also while the fader is closed) or "cut_when_open" (also while the fader is open). */
+  pre_rule: BeforeFaderRule;
 }
+
+/** When the PRE-FADER sends into one auxiliary bus are cut. */
+export type BeforeFaderRule = "channel_on" | "cut_when_closed" | "cut_when_open";
 
 /** A GCA master (M470G): one fader over every strip assigned to it. Why: the GCA rack of the SUMMING tab draws from it. */
 export interface Gca {
@@ -364,6 +373,8 @@ export interface AuxMasterSet {
   /** The level, decibels (−60 = OFF … +10). */
   level_db?: number;
   on?: boolean;
+  /** The PRE rule: when the PRE-FADER sends into this bus are cut. */
+  pre_rule?: BeforeFaderRule;
 }
 
 /** A change to one GCA master (M470G): `gca` 1 … 8 and the keys that change. Why: the GCA rack sends it. */

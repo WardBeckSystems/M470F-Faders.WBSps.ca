@@ -101,6 +101,7 @@
         "comp",
         "comp_module",
         "dbfs",
+        "fader_open",
         "filt",
         "filt_module",
         "flow",
@@ -308,6 +309,10 @@
         "track_pan": {
           "description": "PAN TO TRACK: the channel PAN shares the signal between the odd and the even tracks.",
           "type": "boolean"
+        },
+        "fader_open": {
+          "description": "The fader with its GCA is open (open from −75 decibels, closed below −78): the PRE rule of an M479 reads it.",
+          "type": "boolean"
         }
       }
     },
@@ -358,6 +363,7 @@
         "comp",
         "comp_module",
         "dbfs",
+        "fader_open",
         "filt",
         "filt_module",
         "flow",
@@ -456,6 +462,10 @@
             "type": "number",
             "format": "double"
           }
+        },
+        "fader_open": {
+          "description": "The LEVEL is open (open from −75 decibels, closed below −78): the PRE rule of an M479 reads it.",
+          "type": "boolean"
         }
       }
     },
@@ -466,6 +476,7 @@
         "channels",
         "level_db",
         "on",
+        "pre_rule",
         "talk"
       ],
       "properties": {
@@ -486,8 +497,42 @@
           "type": "integer",
           "format": "uint",
           "minimum": 0.0
+        },
+        "pre_rule": {
+          "description": "The PRE rule, when the PRE-FADER sends into this bus are cut: \"channel_on\" (CHANNEL ON alone), \"cut_when_closed\" (also while the fader is closed) or \"cut_when_open\" (also while the fader is open).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/BeforeFaderRule"
+            }
+          ]
         }
       }
+    },
+    "BeforeFaderRule": {
+      "description": "When the PRE-FADER sends into one auxiliary bus are cut.",
+      "oneOf": [
+        {
+          "description": "CHANNEL ON alone decides (as before the rule existed).",
+          "type": "string",
+          "enum": [
+            "channel_on"
+          ]
+        },
+        {
+          "description": "Also cut while the fader is closed: a foldback that stops with the fader.",
+          "type": "string",
+          "enum": [
+            "cut_when_closed"
+          ]
+        },
+        {
+          "description": "Also cut while the fader is open: a cue feed that stops on air.",
+          "type": "string",
+          "enum": [
+            "cut_when_open"
+          ]
+        }
+      ]
     },
     "Gca": {
       "description": "A GCA master (M470G): one fader over every strip assigned to it. Why: the GCA rack of the SUMMING tab draws from it.",

@@ -4,6 +4,7 @@
 //! Why a separate file: the save and the restore are one job, apart from the API (Application Programming Interface) and the mix. lib.rs calls `save`
 //! after each POST and `restore` from `start`.
 
+use crate::before_fader_rule::BeforeFaderRule;
 use crate::{AUXILIARIES, own_out, rack, AuxiliarySend, AuxiliaryMaster, GroupControlAmplifier, Group, Strip, AUXILIARY_MASTER_START, GROUP_CONTROL_AMPLIFIER_START, GROUP_CONTROL_AMPLIFIERS, AUXILIARY_RANGE, FADER_RANGE, SENSITIVITY_RANGE, SUBS};
 use serde_json::{json, Value};
 use std::path::PathBuf;
@@ -35,7 +36,7 @@ fn group_json(group: &Group) -> Value {
 
 /// Gives an auxiliary master as faders.json keeps it. Why: `save` writes it, less the defaults.
 fn master_json(master: &AuxiliaryMaster) -> Value {
-    json!({"level_db": master.level_decibels, "on": master.on})
+    json!({"level_db": master.level_decibels, "on": master.on, "pre_rule": master.before_fader_rule.word()})
 }
 
 /// Removes from `v` each key whose value is the same as in `d`. In a list of sends, a send as new becomes `{}`, so
@@ -105,11 +106,14 @@ pub(crate) fn save() {
     }
 }
 
-/// Reads the auxiliary masters of faders.json into `masters`. Why: each AUXILIARY keeps its level and ON through a restart.
+/// Reads the auxiliary masters of faders.json into `masters`. An older file has no `pre_rule`: then the rule is that of
+/// the start (CHANNEL ON alone), and the mix sounds the same.
+///
+/// Why: each AUXILIARY keeps its level, ON and PRE rule through a restart.
 fn load_auxiliary_masters(settings: &Value, masters: &mut [AuxiliaryMaster]) {
     let Some(saved_masters) = settings.get("aux_masters").and_then(Value::as_array) else { return };
     for (master, saved_master) in masters.iter_mut().zip(saved_masters) {
-        *master = AuxiliaryMaster { level_decibels: saved_master.get("level_db").and_then(Value::as_f64).unwrap_or(0.0).clamp(AUXILIARY_RANGE[0], AUXILIARY_RANGE[1]), on: saved_master.get("on").and_then(Value::as_bool).unwrap_or(true) };
+        *master = AuxiliaryMaster { level_decibels: saved_master.get("level_db").and_then(Value::as_f64).unwrap_or(0.0).clamp(AUXILIARY_RANGE[0], AUXILIARY_RANGE[1]), on: saved_master.get("on").and_then(Value::as_bool).unwrap_or(true), before_fader_rule: saved_master.get("pre_rule").and_then(Value::as_str).and_then(BeforeFaderRule::from_word).unwrap_or_default() };
     }
 }
 
@@ -129,6 +133,16 @@ pub(crate) fn restore() {
             state.group_control_amplifiers[amplifier_index] = GroupControlAmplifier { level_decibels: amplifier.get("level_db").and_then(Value::as_f64).unwrap_or(0.0).clamp(FADER_RANGE[0], FADER_RANGE[1]), on: amplifier.get("on").and_then(Value::as_bool).unwrap_or(true) };
         }
     }
+    start_with_closed_faders(&mut state);
+}
+
+/// Judges each fader again after a load: a fader between the two levels of on_air.rs starts as closed.
+///
+/// Why: the Tap does not know where a fader was before the restart.
+fn start_with_closed_faders(state: &mut crate::Rack) {
+    state.strips.iter_mut().for_each(|strip| strip.fader_is_open = false);
+    state.groups.iter_mut().for_each(|group| group.fader_is_open = false);
+    crate::before_fader_rule::update_open_faders(state);
 }
 
 /// Gives the saved name of the flow of a strip or a sub-group ("" without a flow, and for a file from before XTM#161).
@@ -251,6 +265,7 @@ mod tests {
         changed_strips[0].solo = true;
         changed_groups[1].inserts = [false, true];
         changed_masters[2].on = false;
+        changed_masters[4].before_fader_rule = BeforeFaderRule::CutWhenOpen;
         let settings = saved(&changed_strips, &changed_groups, &changed_masters);
         assert_eq!(settings["channels"].as_array().unwrap().len(), 4, "no strips as new at the end: {settings}");
         assert_eq!(settings["channels"][3]["aux"], json!([{}, {}, {"level_db": -6.0}, {}, {}, {}, {}, {}]), "the other sends keep their place");
@@ -263,6 +278,22 @@ mod tests {
         let mut loaded_masters = [AUXILIARY_MASTER_START; crate::AUXILIARIES];
         load_auxiliary_masters(&settings, &mut loaded_masters);
         assert_eq!(saved(&loaded_strips, &loaded_groups, &loaded_masters), settings, "reads back the same, the last AUXILIARY master too");
+    }
+
+    /// Checks that an older file gives the rule of the start, that a saved rule comes back, and that after a load a fader
+    /// between the two levels starts as closed.
+    #[test]
+    fn the_rule_and_the_closed_faders_of_a_load() {
+        let mut masters = [AUXILIARY_MASTER_START; crate::AUXILIARIES];
+        masters[1].before_fader_rule = BeforeFaderRule::CutWhenClosed;
+        load_auxiliary_masters(&json!({"aux_masters": [{"level_db": -3.0}, {"on": false}, {"pre_rule": "cut_when_open"}, {"pre_rule": "sometimes"}]}), &mut masters);
+        assert_eq!(masters.map(|master| master.before_fader_rule)[..4], [BeforeFaderRule::ChannelOn, BeforeFaderRule::ChannelOn, BeforeFaderRule::CutWhenOpen, BeforeFaderRule::ChannelOn], "an older file and an unknown word: the rule of the start");
+        let mut state = crate::Rack::new();
+        load_into(&json!({"channels": [{"level_db": -76.0}, {"level_db": -74.0}, {"level_db": -80.0}]}), &mut state.strips);
+        load_groups(&json!({"groups": [{"level_db": -76.0}, {}]}), &mut state.groups);
+        start_with_closed_faders(&mut state);
+        assert_eq!(state.strips[..4].iter().map(|strip| strip.fader_is_open).collect::<Vec<_>>(), [false, true, false, true]);
+        assert_eq!((state.groups[0].fader_is_open, state.groups[1].fader_is_open), (false, true));
     }
 
     /// Checks that the last known name of a flow comes back with it, and that an older file and a strip with no flow have none.

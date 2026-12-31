@@ -441,13 +441,14 @@ impl Worker {
         let solo_in_place = state.solo_in_place;
         let any_solo = solo_in_place && state.strips.iter().any(|strip| strip.solo);
         let listen_point = state.listen_point;
+        let rules = crate::before_fader_rule::rules_of(state);
         let Rack { strips, sends, group_control_amplifiers: gcas, .. } = state;
         let now = (self.clocks.now)();
         let Worker { inputs, returns, buses, auxiliaries, listen_buses, workspace, tracks, step, .. } = self;
         for (strip_index, input) in inputs.iter().take(STRIPS).enumerate() {
             let (strip, input) = (&mut strips[strip_index], input.block_or(workspace.silence.first(1)));
             let amplifier_gain = crate::group_control_amplifier_gain(gcas, strip);
-            let targets = set_fader_place(strip, any_solo, amplifier_gain, solo_in_place);
+            let targets = set_fader_place(strip, Solo { any_solo, solo_in_place }, amplifier_gain, &rules);
             if input.is_empty() {
                 // No flow is assigned (or no audio comes): no DSP (Digital Signal Processing). The gains go to their targets for the next audio.
                 strip.coefficients = targets;
@@ -496,13 +497,14 @@ impl Worker {
     /// the auxiliaries.
     fn mix_groups(&mut self, state: &mut Rack, block: Block) {
         let frame_count = block.frame_count;
+        let rules = crate::before_fader_rule::rules_of(state);
         let Rack { groups, sends, .. } = state;
         let now = (self.clocks.now)();
         let Worker { inputs, returns, buses, auxiliaries, workspace, step, .. } = self;
         let Workspace { rows, signal, surround, levels, silence, .. } = workspace;
         for (group_index, (group, input)) in groups.iter_mut().zip(&inputs[STRIPS..]).enumerate() {
             let input = input.block_or(silence.first(1));
-            let targets = group.coefficients();
+            let targets = group.coefficients_with_rules(&rules);
             // The gains ramp to their targets. Why skip work: eight groups ramped 18 gains and summed onto every bus
             // over every frame of silence, most of an idle bucket's cost (Tap #38). Settled gains (within 1e-9:
             // the ramp only nears its target) need no ramp, and a silent block adds nothing (`apply` below).
@@ -663,14 +665,22 @@ fn fold_with_sub(input: &[Vec<f32>], sub: &[f64], stereo: &mut [Vec<f64>]) {
     }
 }
 
+/// The state of SOLO in one pass: a strip is soloed in place, and the mode of SOLO.
+#[derive(Clone, Copy)]
+struct Solo {
+    any_solo: bool,
+    solo_in_place: bool,
+}
+
 /// Gives the coefficient targets of a strip, and moves the fader when its POST FADER INSERT went in or out: into the
 /// signal (`after_fader_gain`) or back into the coefficients.
 ///
 /// Why: both places give the same product, so the gains snap over at once; a ramp between them would put the fader on
 /// the signal twice for its 10 milliseconds.
-fn set_fader_place(strip: &mut Strip, any_solo: bool, amplifier_gain: f64, solo_in_place: bool) -> [f64; COEFFICIENT_COUNT] {
+fn set_fader_place(strip: &mut Strip, solo: Solo, amplifier_gain: f64, rules: &[crate::BeforeFaderRule; AUXILIARIES]) -> [f64; COEFFICIENT_COUNT] {
+    let Solo { any_solo, solo_in_place } = solo;
     let post_gain = strip.post() * amplifier_gain;
-    let targets = strip.coefficients_after_fader(any_solo, if strip.after_fader { 1.0 } else { post_gain });
+    let targets = strip.coefficients_after_fader(any_solo, if strip.after_fader { 1.0 } else { post_gain }, rules);
     if strip.after_fader != strip.after_fader_gain.is_some() {
         strip.coefficients = targets;
         strip.after_fader_gain = strip.after_fader.then_some(post_gain);

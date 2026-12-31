@@ -32,6 +32,8 @@
 //! - SUB 1 … 8, in pairs 1/2 … 7/8: odd = the left share, even = the right share, after the fader.
 //! - AUXILIARY 1 … 8: the strip summed to mono (stereo: (L+R)/2) × the send level (−60 = OFF … +10 decibels), with its ON key
 //!   (as on the M520; off = silent). PRE-FADER is before the fader, but still × CHANNEL ON. Else the send is after the fader.
+//!   The M479 of each AUXILIARY has a PRE rule (before_fader_rule.rs): its PRE-FADER sends can also be cut while the fader
+//!   is closed, or while it is open.
 //!
 //! ## The inserts
 //!
@@ -129,13 +131,14 @@
 //!   (`ins_label` is the label of the return, "" while nothing comes back; `outs` are the summing outputs now)
 //! - … `groups: [{group, flow, label, channels, filt, comp, filt_module, comp_module, ins, ins_send, ins_ret,`
 //!   `ins_label, level_db, on, m1, m2, aux: [{level_db, pre, on}] ×8, dbfs: [channels]}] ×8`
-//! - … `aux_masters: [{level_db, on, talk}] ×8` (`talk`: the INTERCOM talk wbs-coms-aux<n> is read)
+//! - … `aux_masters: [{level_db, on, talk, channels, pre_rule}] ×8` (`talk`: the INTERCOM talk wbs-coms-aux<n> is read;
+//!   `pre_rule`: "channel_on" | "cut_when_closed" | "cut_when_open"). Each channel and each group has `fader_open`.
 //! - POST /api/faders: `{ch: 1…128, flow?, sens_db?, filt?, comp?, ins?, level_db?, pan?, push?, pull?, on?, solo?, solo_safe?, pfl?, afl?, m1?,`
 //!   `m2?, subs?: [bool ×8] | {"n": bool}}`
 //! - POST /api/faders: `{ch: 1…128, aux: 1…4, level_db?, pre?, on?}`
 //! - POST /api/faders: `{group: 1…8, flow?, filt?, comp?, ins?, level_db?, on?, m1?, m2?}`
 //! - POST /api/faders: `{group: 1…8, aux: 1…4, level_db?, pre?, on?}`
-//! - POST /api/faders: `{aux_master: 1…8, level_db?, on?}`
+//! - POST /api/faders: `{aux_master: 1…8, level_db?, on?, pre_rule?}`
 //! - POST /api/faders: `{pfl_point: "input"|"pre_eq"|"post_eq"|"pre_fader"}` (where PFL takes each strip; listen.rs);
 //!   GET gives `pfl_point`
 //! - POST /api/faders: `{solo_in_place: bool}` (the mode of SOLO; a change puts every SOLO key out); GET gives `solo_in_place`
@@ -158,10 +161,12 @@
 mod mix_manifest;
 mod inserts;
 mod auxiliary;
+pub mod before_fader_rule;
 mod clerk;
 mod listen;
 mod mix;
 mod names;
+pub mod on_air;
 mod plugin;
 mod store;
 mod tracks;
@@ -175,6 +180,7 @@ pub mod body;
 pub use mix::{apply, auxiliary_gain, fader_gain, fold, pan_law, send_live, sensitivity_to_gain};
 pub use names::{after_fader_return_flow, after_fader_send_flow, before_equaliser_return_flow, before_equaliser_send_flow, after_inserts, group_insert_return_flow, group_insert_send_flow, group_insert_module, group_send_flow, insert_return_flow, insert_send_flow, insert_feed, insert_module, rack_out, send_flow};
 pub use plugin::plug;
+pub use before_fader_rule::{before_fader_gain, BeforeFaderRule};
 pub use listen::{listening_flow, ListenPoint, LISTEN_OUTPUTS};
 pub use tracks::{TrackSend, TrackSet, TRACKS, TRACK_FLOW};
 
@@ -379,6 +385,8 @@ pub struct Strip {
     coefficients: [f64; COEFFICIENT_COUNT],
     /// The gain of SENSITIVITY now (ramped).
     sensitivity_gain: f64,
+    /// The fader with its GCA is open (on_air.rs `stays_open`; `before_fader_rule::update_open_faders` sets it).
+    pub fader_is_open: bool,
 }
 
 impl Strip {
@@ -422,6 +430,7 @@ impl Strip {
             peak: Vec::new(),
             coefficients: [0.0; COEFFICIENT_COUNT],
             sensitivity_gain: 1.0,
+            fader_is_open: true,
         }
     }
     /// Gives the gain after the fader: the fader × CHANNEL ON. Why: the bus coefficients and the meter use it.
@@ -445,11 +454,17 @@ impl Strip {
     /// The same as `coefficients_with`, with the gain `amplifier_gain` of the strip's GCA master on the fader: MASTER, SUB and the
     /// post-fader sends follow it; the pre-fader sends do not (as a VCA (Voltage Controlled Amplifier)). Why: the worker mixes with it.
     pub fn coefficients_with_amplifier(&self, any_solo: bool, amplifier_gain: f64) -> [f64; COEFFICIENT_COUNT] {
-        self.coefficients_after_fader(any_solo, self.post() * amplifier_gain)
+        self.coefficients_after_fader(any_solo, self.post() * amplifier_gain, &before_fader_rule::RULES_AT_THE_START)
     }
-    /// Gives the coefficients with `post_fader_gain` for what is after the fader. Why: with the POST FADER INSERT in,
-    /// the fader is already on the signal that comes back, so the worker asks with 1.
-    fn coefficients_after_fader(&self, any_solo: bool, post_fader_gain: f64) -> [f64; COEFFICIENT_COUNT] {
+    /// The same as `coefficients_with_amplifier`, with the PRE rule of each AUXILIARY master (before_fader_rule.rs): a PRE-FADER
+    /// send is × CHANNEL ON, and by its rule also cut while the fader is closed or open. Why: the tests of the rule use it.
+    pub fn coefficients_with_rules(&self, any_solo: bool, amplifier_gain: f64, rules: &[BeforeFaderRule; AUXILIARIES]) -> [f64; COEFFICIENT_COUNT] {
+        self.coefficients_after_fader(any_solo, self.post() * amplifier_gain, rules)
+    }
+    /// Gives the coefficients with `post_fader_gain` for what is after the fader, and the PRE rule of each AUXILIARY
+    /// master for the PRE-FADER sends. Why: with the POST FADER INSERT in, the fader is already on the signal that comes
+    /// back, so the worker asks with 1.
+    fn coefficients_after_fader(&self, any_solo: bool, post_fader_gain: f64, rules: &[BeforeFaderRule; AUXILIARIES]) -> [f64; COEFFICIENT_COUNT] {
         let bus = if any_solo && !self.solo && !self.solo_safe { 0.0 } else { post_fader_gain };
         let (gain_left, gain_right) = pan_law(self.pan);
         let mut coefficients = [0.0; COEFFICIENT_COUNT];
@@ -459,7 +474,7 @@ impl Strip {
             coefficients[2 + sub_index] = if *on { if sub_index % 2 == 0 { gain_left * bus } else { gain_right * bus } } else { 0.0 };
         }
         for (auxiliary_index, send) in self.auxiliary_sends.iter().enumerate() {
-            let send_point_gain = if send.before_fader { if self.on { 1.0 } else { 0.0 } } else { post_fader_gain };
+            let send_point_gain = if send.before_fader { before_fader_gain(rules[auxiliary_index], self.on, self.fader_is_open) } else { post_fader_gain };
             coefficients[FIRST_AUXILIARY_COEFFICIENT + auxiliary_index] = if send.live() { auxiliary_gain(send.level_decibels) * send_point_gain } else { 0.0 };
         }
         coefficients
@@ -506,13 +521,15 @@ pub struct Group {
     peak: Vec<f32>,
     /// The coefficients now (ramped to their targets).
     coefficients: [f64; COEFFICIENT_COUNT],
+    /// The level is open (on_air.rs `stays_open`; `before_fader_rule::update_open_faders` sets it).
+    pub fader_is_open: bool,
 }
 
 impl Group {
     /// Makes a sub-group with the defaults: no flow, 0 decibels, ON, M1 and M2, EQUALISER and COMPRESSOR in. Why: the rack starts so.
     pub fn new() -> Group {
         Group { flow: String::new(), label: String::new(), channels: 0, inserts: [true; 2], point: false, insert_label: String::new(), level_decibels: 0.0, on: true, master_1: true, master_2: true,
-            auxiliary_sends: [AuxiliarySend { level_decibels: AUXILIARY_RANGE[0], before_fader: false, on: true, pan: None, rear: 0.0 }; AUXILIARIES], auxiliary_places: [(0.0, 0.0); AUXILIARIES], peak: Vec::new(), coefficients: [0.0; COEFFICIENT_COUNT] }
+            auxiliary_sends: [AuxiliarySend { level_decibels: AUXILIARY_RANGE[0], before_fader: false, on: true, pan: None, rear: 0.0 }; AUXILIARIES], auxiliary_places: [(0.0, 0.0); AUXILIARIES], peak: Vec::new(), coefficients: [0.0; COEFFICIENT_COUNT], fader_is_open: true }
     }
     /// Gives the gain after the level: the level × ON. Why: the bus coefficients and the meter use it.
     pub fn post(&self) -> f64 {
@@ -521,12 +538,17 @@ impl Group {
     /// Gives the coefficient of each bus: the masters from the left / right of the fold at the level (no pan), the auxes
     /// from its mono sum. A group never goes onto the subs. Why: the worker ramps each coefficient to this target.
     pub fn coefficients(&self) -> [f64; COEFFICIENT_COUNT] {
+        self.coefficients_with_rules(&before_fader_rule::RULES_AT_THE_START)
+    }
+    /// The same as `coefficients`, with the PRE rule of each AUXILIARY master (before_fader_rule.rs); the level of the group
+    /// is its fader. Why: the worker mixes with it.
+    pub fn coefficients_with_rules(&self, rules: &[BeforeFaderRule; AUXILIARIES]) -> [f64; COEFFICIENT_COUNT] {
         let post_level_gain = self.post();
         let mut coefficients = [0.0; COEFFICIENT_COUNT];
         coefficients[0] = if self.master_1 { post_level_gain } else { 0.0 };
         coefficients[1] = if self.master_2 { post_level_gain } else { 0.0 };
         for (auxiliary_index, send) in self.auxiliary_sends.iter().enumerate() {
-            let send_point_gain = if send.before_fader { if self.on { 1.0 } else { 0.0 } } else { post_level_gain };
+            let send_point_gain = if send.before_fader { before_fader_gain(rules[auxiliary_index], self.on, self.fader_is_open) } else { post_level_gain };
             coefficients[FIRST_AUXILIARY_COEFFICIENT + auxiliary_index] = if send.live() { auxiliary_gain(send.level_decibels) * send_point_gain } else { 0.0 };
         }
         coefficients
@@ -547,7 +569,7 @@ impl Default for Strip {
     }
 }
 
-/// An AUXILIARY master (M479): its level and ON.
+/// An AUXILIARY master (M479): its level, ON and the PRE rule of the sends into its bus.
 ///
 /// Why: the user asked for it (user, 2026-12-09: "aux 1234 need an M479 aux summing module").
 #[derive(Clone, Copy)]
@@ -556,6 +578,8 @@ pub struct AuxiliaryMaster {
     pub level_decibels: f64,
     /// The ON key.
     pub on: bool,
+    /// When the PRE-FADER sends into this bus are cut (before_fader_rule.rs).
+    pub before_fader_rule: BeforeFaderRule,
 }
 impl AuxiliaryMaster {
     /// Gives the gain of the AUXILIARY master: the level × ON. Why: the worker ramps each AUXILIARY to it.
@@ -563,8 +587,8 @@ impl AuxiliaryMaster {
         if self.on { auxiliary_gain(self.level_decibels) } else { 0.0 }
     }
 }
-/// The AUXILIARY master at the start: 0 decibels, ON.
-pub(crate) const AUXILIARY_MASTER_START: AuxiliaryMaster = AuxiliaryMaster { level_decibels: 0.0, on: true };
+/// The AUXILIARY master at the start: 0 decibels, ON, the PRE-FADER sends cut by CHANNEL ON alone.
+pub(crate) const AUXILIARY_MASTER_START: AuxiliaryMaster = AuxiliaryMaster { level_decibels: 0.0, on: true, before_fader_rule: BeforeFaderRule::ChannelOn };
 
 /// A GCA master (M470G): its level and ON, a gain on the fader of each strip assigned to it.
 ///
@@ -671,7 +695,7 @@ fn reply(state: &Rack) -> types::Faders {
                 equaliser_module: insert_module(strip_index, 0), compressor_module: insert_module(strip_index, 1), insert: strip.point, insert_send: insert_send_flow(strip_index), insert_return: insert_return_flow(strip_index), insert_label: strip.insert_label.clone(),
                 before_equaliser_insert: strip.before_equaliser, before_equaliser_send: before_equaliser_send_flow(strip_index), before_equaliser_return: before_equaliser_return_flow(strip_index), before_equaliser_label: strip.before_equaliser_label.clone(),
                 after_fader_insert: strip.after_fader, after_fader_send: after_fader_send_flow(strip_index), after_fader_return: after_fader_return_flow(strip_index), after_fader_label: strip.after_fader_label.clone(),
-                level_decibels: strip.level_decibels, pan: strip.pan, push: strip.push, pull: strip.pull, on: strip.on, solo: strip.solo, solo_safe: strip.solo_safe, before_fader_listen: strip.before_fader_listen, after_fader_listen: strip.after_fader_listen, master_1: strip.master_1, master_2: strip.master_2, subs: strip.subs.to_vec(), gca: strip.group_control_amplifier, auxiliary_sends: auxiliary_replies(&strip.auxiliary_sends), dbfs: levels, tracks: strip.tracks.assigned.numbers(), track_pan: strip.tracks.pan,
+                level_decibels: strip.level_decibels, pan: strip.pan, push: strip.push, pull: strip.pull, on: strip.on, solo: strip.solo, solo_safe: strip.solo_safe, before_fader_listen: strip.before_fader_listen, after_fader_listen: strip.after_fader_listen, master_1: strip.master_1, master_2: strip.master_2, subs: strip.subs.to_vec(), gca: strip.group_control_amplifier, auxiliary_sends: auxiliary_replies(&strip.auxiliary_sends), dbfs: levels, tracks: strip.tracks.assigned.numbers(), track_pan: strip.tracks.pan, fader_open: strip.fader_is_open,
             }
         })
         .collect();
@@ -705,12 +729,12 @@ fn reply(state: &Rack) -> types::Faders {
             types::Group {
                 group: group_index + 1, sub: group_index + 1, flow: group.flow.clone(), label: if group.flow.is_empty() { format!("SUB {}", group_index + 1) } else { group.label.clone() }, channels: if group.flow.is_empty() { 1 } else { group.channels },
                 equaliser: group.inserts[0], compressor: group.inserts[1], equaliser_module: group_insert_module(group_index, 0), compressor_module: group_insert_module(group_index, 1), insert: group.point, insert_send: group_insert_send_flow(group_index), insert_return: group_insert_return_flow(group_index), insert_label: group.insert_label.clone(),
-                level_decibels: group.level_decibels, on: group.on, master_1: group.master_1, master_2: group.master_2, auxiliary_sends: auxiliary_replies(&group.auxiliary_sends), dbfs: levels,
+                level_decibels: group.level_decibels, on: group.on, master_1: group.master_1, master_2: group.master_2, auxiliary_sends: auxiliary_replies(&group.auxiliary_sends), dbfs: levels, fader_open: group.fader_is_open,
             }
         })
         .collect();
     let widths = auxiliary_widths(&state.groups);
-    let auxiliary_masters = state.auxiliary_masters.iter().zip(&TALK).zip(widths).map(|((master, talk), channels)| types::AuxiliaryMaster { level_decibels: master.level_decibels, on: master.on, talk: talk.load(Ordering::Relaxed), channels }).collect();
+    let auxiliary_masters = state.auxiliary_masters.iter().zip(&TALK).zip(widths).map(|((master, talk), channels)| types::AuxiliaryMaster { level_decibels: master.level_decibels, on: master.on, talk: talk.load(Ordering::Relaxed), channels, before_fader_rule: master.before_fader_rule }).collect();
     let group_control_amplifiers = state.group_control_amplifiers.iter().enumerate().map(|(amplifier_index, amplifier)| types::Gca { gca: amplifier_index + 1, level_decibels: amplifier.level_decibels, on: amplifier.on, strips: state.strips.iter().enumerate().filter(|(_, strip)| strip.group_control_amplifier == amplifier_index + 1).map(|(strip_index, _)| strip_index + 1).collect() }).collect();
     types::Faders { channels, groups, auxiliary_masters, group_control_amplifiers, buses: types::Buses { master: bus(0), sub: bus(1), auxiliary: bus(2), before_fader_listen: listen_bus(listen::BEFORE_FADER), after_fader_listen: listen_bus(listen::AFTER_FADER) }, summing_outputs, error: state.error.clone(), listen_point: state.listen_point, solo_in_place: state.solo_in_place, listen_clear: any_listen_key(&state.strips), tracks: tracks::replies(state), track_feeds: tracks::feed_replies(state) }
 }
@@ -1080,6 +1104,9 @@ pub fn post(body: &Map<String, Value>) -> Result<Value, String> {
             if let Some(value) = setting.on {
                 master.on = value;
             }
+            if let Some(rule) = setting.before_fader_rule {
+                master.before_fader_rule = rule;
+            }
         }
         FadersPost::Gca(setting) => {
             let mut state = lock(rack());
@@ -1117,6 +1144,7 @@ pub fn post(body: &Map<String, Value>) -> Result<Value, String> {
             }
         }
     }
+    before_fader_rule::update_open_faders(&mut lock(rack()));
     save();
     Ok(status())
 }

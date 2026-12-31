@@ -32,10 +32,11 @@ import { shownFrames, drawWhenShown } from '../../src/modules/visible-loop';
 import { maskingTape, tapeStore, editTape, tapeBusy } from '../../src/modules/masking-tape';
 import { placement } from '../../src/modules/venue/current';
 import { onState } from '../../src/state/statebase';
-import { faders, GROUPS, FADER_OFF, AUXILIARY_OFF, AUXILIARY_MAXIMUM, faderDecibels, faderPosition, faderMark, type Group } from './faders';
+import { faders, GROUPS, FADER_OFF, AUXILIARY_OFF, AUXILIARY_MAXIMUM, faderDecibels, faderPosition, faderMark, type Group, type AuxMaster } from './faders';
 import { lostSource } from './lost-source';
-import { faderCapPosition, auxiliaryRotation, FADER_SCALE, key, wink, winkKey, winkRow, dB, insKey, insRx, auxiliarySilk, NO_TAP_WHY, sendKnob, sendOfPosition, sendPosition, paintSendKnob } from './M470F';
+import { faderCapPosition, auxiliaryRotation, FADER_SCALE, key, wink, winkKey, winkRow, dB, insKey, insRx, auxiliarySilk, NO_TAP_WHY, sendKnob, sendOfPosition, sendPosition, paintSendKnob, cutRule, BEFORE_FADER_RULES } from './M470F';
 import { escapeMarkup } from '../../src/core/escape-markup';
+import { openBeforeFaderRule } from './before-fader-rule';
 import { announce } from '../../src/app/announce';
 
 /** The names of the sub-groups on their tapes, kept in this browser. */
@@ -60,7 +61,7 @@ const meterOf = (group: Group, title: string) => stripBars(group.channels, 'mf-b
 export function m473Html(groupNumber: number): string {
   const group = faders.group(groupNumber);
   const auxiliaryHtml = group.aux.map((send, sendIndex) => `<div class="mf-aux mf-send-row">
-      ${sendKnob(send, sendIndex, faders.online)}
+      ${sendKnob(send, sendIndex, faders.online, cutRule(send, group, sendIndex))}
       <span class="mf-lbl">${sendIndex + 1}</span>
     </div>`).reverse().join('');
   const width = group.channels ? `${group.channels} CH` : '';
@@ -95,6 +96,18 @@ export function m473Html(groupNumber: number): string {
 }
 
 /**
+ * Gives the printed name of auxiliary master `masterNumber`. With a TAP that has the PRE rule (XTM #433) the name is
+ * the key of the rule: a click or a right click opens its panel (before-fader-rule.ts), and a rule other than that of the start
+ * shows a mark beside the name. The M479 has no room for a window of its own (measured: it went out of the module).
+ * An older TAP gives no rule: then the name is only printed.
+ */
+function printedName(masterNumber: number, rule: AuxMaster['pre_rule'] | undefined): string {
+  if (!rule) return `<span class="mf-lbl">AUX ${masterNumber}</span>`;
+  const says = `AUX ${masterNumber}, PRE sends: ${BEFORE_FADER_RULES[rule].says}`;
+  return `<button type="button" class="mf-lbl sg-prerule" data-am-rule="${masterNumber}" data-rule="${rule}" aria-haspopup="dialog" aria-label="${escapeMarkup(says)}" title="${escapeMarkup(`${says}. Click or right click: the PRE rule`)}">AUX ${masterNumber}</button>`;
+}
+
+/**
  * Gives the HTML of the M479 (user, 2026-12-09: `"aux 1234 need an M479 aux summing module"`): auxiliary 4 … 1, each with a
  * square VU above its ON and LEVEL, the printed name, then a masking tape for its name (user, 2026-12-10: "above the
  * `channel knobs should be square vu meters. and masking tape below the aux silk"`).
@@ -104,13 +117,13 @@ export function m473Html(groupNumber: number): string {
 /** `top`: the highest auxiliary of the module, auxiliary top … top − 3 from the top down: two M479s hold the eight (user, 2026-12-17: "8 auxiliaries"). */
 export function m479Html(top = 4): string {
   const rows = [top, top - 1, top - 2, top - 3].map((masterNumber) => {
-    const master = faders.s.aux_masters[masterNumber - 1] ?? { level_db: 0, on: true };
+    const master: Partial<AuxMaster> & Pick<AuxMaster, 'level_db' | 'on'> = faders.s.aux_masters[masterNumber - 1] ?? { level_db: 0, on: true };
     return `<div class="sg-auxm">
       <div class="sg-auxvu" data-am-vu="${masterNumber - 1}">${squareVuSvg(undefined, 'crop')}</div>
       ${winkKey(`data-mf-key="am${masterNumber}"`, master.on, 'green', 'ON', `AUX ${masterNumber} ON`)}
       <div class="wr-pan mf-auxknob" style="--rot:${auxiliaryRotation(master.level_db)}deg">${auxiliarySilk(true)}${ELMA_GAIN}
         <input type="range" class="wr-mix-pan" data-mf="am${masterNumber}" min="${AUXILIARY_OFF}" max="${AUXILIARY_MAXIMUM}" step="0.5" value="${master.level_db}" aria-label="${escapeMarkup(`AUX ${masterNumber} master`)}" title="${escapeMarkup(`AUX ${masterNumber} ${dB(master.level_db, AUXILIARY_OFF)} (double-click: 0 dB)`)}"${faders.online ? '' : ' disabled'}></div>
-      <span class="mf-lbl">AUX ${masterNumber}</span>
+      ${printedName(masterNumber, master.pre_rule)}
       ${maskingTape(auxiliaryNames, String(masterNumber), '', { className: 'mf-name sg-auxtape', attributes: ` data-am-name="${masterNumber}"` })}
     </div>`;
   }).join('');
@@ -164,7 +177,17 @@ export class SummingView {
       slider.value = slider.dataset.mf!.startsWith('aux') ? String(unity ? (Math.sign(+slider.value) || 1) * sendPosition({ level_db: 0, pre: false }) : -+slider.value) : slider.dataset.mf!.startsWith('am') ? '0' : String(faderPosition(0));
       this.send(slider, true);
     });
+    // a right click on the printed name of an auxiliary master: its PRE rule (before-fader-rule.ts); a click does the same
+    this.element.addEventListener('contextmenu', (menuEvent) => {
+      const name = (menuEvent.target as HTMLElement).closest<HTMLElement>('[data-am-rule]');
+      if (!name || !faders.online) return;
+      menuEvent.preventDefault();
+      menuEvent.stopPropagation();
+      openBeforeFaderRule(+name.dataset.amRule!, () => this.render());
+    });
     this.element.addEventListener('click', (clickEvent) => {
+      const ruleName = (clickEvent.target as HTMLElement).closest<HTMLElement>('[data-am-rule]');
+      if (ruleName) { clickEvent.stopPropagation(); if (faders.online) openBeforeFaderRule(+ruleName.dataset.amRule!, () => this.render()); return; }
       const nameTape = (clickEvent.target as HTMLElement).closest<HTMLElement>('.mf-name[data-mtape]');
       if (nameTape) { clickEvent.stopPropagation(); editTape(nameTape, nameTape.dataset.amName ? auxiliaryNames : names, () => this.render(), 16); return; }
       const automation = (clickEvent.target as HTMLElement).closest<HTMLElement>('[data-mf-automation]');

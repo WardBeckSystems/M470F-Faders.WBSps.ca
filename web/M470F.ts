@@ -28,7 +28,7 @@ import { stripBars, stripVu } from './strip-meter';
 import { ELMA_GAIN, PAN_LAW, PUSH_LAW, PICK_LAW, pushRot } from '../../src/modules/elma-knob';
 import { PG_CAP, pgCapAttribute } from '../../src/modules/pg-fader';
 import { flowOptions } from '../../src/modules/flow-options';
-import { faders, FADER_OFF, FADER_MAXIMUM, faderPosition, faderMark, AUXILIARY_OFF, AUXILIARY_MAXIMUM, type FaderCh, SUBS, SENSITIVITY_MINIMUM, SENSITIVITY_MAXIMUM } from './faders';
+import { faders, FADER_OFF, FADER_MAXIMUM, faderPosition, faderMark, AUXILIARY_OFF, AUXILIARY_MAXIMUM, type FaderCh, type AuxMaster, SUBS, SENSITIVITY_MINIMUM, SENSITIVITY_MAXIMUM } from './faders';
 import { decibelsText, key, winkKey, wink, winkRow } from './strip-keys';
 import { levelOf, panOf, pullOf, pushOf, channelName } from './placed';
 import { automationKeys, channelIdentifier } from './automation-keys';
@@ -88,17 +88,38 @@ export function sendOfPosition(position: number): Pick<Send, 'level_db'> & Parti
 }
 /** Gives the tap a place of the knob shows. */
 export const sendTap = (position: number): 'off' | 'pre' | 'post' => (Math.abs(position) < SEND_DETENT ? 'off' : position < 0 ? 'pre' : 'post');
+/** Gives the PRE rule that cuts send `sendIndex` of `owner` now, or undefined. Why: the M470R and the M473 mark such a knob. */
+export const cutRule = (send: Send, owner: { on: boolean; fader_open?: boolean }, sendIndex: number): AuxMaster['pre_rule'] | undefined => {
+  const master = faders.s.aux_masters[sendIndex];
+  return sendIsCut(send, owner, master) ? master?.pre_rule : undefined;
+};
 /** Gives the knob angle: 6 o'clock at OFF, the pointer to the left for PRE and to the right for POST. */
 export const sendRotation = (position: number): number => 180 - (Math.abs(position) < SEND_DETENT ? 0 : position) * 150;
 /** The scale round the knob: the PRE arc on the left, the POST arc on the right, the OFF mark at the bottom. */
 const SEND_SCALE = '<svg class="mf-send-scale" viewBox="-50 -50 100 100" aria-hidden="true"><path class="mf-send-pre" d="M-16 41.1A44 44 0 0 1 -29.4 -32.7"/><path class="mf-send-post" d="M16 41.1A44 44 0 0 0 29.4 -32.7"/><path class="mf-send-zero" d="M0 40V49"/></svg>';
 /** Where a send's drag stops: OFF, and unity (0 decibels) on the PRE side and the POST side. */
 const AUXILIARY_DETENTS = [-sendPosition({ level_db: 0, pre: false }), 0, sendPosition({ level_db: 0, pre: false })].map((position) => position.toFixed(3)).join(' ');
-/** Gives the knob of one auxiliary send with its push switch. */
-export function sendKnob(send: Send, sendIndex: number, online: boolean): string {
+/** The words of each PRE rule of an auxiliary master (M479): on its window, and in full for the tooltip and the spoken name. */
+export const BEFORE_FADER_RULES: Record<AuxMaster['pre_rule'], { window: string; says: string }> = {
+  channel_on: { window: 'CH ONLY', says: 'cut by CH ON only' },
+  cut_when_closed: { window: 'CUT DOWN', says: 'cut when the fader is closed' },
+  cut_when_open: { window: 'CUT UP', says: 'cut when the fader is open' },
+};
+/**
+ * Tells if the PRE rule of the auxiliary master cuts PRE-FADER send `send` of `owner` (a channel or a sub-group) now
+ * (XTM #433). It is the rule of the TAP (rust/src/before_fader_rule.rs), from the `fader_open` that the TAP gives. An older
+ * TAP gives no rule and no `fader_open`: then nothing is cut.
+ */
+export function sendIsCut(send: Pick<Send, 'pre' | 'on' | 'level_db'>, owner: { on: boolean; fader_open?: boolean }, master: Partial<Pick<AuxMaster, 'pre_rule'>> | undefined): boolean {
+  if (!send.pre || send.on === false || send.level_db <= AUXILIARY_OFF || !owner.on || owner.fader_open === undefined) return false;
+  return master?.pre_rule === 'cut_when_closed' ? !owner.fader_open : master?.pre_rule === 'cut_when_open' ? owner.fader_open : false;
+}
+/** Gives the knob of one auxiliary send with its push switch. `cutBy`: the PRE rule that cuts the send now (`sendIsCut`). */
+export function sendKnob(send: Send, sendIndex: number, online: boolean, cutBy?: AuxMaster['pre_rule']): string {
   const number = sendIndex + 1, position = sendPosition(send), tap = sendTap(position), on = send.on !== false;
-  const says = !on ? `off (kept: ${send.pre ? 'PRE' : 'POST'} ${decibelsText(send.level_db, AUXILIARY_OFF)})` : tap === 'off' ? 'OFF' : `${send.pre ? 'PRE' : 'POST'} ${decibelsText(send.level_db, AUXILIARY_OFF)}`;
-  return `<div class="mf-send" data-tap="${tap}" data-on="${on}">${SEND_SCALE}
+  const kept = `${send.pre ? 'PRE' : 'POST'} ${decibelsText(send.level_db, AUXILIARY_OFF)}`;
+  const says = !on ? `off (kept: ${kept})` : tap === 'off' ? 'OFF' : cutBy ? `${kept}, cut now: the M479 of AUX ${number} has its PRE sends ${BEFORE_FADER_RULES[cutBy].says}` : kept;
+  return `<div class="mf-send" data-tap="${tap}" data-on="${on}"${cutBy ? ' data-cut="true"' : ''}>${SEND_SCALE}
         <div class="wr-pan mf-auxknob" style="--rot:${sendRotation(position)}deg">${ELMA_GAIN}
           <input type="range" class="wr-mix-pan" data-mf="aux${number}" data-detents="${AUXILIARY_DETENTS}" min="-1" max="1" step="0.005" value="${position.toFixed(3)}" aria-label="${escapeMarkup(`AUX ${number} send, PRE to the left, POST to the right`)}" title="${escapeMarkup(`AUX ${number} ${says}. Left PRE, right POST; double-click: the other tap at the same level; right click: PAN`)}"${online ? '' : ' disabled'}></div>
         <button type="button" class="mf-send-push" data-mf-key="aon${number}" aria-pressed="${on}" title="${escapeMarkup(`AUX ${number}: push to switch the send ${on ? 'off' : 'on'}`)}" aria-label="${escapeMarkup(`AUX ${number} ON`)}"></button></div>`;
@@ -245,7 +266,7 @@ function routePage(channel: FaderCh): string {
   const otherPage = 1 - auxiliaryPage, otherName = `${foldBack(channel, otherPage * 4) ? 'FB' : 'A'}${otherPage * 4 + 1}-${otherPage * 4 + 4}`;
   const pageKey = channel.aux.length > 4 ? `<div class="mf-auxpage"><button type="button" class="wbs-key mf-auxpage-key" data-mf-auxpage="${otherPage}" title="${otherName} on the strips">${otherName}</button></div>` : '';
   const auxiliaryHtml = channel.aux.slice(firstSend, firstSend + 4).map((send, pageIndex) => { const sendIndex = firstSend + pageIndex; return `<div class="mf-aux mf-send-row">
-      ${sendKnob(send, sendIndex, faders.online)}
+      ${sendKnob(send, sendIndex, faders.online, cutRule(send, channel, sendIndex))}
       <span class="mf-lbl" title="${foldBack(channel, sendIndex) ? 'FOLD BACK' : 'AUX'} ${sendIndex + 1}">${foldBack(channel, sendIndex) ? 'FB' : 'A'}${sendIndex + 1}</span>
     </div>`; }).join('') + pageKey; // 1 2 3 4 from the top down (user, 2026-12-09: `"the aux should be stack 1 2 3 4"`).
   return `<div class="mf-page mf-route-page">

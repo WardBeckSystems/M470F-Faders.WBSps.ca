@@ -133,6 +133,8 @@ pub struct FaderChannel {
     pub tracks: Vec<usize>,
     /// PAN TO TRACK: the channel PAN shares the signal between the odd and the even tracks.
     pub track_pan: bool,
+    /// The fader with its GCA is open (open from −75 decibels, closed below −78): the PRE rule of an M479 reads it.
+    pub fader_open: bool,
 }
 
 /// One M473 sub-group: a flow of any width, its level and ON onto M1 / M2 (folded to stereo) and the four auxiliary sends. Why:
@@ -182,6 +184,8 @@ pub struct Group {
     pub auxiliary_sends: Vec<Auxiliary>,
     /// The peak of each channel, dBFS.
     pub dbfs: Vec<f64>,
+    /// The LEVEL is open (open from −75 decibels, closed below −78): the PRE rule of an M479 reads it.
+    pub fader_open: bool,
 }
 
 /// An auxiliary master (M479). Why: the M479 face draws from it.
@@ -196,6 +200,10 @@ pub struct AuxiliaryMaster {
     pub talk: bool,
     /// The width of the bus now: 2 (stereo) or 6 (5.1).
     pub channels: usize,
+    /// The PRE rule, when the PRE-FADER sends into this bus are cut: "channel_on" (CHANNEL ON alone), "cut_when_closed"
+    /// (also while the fader is closed) or "cut_when_open" (also while the fader is open).
+    #[serde(rename = "pre_rule")]
+    pub before_fader_rule: crate::before_fader_rule::BeforeFaderRule,
 }
 
 /// One transmitter of the rack and its levels. Why: the bus meters read it.

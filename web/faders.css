@@ -153,6 +153,12 @@
 .sg-auxm .sg-auxtape { grid-column: 1 / span 2; grid-row: 3; width: 100%; height: 32px; min-height: 0; margin: 0; }
 .sg-auxms { gap: 4px; padding-bottom: 4px; }
 .sg-auxm { gap: 1px 6px; }
+/* the printed name of an AUX master is the key of its PRE rule (XTM #433): it looks printed, and a rule other than
+   that of the start shows a mark beside the name (down: cut when the fader is closed; up: cut when it is open) */
+.sg-auxm button.sg-prerule { all: unset; cursor: pointer; font: inherit; color: inherit; white-space: nowrap; }
+.sg-auxm button.sg-prerule:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+.sg-auxm .sg-prerule[data-rule="cut_when_closed"]::after { content: ' \25BE'; }
+.sg-auxm .sg-prerule[data-rule="cut_when_open"]::after { content: ' \25B4'; }
 /* CH ON and SOLO side by side over the knobs; the fader larger (user, 2026-12-09: "make fader larger") */
 .mf-on-solo { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .mf-on-solo .mf-key { width: 30px; height: 24px; }
@@ -386,6 +392,9 @@ html body .sg-mod .sg-fm > .mf-automation { left: auto; right: 30px; top: 34%; w
 .mf-send[data-on="true"][data-tap="pre"] .mf-send-push { background: #38bdf8; border-color: #38bdf8; }
 .mf-send[data-on="true"][data-tap="post"] .mf-send-push { background: #f59e0b; border-color: #f59e0b; }
 .mf-send[data-on="false"] .mf-send-push { border: 2px solid #ef4444; }
+/* a PRE send that the PRE rule of its AUX master cuts now (XTM #433): the blue light becomes a ring; it is no fault */
+.mf-send[data-on="true"][data-tap="pre"][data-cut="true"] .mf-send-push { background: #17191c; border: 2px solid #38bdf8; }
+.mf-send[data-on="true"][data-tap="pre"][data-cut="true"] .mf-send-pre { opacity: 0.3; }
 .mf-aux.mf-send-row { display: flex; align-items: center; justify-content: center; gap: 6px; }
 .mf-route .mf-aux.mf-send-row { display: flex; padding: 0; }
 .sg-auxes .mf-aux.mf-send-row { display: flex; gap: 0; }
