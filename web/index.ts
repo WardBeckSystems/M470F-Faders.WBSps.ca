@@ -536,6 +536,10 @@ export class FadersView {
       if (connected && channel.dbfs.some((level) => level > -119)) this.sounded.set(channelNumber, now);
       const ink = connected && now - (this.sounded.get(channelNumber) ?? -Infinity) < 2000 ? 'green' : 'red';
       if ((select.dataset.dmInk ?? 'red') !== ink) select.dataset.dmInk = ink;
+      // the window's state (editable-screens.ts): no flow picked, sounding, or picked and silent
+      const state = !channel.flow ? 'none' : ink === 'green' ? 'flowing' : 'dead';
+      const screen = select.nextElementSibling as HTMLElement | null;
+      if (screen && screen.dataset.dmState !== state) screen.dataset.dmState = state;
     });
   }
   /** The meter of each strip, by theme (strip-meter.ts). */
