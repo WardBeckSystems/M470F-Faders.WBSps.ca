@@ -180,9 +180,9 @@ The Audio Tap mixes the sound on this computer. The source goes through the sens
 | 3 | **PAN** | Moves the sound from left to right. On a stereo source it is the balance, and it shows BAL. A double-click centres it. |
 | 4 | **PUSH** | Moves the sound closer (F) or away (B). A double-click centres it. |
 | 5 | **PICK** | Sets the height of the sound, from the ceiling (C) to the floor (F). A double-click centres it. |
-| 6 | **SOLO** | Sends this channel to the monitor, after its fader. The masters do not change. While solo in place is on, the key reads SIP, and only soloed and solo safe channels stay in the masters. |
-| 7 | **PFL** | Sends this channel to the pre-fader listen bus of the monitor. The mix does not change. |
-| 8 | **AFL** | Sends this channel to the after-fader listen bus of the monitor, with its PAN. The mix does not change. |
+| 6 | **SOLO** | Sends this channel to the monitor, after its fader. The masters do not change. While solo in place is on, the key reads SIP, and only soloed and solo safe channels stay in the masters. A tap leaves the key on. A hold keeps it on only while you hold it. |
+| 7 | **PFL** | Sends this channel to the pre-fader listen bus of the monitor. The mix does not change. A tap leaves the key on. A hold keeps it on only while you hold it. |
+| 8 | **AFL** | Sends this channel to the after-fader listen bus of the monitor, with its PAN. The mix does not change. A tap leaves the key on. A hold keeps it on only while you hold it. |
 | 9 | **S SAFE** | Keeps this channel in the masters while another channel is soloed in place. |
 | 10 | **OFF, READ, TOUCH, LATCH, WRITE** | Select what the automation does with this strip. OFF does not record or play. READ follows the take. TOUCH, the start mode, writes while you hold the fader. LATCH writes from the first move until the stop. WRITE replaces the take as it runs. |
 | 11 | **SAFE** | Protects the strip: playback never moves it. |
