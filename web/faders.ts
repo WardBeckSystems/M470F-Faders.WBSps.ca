@@ -133,7 +133,7 @@ const freshGroup = (group: number): Group => ({
 });
 
 /** The reply as a TAP gives it: one from before the SOLO mode and the PFL point has neither. */
-type Reply = Omit<Faders, 'solo_in_place' | 'pfl_point'> & Partial<Pick<Faders, 'solo_in_place' | 'pfl_point'>>;
+type Reply = Omit<Faders, 'solo_in_place' | 'pfl_point' | 'listen_clear'> & Partial<Pick<Faders, 'solo_in_place' | 'pfl_point' | 'listen_clear'>>;
 
 /** The state of the console, its poll and its changes. Why: one client for all the racks of the console. */
 class FadersClient {

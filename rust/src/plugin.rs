@@ -435,6 +435,7 @@ pub fn params() -> Vec<wbs_plugin::params::Parameter> {
         parameters.push(Parameter::boolean(MODULE, format!("{path}/comp"), format!("{name} · COMPRESSOR INSERT")).read(API_PATH, format!("/groups/{index}/comp")).write(API_PATH, group_body("comp")));
         parameters.push(Parameter::boolean(MODULE, format!("{path}/ins"), format!("{name} · INSERT")).read(API_PATH, format!("/groups/{index}/ins")).write(API_PATH, group_body("ins")));
     }
+    parameters.push(Parameter::boolean(MODULE, "faders/listen_clear", "FADERS · SOLO CLEAR").read(API_PATH, "/listen_clear").write(API_PATH, r#"{"listen_clear": $v}"#));
     for auxiliary in 1..=crate::AUXILIARIES {
         let (index, path, name) = (auxiliary - 1, format!("faders/aux/{auxiliary}"), format!("M479 AUX {auxiliary}"));
         let master_body = |key: &str| format!(r#"{{"aux_master": {auxiliary}, "{key}": $v}}"#);

@@ -24,6 +24,8 @@ export interface Faders {
   pfl_point: ListenPoint;
   /** The mode of SOLO: true, solo in place (MASTER and SUB carry only the soloed and the safe strips); false, SOLO only feeds the monitor. */
   solo_in_place: boolean;
+  /** A SOLO, PFL or AFL key is in on some channel: the lamp of SOLO CLEAR. */
+  listen_clear: boolean;
   /** The 32 track busses (multitrack outputs). */
   tracks: Track[];
   /** The eight direct track feeds (the strips of the M460 rack). */
@@ -239,7 +241,7 @@ export interface TrackFeed {
 }
 
 /** The POST /api/faders body: one strip, one send of a strip, one sub-group, one send of a sub-group or one auxiliary master. Why: `post` applies exactly one of them; `group` wins over `aux_master`, and that over `ch`. */
-export type FadersPost = ChSet | ChAuxSet | GroupSet | GroupAuxSet | AuxMasterSet | GcaSet | ListenPointSet | SoloModeSet | TrackSet | TrackFeedSet;
+export type FadersPost = ChSet | ChAuxSet | GroupSet | GroupAuxSet | AuxMasterSet | GcaSet | ListenPointSet | SoloModeSet | ListenClearSet | TrackSet | TrackFeedSet;
 
 /** A change to one M470F strip: `ch` and the keys that change. Why: the M470F keys, knobs and fader send it. */
 export interface ChSet {
@@ -383,6 +385,12 @@ export interface ListenPointSet {
 export interface SoloModeSet {
   /** true: solo in place. false: SOLO only feeds the monitor. */
   solo_in_place: boolean;
+}
+
+/** SOLO CLEAR: `listen_clear`. Why: the SOLO CLEAR key of each monitor module sends it. */
+export interface ListenClearSet {
+  /** true: put every SOLO, PFL and AFL key out. false: nothing. */
+  listen_clear: boolean;
 }
 
 /** A change to the output of one track: `track` 1 … 32. Why: the track output level and CUT send it. */

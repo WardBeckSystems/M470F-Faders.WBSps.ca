@@ -44,6 +44,13 @@ pub struct SoloModeSet {
     pub solo_in_place: bool,
 }
 
+/// SOLO CLEAR: `listen_clear`. Why: the SOLO CLEAR key of each monitor module sends it.
+#[derive(Serialize, JsonSchema, Debug, PartialEq, Clone, Default)]
+pub struct ListenClearSet {
+    /// true: put every SOLO, PFL and AFL key out. false: nothing.
+    pub listen_clear: bool,
+}
+
 /// A change to one M470F strip: `ch` and the keys that change. Why: the M470F keys, knobs and fader send it.
 #[derive(Serialize, JsonSchema, Debug, PartialEq, Clone, Default)]
 #[serde(rename = "ChSet")]
@@ -302,6 +309,7 @@ pub enum FadersPost {
     Gca(GcaSet),
     ListenPoint(ListenPointSet),
     SoloMode(SoloModeSet),
+    ListenClear(ListenClearSet),
     Track(TrackOutputSet),
     #[serde(rename = "TrackFeed")]
     TrackFeed(TrackFeedSet),
@@ -374,6 +382,9 @@ fn track_assigns(body: &Map<String, Value>) -> Result<Option<BTreeMap<String, bo
 ///
 /// Why: `post` applies the typed form only, so each key that it reads is a key of the schema (see the module document).
 pub fn parse(body: &Map<String, Value>) -> Result<FadersPost, String> {
+    if body.contains_key("listen_clear") {
+        return Ok(FadersPost::ListenClear(ListenClearSet { listen_clear: switch(body, "listen_clear").unwrap_or_default() }));
+    }
     if body.contains_key("solo_in_place") {
         return Ok(FadersPost::SoloMode(SoloModeSet { solo_in_place: switch(body, "solo_in_place").unwrap_or_default() }));
     }

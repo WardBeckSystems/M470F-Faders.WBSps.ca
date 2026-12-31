@@ -10,6 +10,7 @@
     "error",
     "gcas",
     "groups",
+    "listen_clear",
     "outs",
     "pfl_point",
     "solo_in_place",
@@ -68,6 +69,10 @@
     },
     "solo_in_place": {
       "description": "The mode of SOLO: true, solo in place (MASTER and SUB carry only the soloed and the safe strips); false, SOLO only feeds the monitor.",
+      "type": "boolean"
+    },
+    "listen_clear": {
+      "description": "A SOLO, PFL or AFL key is in on some channel: the lamp of SOLO CLEAR.",
       "type": "boolean"
     },
     "tracks": {

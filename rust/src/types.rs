@@ -281,6 +281,8 @@ pub struct Faders {
     /// The mode of SOLO: true, solo in place (MASTER and SUB carry only the soloed and the safe strips); false, SOLO only
     /// feeds the monitor.
     pub solo_in_place: bool,
+    /// A SOLO, PFL or AFL key is in on some channel: the lamp of SOLO CLEAR.
+    pub listen_clear: bool,
     /// The 32 track busses (multitrack outputs).
     pub tracks: Vec<Track>,
     /// The eight direct track feeds (the strips of the M460 rack).

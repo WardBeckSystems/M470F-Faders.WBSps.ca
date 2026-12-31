@@ -28,6 +28,9 @@
       "$ref": "#/definitions/SoloModeSet"
     },
     {
+      "$ref": "#/definitions/ListenClearSet"
+    },
+    {
       "$ref": "#/definitions/TrackSet"
     },
     {
@@ -423,6 +426,19 @@
       "properties": {
         "solo_in_place": {
           "description": "true: solo in place. false: SOLO only feeds the monitor.",
+          "type": "boolean"
+        }
+      }
+    },
+    "ListenClearSet": {
+      "description": "SOLO CLEAR: `listen_clear`. Why: the SOLO CLEAR key of each monitor module sends it.",
+      "type": "object",
+      "required": [
+        "listen_clear"
+      ],
+      "properties": {
+        "listen_clear": {
+          "description": "true: put every SOLO, PFL and AFL key out. false: nothing.",
           "type": "boolean"
         }
       }
