@@ -19,10 +19,11 @@ fn auxiliary_send_json(send: &AuxiliarySend) -> Value {
     json!({"level_db": send.level_decibels, "pre": send.before_fader, "on": send.on, "pan": send.pan, "rear": send.rear})
 }
 
-/// Gives a strip as faders.json keeps it, with each value. Why: `save` writes it, less the defaults. The label is the
+/// Gives a strip as faders.json keeps it, with each value. Why: `save` writes it, less the defaults. The listen keys (SOLO,
+/// PFL, AFL) are not kept: a restart must not come back with strips cut from MASTER and SUB. The label is the
 /// last known name of the flow: the face shows it when the flow is gone (XTM (Ward-Beck XTM console)#161).
 fn strip_json(strip: &Strip) -> Value {
-    json!({"flow": strip.flow, "stereo": strip.stereo, "label": strip.label, "sens_db": strip.sensitivity_decibels, "filt": strip.inserts[0], "comp": strip.inserts[1], "ins": strip.point, "ins_pre_eq": strip.before_equaliser, "ins_post": strip.after_fader, "level_db": strip.level_decibels, "pan": strip.pan, "push": strip.push, "pull": strip.pull, "on": strip.on, "solo": strip.solo, "solo_safe": strip.solo_safe, "m1": strip.master_1, "m2": strip.master_2,
+    json!({"flow": strip.flow, "stereo": strip.stereo, "label": strip.label, "sens_db": strip.sensitivity_decibels, "filt": strip.inserts[0], "comp": strip.inserts[1], "ins": strip.point, "ins_pre_eq": strip.before_equaliser, "ins_post": strip.after_fader, "level_db": strip.level_decibels, "pan": strip.pan, "push": strip.push, "pull": strip.pull, "on": strip.on, "solo_safe": strip.solo_safe, "m1": strip.master_1, "m2": strip.master_2,
         "subs": strip.subs, "gca": strip.group_control_amplifier, "tracks": strip.tracks.assigned.numbers(), "track_pan": strip.tracks.pan, "aux": strip.auxiliary_sends.iter().map(auxiliary_send_json).collect::<Vec<_>>()})
 }
 
@@ -185,7 +186,6 @@ pub(crate) fn load_into(settings: &Value, strips: &mut [Strip]) {
         strip.push = number(saved_strip, "push", 0.0).clamp(-1.0, 1.0);
         strip.pull = number(saved_strip, "pull", 0.0).clamp(-1.0, 1.0);
         strip.on = switch(saved_strip, "on", true);
-        strip.solo = switch(saved_strip, "solo", false);
         strip.solo_safe = switch(saved_strip, "solo_safe", false);
         strip.master_1 = switch(saved_strip, "m1", true);
         strip.master_2 = switch(saved_strip, "m2", true);
@@ -225,6 +225,17 @@ mod tests {
         let mut read = vec![Strip::new()];
         load_into(&kept, &mut read);
         assert!(read[0].before_equaliser && read[0].after_fader && read[0].point);
+    }
+
+    /// Checks that a lit SOLO is not saved, and that a file that has one loads with the key out.
+    #[test]
+    fn a_lit_solo_does_not_come_back() {
+        let mut strips = vec![Strip::new()];
+        (strips[0].solo, strips[0].solo_safe) = (true, true);
+        assert_eq!(saved(&strips, &[], &[])["channels"][0], json!({"solo_safe": true}));
+        let mut read = vec![Strip::new()];
+        load_into(&json!({"channels": [{"solo": true, "solo_safe": true}]}), &mut read);
+        assert!(!read[0].solo && read[0].solo_safe);
     }
 
     /// Checks that a new rack saves nothing, and that a changed rack reads back the same.

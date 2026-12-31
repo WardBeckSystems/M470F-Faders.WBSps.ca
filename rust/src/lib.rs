@@ -76,7 +76,7 @@
 //!   muted by the SOLO of another strip.
 //!
 //! PFL (pre-fader listen) and AFL (after-fader listen) are two listen keys of each strip (listen.rs). They put the strip
-//! on their own buses and change no other bus. They are not saved: after a restart no key is in.
+//! on their own buses and change no other bus. SOLO, PFL and AFL are not saved: after a restart no key is in.
 //!
 //! ## The outputs
 //!
