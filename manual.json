@@ -41,9 +41,30 @@
         },
         {
           "name": "SOLO",
-          "does": "Leaves only the soloed channels in the masters and the sub groups. The aux sends do not change. The key is amber while it is on.",
+          "does": "Sends this channel to the monitor, after its fader. The masters do not change. While solo in place is on, the key reads SIP, and only soloed and solo safe channels stay in the masters.",
           "match": [
             "[data-mf-key=\"solo\"]"
+          ]
+        },
+        {
+          "name": "PFL",
+          "does": "Sends this channel to the pre-fader listen bus of the monitor. The mix does not change.",
+          "match": [
+            "[data-mf-key=\"pfl\"]"
+          ]
+        },
+        {
+          "name": "AFL",
+          "does": "Sends this channel to the after-fader listen bus of the monitor, with its PAN. The mix does not change.",
+          "match": [
+            "[data-mf-key=\"afl\"]"
+          ]
+        },
+        {
+          "name": "S SAFE",
+          "does": "Keeps this channel in the masters while another channel is soloed in place.",
+          "match": [
+            "[data-mf-key=\"solo_safe\"]"
           ]
         },
         {
@@ -146,13 +167,13 @@
         {
           "title": "find a channel that makes a noise",
           "steps": [
-            "Use SOLO off the air: it changes the masters.",
-            "Push SOLO on the first channel and listen.",
-            "Push SOLO again and go to the next channel.",
-            "Push CH ON on the noisy channel to turn it off.",
-            "Make sure that no SOLO key is amber."
+            "Push PFL on the first channel and listen on the monitor.",
+            "Push PFL again and go to the next channel.",
+            "Stop at the noisy channel.",
+            "Push CH ON on that channel to turn it off.",
+            "Push SOLO CLEAR on a monitor module."
           ],
-          "result": "Only the noisy channel is off, and the mix is complete again."
+          "result": "Only the noisy channel is off, and no listen key is in."
         },
         {
           "title": "record the moves of a fader",
@@ -169,8 +190,8 @@
       "faults": [
         {
           "sign": "The meter moves, but the channel is not in the mix.",
-          "cause": "Another channel is in SOLO, or no bus is selected.",
-          "remedy": "Set each SOLO key to off. Then push ROUTE and make sure that M1 and M2 are lit."
+          "cause": "Another channel is soloed in place, or no bus is selected.",
+          "remedy": "Push SOLO CLEAR on a monitor module. Then push ROUTE and make sure that M1 and M2 are lit."
         },
         {
           "sign": "The fader moves by itself.",
@@ -250,11 +271,30 @@
           ]
         },
         {
-          "name": "INSERT",
-          "does": "Puts the insert in the path, after the equalizer and compressor and before the fader. It starts out.",
+          "name": "INSERT: PRE FDR",
+          "does": "Puts an insert in the path, after the equalizer and compressor and before the fader. It starts out.",
           "match": [
             "[data-mf-key=\"ins\"]"
           ]
+        },
+        {
+          "name": "INSERT: PRE EQ",
+          "does": "Puts an insert in the path, after SENS and before the equalizer. It starts out.",
+          "match": [
+            "[data-mf-key=\"ins_pre_eq\"]"
+          ]
+        },
+        {
+          "name": "INSERT: POST FDR",
+          "does": "Puts an insert in the path, after the fader and before PAN and the assigns. It starts out.",
+          "match": [
+            "[data-mf-key=\"ins_post\"]"
+          ]
+        },
+        {
+          "name": "Multitrack outs TRACK 1 to TRACK 32",
+          "where": "On the circuit board: hold the model number for 0.6 s, then open CIRCUIT and SETTINGS",
+          "does": "Send this channel to the tracks, after its fader and its POST FDR insert. SOLO does not change a track."
         },
         {
           "name": "TRANSDUCER",
@@ -315,7 +355,7 @@
         {
           "name": "INSERT RETURN",
           "where": "In the drawer under the bottom screw",
-          "does": "Selects the flow that comes back into the insert."
+          "does": "Selects the flow that comes back into each of the three inserts."
         }
       ],
       "tasks": [
@@ -404,11 +444,30 @@
           ]
         },
         {
-          "name": "INSERT",
-          "does": "Puts the insert in the path, after the equalizer and compressor and before the fader. It starts out.",
+          "name": "INSERT: PRE FDR",
+          "does": "Puts an insert in the path, after the equalizer and compressor and before the fader. It starts out.",
           "match": [
             "[data-mf-key=\"ins\"]"
           ]
+        },
+        {
+          "name": "INSERT: PRE EQ",
+          "does": "Puts an insert in the path, after SENS and before the equalizer. It starts out.",
+          "match": [
+            "[data-mf-key=\"ins_pre_eq\"]"
+          ]
+        },
+        {
+          "name": "INSERT: POST FDR",
+          "does": "Puts an insert in the path, after the fader and before PAN and the assigns. It starts out.",
+          "match": [
+            "[data-mf-key=\"ins_post\"]"
+          ]
+        },
+        {
+          "name": "Multitrack outs TRACK 1 to TRACK 32",
+          "where": "On the circuit board: hold the model number for 0.6 s, then open CIRCUIT and SETTINGS",
+          "does": "Send this channel to the tracks, after its fader and its POST FDR insert. SOLO does not change a track."
         },
         {
           "name": "TRANSDUCER",
@@ -483,7 +542,7 @@
         {
           "name": "INSERT RETURN",
           "where": "In the drawer under the bottom screw",
-          "does": "Selects the flow that comes back into the insert."
+          "does": "Selects the flow that comes back into each of the three inserts."
         }
       ],
       "tasks": [
