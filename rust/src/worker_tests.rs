@@ -207,7 +207,7 @@ fn each_listen_place_takes_the_strip_from_its_own_place() {
         worker.returns[slot].reader = opened(&returns[slot]);
     }
     let input = 0.5;
-    // By slot: EQUALISER, COMPRESSOR, INSERT, PRE EQ INSERT, POST FADER INSERT.
+    // By slot: EQUALISER, COMPRESSOR, INSERT, `PRE EQ INSERT`, POST FADER INSERT.
     let levels = [0.125, 0.25, 0.0625, 0.375, 0.75];
     let fader = crate::fader_gain(-6.0);
     let (left, _right) = crate::pan_law(0.0);

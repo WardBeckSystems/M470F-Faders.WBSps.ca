@@ -4,7 +4,7 @@
 //!
 //! - PFL takes the strip before its fader and before CHANNEL ON, at unity gain (a mono strip on both sides), from one
 //!   of four places of the strip (`ListenPoint`, one choice for the console; PRE FADER at the start):
-//!   input + SENSITIVITY → [PRE EQ INSERT] → EQUALISER → [COMPRESSOR → INSERT] → fader → [POST FADER INSERT] → routing.
+//!   input + SENSITIVITY → [`PRE EQ INSERT`] → EQUALISER → [COMPRESSOR → INSERT] → fader → [POST FADER INSERT] → routing.
 //!   INPUT is after the SENSITIVITY, PRE EQUALISER after the `PRE EQ INSERT`, POST EQUALISER before the blocks after the
 //!   EQUALISER and PRE FADER after them. No PFL place is after the fader.
 //! - AFL takes the strip after its fader, CHANNEL ON and GCA (Group Control Amplifier), with its PAN, and after its
