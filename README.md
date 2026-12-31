@@ -180,9 +180,9 @@ The Audio Tap mixes the sound on this computer. The source goes through the sens
 | 3 | **PAN** | Moves the sound from left to right. On a stereo source it is the balance, and it shows BAL. A double-click centres it. |
 | 4 | **PUSH** | Moves the sound closer (F) or away (B). A double-click centres it. |
 | 5 | **PICK** | Sets the height of the sound, from the ceiling (C) to the floor (F). A double-click centres it. |
-| 6 | **SOLO** | Sends this channel to the monitor, after its fader. The masters do not change. While solo in place is on, the key reads SIP, and only soloed and solo safe channels stay in the masters. |
-| 7 | **PFL** | Sends this channel to the pre-fader listen bus of the monitor. The mix does not change. |
-| 8 | **AFL** | Sends this channel to the after-fader listen bus of the monitor, with its PAN. The mix does not change. |
+| 6 | **SOLO** | Sends this channel to the monitor, after its fader. The masters do not change. While solo in place is on, the key reads SIP, and only soloed and solo safe channels stay in the masters. A tap leaves the key on. A hold keeps it on only while you hold it. |
+| 7 | **PFL** | Sends this channel to the pre-fader listen bus of the monitor. The mix does not change. A tap leaves the key on. A hold keeps it on only while you hold it. |
+| 8 | **AFL** | Sends this channel to the after-fader listen bus of the monitor, with its PAN. The mix does not change. A tap leaves the key on. A hold keeps it on only while you hold it. |
 | 9 | **S SAFE** | Keeps this channel in the masters while another channel is soloed in place. |
 | 10 | **OFF, READ, TOUCH, LATCH, WRITE** | Select what the automation does with this strip. OFF does not record or play. READ follows the take. TOUCH, the start mode, writes while you hold the fader. LATCH writes from the first move until the stop. WRITE replaces the take as it runs. |
 | 11 | **SAFE** | Protects the strip: playback never moves it. |
@@ -668,6 +668,8 @@ All the routes and fields:
 ```
 GET  /api/faders   {channels: [...] ×128, groups: [...] ×8, aux_masters: [...] ×8, gcas: [...] ×8, buses: {master, sub, aux}, outs: [...], error}
 POST /api/faders   {"listen_clear": true}   SOLO CLEAR: every SOLO, PFL and AFL key out
+POST /api/faders   {"solo_in_place": true | false}   the mode of SOLO; a change puts every SOLO key out
+POST /api/faders   {"pfl_point": "input" | "pre_eq" | "post_eq" | "pre_fader"}   where PFL takes each strip
 POST /api/faders   {"ch": 1…128, "flow"?, "sens_db"?, "filt"?, "comp"?, "ins"?, "level_db"?, "pan"?, "push"?, "pull"?, "on"?, "solo"?, "solo_safe"?, "pfl"?, "afl"?, "m1"?, "m2"?, "subs"?, "gca"?: 0…8}
 POST /api/faders   {"ch": 1…128, "aux": 1…8, "level_db"?, "pre"?, "on"?}
 POST /api/faders   {"group": 1…8, "flow"?, "filt"?, "comp"?, "ins"?, "level_db"?, "on"?, "m1"?, "m2"?}
@@ -732,6 +734,18 @@ the same path. AUX 5-8 and the GCA masters have no parameter yet: use `POST /api
 
 All of them, with their values now: `GET /api/params`.
 <!-- /made:params -->
+
+The listen keys and the console's listen settings are parameters too:
+
+| Path | Kind | Notes |
+|---|---|---|
+| `faders/<n>/solo`, `faders/<n>/pfl`, `faders/<n>/afl` | bool | Not in the change log (REWINDLE) and in no snapshot. `solo` is marked on air. |
+| `faders/<n>/solo_safe` | bool | A setting: saved, and in the change log. |
+| `faders/listen_clear` | bool | SOLO CLEAR. Reads true while a SOLO, PFL or AFL key is in. Not in the change log and in no snapshot. |
+| `faders/solo_in_place` | bool | The mode of SOLO. Marked on air: solo in place changes the programme. Not in the change log and in no snapshot. |
+| `faders/pfl_point` | enum | `input`, `pre_eq`, `post_eq`, `pre_fader`. In no snapshot. |
+
+A new parameter goes at the end of the list in `rust/src/plugin.rs`: NMOS IS-12 numbers the parameters in that order.
 
 ## Hooks and handles
 

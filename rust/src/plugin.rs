@@ -392,11 +392,12 @@ pub fn params() -> Vec<wbs_plugin::params::Parameter> {
         let channel_body = |key: &str| format!(r#"{{"ch": {number}, "{key}": $v}}"#);
         parameters.push(Parameter::number(MODULE, format!("{path}/level"), format!("{name} · LEVEL"), fader_range[0], fader_range[1], "dB", 0.1).read(API_PATH, format!("/channels/{index}/level_db")).write(API_PATH, channel_body("level_db")).on_air());
         parameters.push(Parameter::boolean(MODULE, format!("{path}/on"), format!("{name} · CH ON")).read(API_PATH, format!("/channels/{index}/on")).write(API_PATH, channel_body("on")).on_air());
-        parameters.push(Parameter::boolean(MODULE, format!("{path}/solo"), format!("{name} · SOLO")).read(API_PATH, format!("/channels/{index}/solo")).write(API_PATH, channel_body("solo")).on_air());
+        parameters.push(Parameter::boolean(MODULE, format!("{path}/solo"), format!("{name} · SOLO")).read(API_PATH, format!("/channels/{index}/solo")).write(API_PATH, channel_body("solo")).on_air().without_undo());
         parameters.push(Parameter::boolean(MODULE, format!("{path}/solo_safe"), format!("{name} · SOLO SAFE")).read(API_PATH, format!("/channels/{index}/solo_safe")).write(API_PATH, channel_body("solo_safe")));
-        // PFL (pre-fader listen) and AFL (after-fader listen) change what the monitor hears, not the programme.
-        parameters.push(Parameter::boolean(MODULE, format!("{path}/pfl"), format!("{name} · PFL")).read(API_PATH, format!("/channels/{index}/pfl")).write(API_PATH, channel_body("pfl")));
-        parameters.push(Parameter::boolean(MODULE, format!("{path}/afl"), format!("{name} · AFL")).read(API_PATH, format!("/channels/{index}/afl")).write(API_PATH, channel_body("afl")));
+        // PFL (pre-fader listen) and AFL (after-fader listen) change what the monitor hears, not the programme. The three
+        // listen keys are of the moment: no undo presses one again (`without_undo`).
+        parameters.push(Parameter::boolean(MODULE, format!("{path}/pfl"), format!("{name} · PFL")).read(API_PATH, format!("/channels/{index}/pfl")).write(API_PATH, channel_body("pfl")).without_undo());
+        parameters.push(Parameter::boolean(MODULE, format!("{path}/afl"), format!("{name} · AFL")).read(API_PATH, format!("/channels/{index}/afl")).write(API_PATH, channel_body("afl")).without_undo());
         parameters.push(Parameter::number(MODULE, format!("{path}/pan"), format!("{name} · PAN"), -1.0, 1.0, "", 0.01).read(API_PATH, format!("/channels/{index}/pan")).write(API_PATH, channel_body("pan")));
         // (PICK is the height of the sound: its key is still "pull", its name from before the user changed it)
         parameters.push(Parameter::number(MODULE, format!("{path}/push"), format!("{name} · PUSH"), -1.0, 1.0, "", 0.01).read(API_PATH, format!("/channels/{index}/push")).write(API_PATH, channel_body("push")));
@@ -435,13 +436,19 @@ pub fn params() -> Vec<wbs_plugin::params::Parameter> {
         parameters.push(Parameter::boolean(MODULE, format!("{path}/comp"), format!("{name} · COMPRESSOR INSERT")).read(API_PATH, format!("/groups/{index}/comp")).write(API_PATH, group_body("comp")));
         parameters.push(Parameter::boolean(MODULE, format!("{path}/ins"), format!("{name} · INSERT")).read(API_PATH, format!("/groups/{index}/ins")).write(API_PATH, group_body("ins")));
     }
-    parameters.push(Parameter::boolean(MODULE, "faders/listen_clear", "FADERS · SOLO CLEAR").read(API_PATH, "/listen_clear").write(API_PATH, r#"{"listen_clear": $v}"#));
+    parameters.push(Parameter::boolean(MODULE, "faders/listen_clear", "FADERS · SOLO CLEAR").read(API_PATH, "/listen_clear").write(API_PATH, r#"{"listen_clear": $v}"#).without_undo());
     for auxiliary in 1..=crate::AUXILIARIES {
         let (index, path, name) = (auxiliary - 1, format!("faders/aux/{auxiliary}"), format!("M479 AUX {auxiliary}"));
         let master_body = |key: &str| format!(r#"{{"aux_master": {auxiliary}, "{key}": $v}}"#);
         parameters.push(Parameter::number(MODULE, format!("{path}/level"), format!("{name} · LEVEL"), auxiliary_range[0], auxiliary_range[1], "dB", 0.1).read(API_PATH, format!("/aux_masters/{index}/level_db")).write(API_PATH, master_body("level_db")).on_air());
         parameters.push(Parameter::boolean(MODULE, format!("{path}/on"), format!("{name} · ON")).read(API_PATH, format!("/aux_masters/{index}/on")).write(API_PATH, master_body("on")).on_air());
     }
+    // New parameters go here, at the end: NMOS (Networked Media Open Specifications) IS-12 numbers them in this order.
+    // The mode of SOLO can take signal off air (solo in place mutes the other strips), so it is marked `on_air`. A change
+    // of the mode puts every SOLO key out, so an undo of it would not bring the console back: it is `without_undo`.
+    parameters.push(Parameter::boolean(MODULE, "faders/solo_in_place", "FADERS · SOLO IN PLACE").read(API_PATH, "/solo_in_place").write(API_PATH, r#"{"solo_in_place": $v}"#).on_air().without_undo());
+    let listen_points: Vec<&str> = crate::ListenPoint::ALL.iter().map(|point| point.name()).collect();
+    parameters.push(Parameter::options(MODULE, "faders/pfl_point", "FADERS · PFL POINT", &listen_points).read(API_PATH, "/pfl_point").write(API_PATH, r#"{"pfl_point": $v}"#));
     parameters
 }
 
@@ -460,10 +467,31 @@ mod tests {
             assert!(status.pointer(pointer).is_some(), "{} reads nothing at {pointer}", parameter.path);
             let probe = match &parameter.kind {
                 wbs_plugin::params::Kind::Text => serde_json::json!(""),
+                wbs_plugin::params::Kind::Enum(options) => serde_json::json!(options[0]),
                 _ => serde_json::json!(0),
             };
             parameter.body(&probe).unwrap_or_else(|error| panic!("{error}"));
         }
+    }
+
+    /// The listen keys, SOLO CLEAR and the mode of SOLO are not in the change log; the mode is marked on air; the two
+    /// console settings are the last parameters of the list.
+    #[test]
+    fn the_listen_keys_and_the_solo_mode_are_without_undo_and_the_new_parameters_are_last() {
+        let parameters = super::params();
+        let of = |path: &str| parameters.iter().find(|parameter| parameter.path == path).unwrap_or_else(|| panic!("no parameter {path}"));
+        for path in ["faders/3/solo", "faders/3/pfl", "faders/3/afl", "faders/listen_clear", "faders/solo_in_place"] {
+            assert!(of(path).without_undo, "{path} must not be in the change log");
+        }
+        for path in ["faders/3/solo_safe", "faders/3/on", "faders/3/level", "faders/pfl_point"] {
+            assert!(!of(path).without_undo, "{path} is a setting: an undo may set it back");
+        }
+        assert!(of("faders/solo_in_place").on_air && of("faders/3/solo").on_air && !of("faders/3/pfl").on_air && !of("faders/pfl_point").on_air);
+        let last_two: Vec<&str> = parameters[parameters.len() - 2..].iter().map(|parameter| parameter.path.as_str()).collect();
+        assert_eq!(last_two, ["faders/solo_in_place", "faders/pfl_point"]);
+        assert_eq!(of("faders/pfl_point").kind, wbs_plugin::params::Kind::Enum(vec!["input".into(), "pre_eq".into(), "post_eq".into(), "pre_fader".into()]));
+        let (_, body) = of("faders/pfl_point").body(&serde_json::json!("post_eq")).unwrap();
+        assert_eq!(body, serde_json::json!({"pfl_point": "post_eq"}));
     }
 
     /// A status with channel 1 (flow "in-1", channel ON, on MASTER 1 and 2, SUB 3) and the rest empty; eight sub-groups ON on

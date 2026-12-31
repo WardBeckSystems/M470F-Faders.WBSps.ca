@@ -41,21 +41,21 @@
         },
         {
           "name": "SOLO",
-          "does": "Sends this channel to the monitor, after its fader. The masters do not change. While solo in place is on, the key reads SIP, and only soloed and solo safe channels stay in the masters.",
+          "does": "Sends this channel to the monitor, after its fader. The masters do not change. While solo in place is on, the key reads SIP, and only soloed and solo safe channels stay in the masters. A tap leaves the key on. A hold keeps it on only while you hold it.",
           "match": [
             "[data-mf-key=\"solo\"]"
           ]
         },
         {
           "name": "PFL",
-          "does": "Sends this channel to the pre-fader listen bus of the monitor. The mix does not change.",
+          "does": "Sends this channel to the pre-fader listen bus of the monitor. The mix does not change. A tap leaves the key on. A hold keeps it on only while you hold it.",
           "match": [
             "[data-mf-key=\"pfl\"]"
           ]
         },
         {
           "name": "AFL",
-          "does": "Sends this channel to the after-fader listen bus of the monitor, with its PAN. The mix does not change.",
+          "does": "Sends this channel to the after-fader listen bus of the monitor, with its PAN. The mix does not change. A tap leaves the key on. A hold keeps it on only while you hold it.",
           "match": [
             "[data-mf-key=\"afl\"]"
           ]

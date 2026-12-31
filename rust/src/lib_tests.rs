@@ -34,6 +34,23 @@ fn a_change_of_the_solo_mode_puts_solo_out() {
     assert!(!state.solo_in_place && !state.strips[2].solo);
 }
 
+/// Outside solo in place no listen key changes a gain onto MASTER, SUB, AUXILIARY or a track: the programme is the same
+/// with and without PFL (pre-fader listen), AFL (after-fader listen) and SOLO, bit for bit.
+#[test]
+fn a_listen_key_outside_solo_in_place_changes_no_programme_gain() {
+    let mut strip = Strip::new();
+    strip.subs[1] = true;
+    strip.auxiliary_sends[0] = AuxiliarySend { level_decibels: -3.0, before_fader: true, on: true, pan: None, rear: 0.0 };
+    (strip.level_decibels, strip.pan) = (-7.5, 0.3);
+    let without = strip.coefficients_with(false);
+    (strip.solo, strip.before_fader_listen, strip.after_fader_listen) = (true, true, true);
+    // The worker asks for the solo cut only in the solo in place mode (worker.rs: `solo_in_place && any strip soloed`).
+    assert_eq!(strip.coefficients_with(false).map(f64::to_bits), without.map(f64::to_bits));
+    // Another strip, with no key in, keeps its gains too.
+    let other = Strip::new();
+    assert_eq!(other.coefficients_with(false).map(f64::to_bits), Strip::new().coefficients().map(f64::to_bits));
+}
+
 /// Checks that the devices list has the 128 channels, the 8 sub-groups, then MASTER, PFL, AFL, SUB 1 … 8, AUXILIARY 1 … 8 and the 8 group control amplifiers.
 #[test]
 fn devices_channels_groups_buses() {

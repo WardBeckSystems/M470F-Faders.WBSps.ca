@@ -21,6 +21,8 @@ import { racks } from '../../src/audio/engine/racks';
 import { shownFrames, isShown, onShown } from '../../src/modules/visible-loop';
 import { faders, CHANNELS, SUBS, faderDecibels, faderPosition, FADER_OFF } from './faders';
 import { chooseAutomation } from './automation-keys';
+import { listenKeyAt } from './listen-keys';
+import { tapOrHold } from '../../src/core/tap-or-hold';
 
 import { pushRot } from '../../src/modules/elma-knob';
 import { announce } from '../../src/app/announce';
@@ -241,12 +243,14 @@ export class FadersView {
         const now = !channel[keyName]; // set() changes c at once
         faders.set({ ch: channelNumber, [keyName]: now });
         if (keyName === 'on') announce(`Channel ${channelNumber} ${now ? 'on' : 'off'}`); // XTM#176: heard, not only seen
-      } else if (keyName === 'solo' || keyName === 'solo_safe' || keyName === 'pfl' || keyName === 'afl') faders.set({ ch: channelNumber, [keyName]: !channel[keyName] });
+      } else if (keyName === 'solo_safe') faders.set({ ch: channelNumber, solo_safe: !channel.solo_safe }); // a setting: a click. SOLO, PFL and AFL: listenKeyAt
       else if (keyName === 'ins' || keyName === 'ins_pre_eq' || keyName === 'ins_post') faders.set({ ch: channelNumber, [keyName]: !channel[keyName] });
       else if (sub) { const subs = Array.from({ length: SUBS }, (_, subIndex) => !!channel.subs[subIndex]); subs[+sub[1] - 1] = !subs[+sub[1] - 1]; faders.set({ ch: channelNumber, subs }); }
       else if (auxiliaryOn) faders.set({ ch: channelNumber, aux: +auxiliaryOn[1], on: channel.aux[+auxiliaryOn[1] - 1].on === false });
       this.render();
     });
+    // SOLO, PFL and AFL: a tap latches, a hold is momentary (XTM issue 405). The lamp follows at once, both ways.
+    tapOrHold(this.element, (target) => listenKeyAt(target, () => this.render()));
     shownFrames(this.element, () => this.paint());
     return this;
   }

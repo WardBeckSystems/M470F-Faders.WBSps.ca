@@ -32,6 +32,8 @@
 .mf-key b { font: 800 0.55rem/1 "Helvetica Neue", Helvetica, Arial, sans-serif; color: #c9cdd1; }
 .mf-key.lit b { color: #1e1e1e; }
 .mf-key:disabled { cursor: default; }
+/* SOLO, PFL and AFL are held keys (tap: stays on; hold: while held): a touch must not scroll or open a menu. */
+.mf-key:is([data-mf-key="solo"], [data-mf-key="pfl"], [data-mf-key="afl"]) { touch-action: none; -webkit-touch-callout: none; user-select: none; }
 /* the four AUX sends two by two, AUX 4 · 3 over AUX 2 · 1, so the M470R fits a short rack */
 .mf-auxes { flex: 1 1 auto; display: grid; grid-template-columns: auto; align-content: space-evenly; justify-content: center; gap: 6px 8px; width: 100%; min-height: 0; }
 .mf-aux { display: grid; grid-template-columns: 26px 32px auto; grid-template-rows: 16px 16px; gap: 2px 4px; align-items: center; justify-content: center; }
