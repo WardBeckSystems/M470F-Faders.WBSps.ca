@@ -165,6 +165,7 @@ mod names;
 pub mod on_air;
 mod plugin;
 mod store;
+pub mod tone;
 mod tracks;
 pub mod types;
 mod worker;
@@ -654,12 +655,19 @@ fn peaks_in_decibels(peaks: &[f32]) -> Vec<f64> {
 pub fn status() -> Value {
     // The audio thread waits for this lock: it is held for the copy only, and the text is built after that.
     let state = lock(rack()).clone();
-    let reply = reply(&state);
+    let reply = reply_with(&state, &tone::found());
     serde_json::to_value(reply).unwrap_or_default()
 }
 
-/// Gives the typed reply of rack `state` (types.rs). Why: `status` serves it as JSON, and the tests check its JSON.
+/// Gives the typed reply of rack `state` (types.rs) with no tone marks. Why: the tests check its JSON.
+#[cfg(test)]
 fn reply(state: &Rack) -> types::Faders {
+    reply_with(state, &tone::Found::default())
+}
+
+/// Gives the typed reply of rack `state` with the tone marks `marks` (tone.rs). Why: `status` gives the marks of the
+/// last look; the tests give their own.
+fn reply_with(state: &Rack, marks: &tone::Found) -> types::Faders {
     let auxiliary_replies = |sends: &[AuxiliarySend; AUXILIARIES]| sends.iter().map(|send| types::Auxiliary { level_decibels: send.level_decibels, before_fader: send.before_fader, on: send.on, pan: send.pan, rear: send.rear }).collect::<Vec<_>>();
     let channels = state
         .strips
@@ -676,6 +684,7 @@ fn reply(state: &Rack) -> types::Faders {
                 after_fader_insert: strip.after_fader, after_fader_send: after_fader_send_flow(strip_index), after_fader_return: after_fader_return_flow(strip_index), after_fader_label: strip.after_fader_label.clone(),
                 level_decibels: strip.level_decibels, pan: strip.pan, push: strip.push, pull: strip.pull, on: strip.on, solo: strip.solo, solo_safe: strip.solo_safe, before_fader_listen: strip.before_fader_listen, after_fader_listen: strip.after_fader_listen, master_1: strip.master_1, master_2: strip.master_2, subs: strip.subs.to_vec(), gca: strip.group_control_amplifier, auxiliary_sends: auxiliary_replies(&strip.auxiliary_sends), dbfs: levels, tracks: strip.tracks.assigned.numbers(), track_pan: strip.tracks.pan,
                 on_air: state.on_air.strips.get(strip_index).copied().unwrap_or(false),
+                tone: !marks.strip(strip_index).is_empty(), tone_from: marks.strip(strip_index).to_string(),
             }
         })
         .collect();
@@ -710,13 +719,14 @@ fn reply(state: &Rack) -> types::Faders {
                 group: group_index + 1, sub: group_index + 1, flow: group.flow.clone(), label: if group.flow.is_empty() { format!("SUB {}", group_index + 1) } else { group.label.clone() }, channels: if group.flow.is_empty() { 1 } else { group.channels },
                 equaliser: group.inserts[0], compressor: group.inserts[1], equaliser_module: group_insert_module(group_index, 0), compressor_module: group_insert_module(group_index, 1), insert: group.point, insert_send: group_insert_send_flow(group_index), insert_return: group_insert_return_flow(group_index), insert_label: group.insert_label.clone(),
                 level_decibels: group.level_decibels, on: group.on, master_1: group.master_1, master_2: group.master_2, auxiliary_sends: auxiliary_replies(&group.auxiliary_sends), dbfs: levels, on_air: state.on_air.groups[group_index],
+                tone: !marks.group(group_index).is_empty(), tone_from: marks.group(group_index).to_string(),
             }
         })
         .collect();
     let widths = auxiliary_widths(&state.groups);
     let auxiliary_masters = state.auxiliary_masters.iter().zip(&TALK).zip(widths).map(|((master, talk), channels)| types::AuxiliaryMaster { level_decibels: master.level_decibels, on: master.on, talk: talk.load(Ordering::Relaxed), channels }).collect();
     let group_control_amplifiers = state.group_control_amplifiers.iter().enumerate().map(|(amplifier_index, amplifier)| types::Gca { gca: amplifier_index + 1, level_decibels: amplifier.level_decibels, on: amplifier.on, strips: state.strips.iter().enumerate().filter(|(_, strip)| strip.group_control_amplifier == amplifier_index + 1).map(|(strip_index, _)| strip_index + 1).collect() }).collect();
-    types::Faders { channels, groups, auxiliary_masters, group_control_amplifiers, buses: types::Buses { master: bus(0), sub: bus(1), auxiliary: bus(2), before_fader_listen: listen_bus(listen::BEFORE_FADER), after_fader_listen: listen_bus(listen::AFTER_FADER) }, summing_outputs, error: state.error.clone(), listen_point: state.listen_point, solo_in_place: state.solo_in_place, listen_clear: any_listen_key(&state.strips), tracks: tracks::replies(state), track_feeds: tracks::feed_replies(state), on_air: state.on_air.any }
+    types::Faders { channels, groups, auxiliary_masters, group_control_amplifiers, buses: types::Buses { master: bus(0), sub: bus(1), auxiliary: bus(2), before_fader_listen: listen_bus(listen::BEFORE_FADER), after_fader_listen: listen_bus(listen::AFTER_FADER) }, summing_outputs, error: state.error.clone(), listen_point: state.listen_point, solo_in_place: state.solo_in_place, listen_clear: any_listen_key(&state.strips), tracks: tracks::replies(state), track_feeds: tracks::feed_replies(state), on_air: state.on_air.any, tone: tone::on_console(&tone::to_close(state, marks)) }
 }
 
 /// Gives the devices of the rack (GET /api/plugins): the 128 M470F channels, the eight M473 sub-groups, then the
@@ -1073,6 +1083,7 @@ pub fn post(body: &Map<String, Value>) -> Result<Value, String> {
                 clear_listen_keys(&mut lock(rack()).strips);
             }
         }
+        FadersPost::ToneOff(setting) => tone::tone_off(setting.tone_off),
         FadersPost::Group(setting) => post_group(setting),
         FadersPost::GroupAuxiliary(setting) => apply_auxiliary_send(&mut lock(rack()).groups[setting.group - 1].auxiliary_sends[setting.auxiliary - 1], body::SendKeys { level_decibels: setting.level_decibels, before_fader: setting.before_fader, on: setting.on, pan: setting.pan, follow: setting.follow, rear: setting.rear }),
         FadersPost::AuxiliaryMaster(setting) => {
@@ -1142,6 +1153,7 @@ pub fn start() {
     // The saved rack is on air or not from the start, also with no page open.
     on_air::start_tallies(on_air::set_tally);
     on_air::tell_all(&mut lock(rack()));
+    tone::start();
     wbs_rackio::manifest::register("faders", mix_manifest::manifests);
     REVISION.fetch_add(1, Ordering::AcqRel);
     std::thread::Builder::new().name("faders".into()).spawn(worker).ok();

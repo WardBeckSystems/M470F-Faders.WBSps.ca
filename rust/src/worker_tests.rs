@@ -102,6 +102,79 @@ fn a_pass_writes_every_sample_of_a_strip_onto_the_masters() {
     lock(rack()).strips[0] = crate::Strip::new();
 }
 
+/// Writes a steady signal to each source and lets the worker pass, `rounds` times. Gives the largest sample of each
+/// channel of the three transmitters (MASTER, SUB, AUXILIARY) that the worker wrote in these rounds.
+fn largest_written(worker: &mut Worker, sources: &[(&Arc<MxlFlow>, f64)], rounds: usize) -> [Vec<f32>; 3] {
+    let starts: Vec<usize> = worker.transmitters.iter().map(|transmitter| transmitter.write_head()).collect();
+    for _ in 0..rounds {
+        for (source, value) in sources {
+            source.write_planar(&[vec![*value; 1440]]);
+        }
+        std::thread::sleep(Duration::from_millis(30));
+        worker.pass();
+    }
+    std::array::from_fn(|bus| {
+        let transmitter = &worker.transmitters[bus];
+        let length = transmitter.buffer_length;
+        let written = transmitter.read_planar(starts[bus], (transmitter.write_head() + length - starts[bus]) % length);
+        written.iter().map(|channel| channel.iter().fold(0.0f32, |largest, sample| largest.max(sample.abs()))).collect()
+    })
+}
+
+/// After TONE OFF (XTM (Ward-Beck XTM console) issue 403), a strip with tone is silent on MASTER, on its SUB and on
+/// its AUXILIARY, also with a send before the fader; a strip without tone plays on as it did.
+#[test]
+fn after_tone_off_the_master_the_sub_and_the_auxiliary_are_silent() {
+    if alone(module_path!(), "after_tone_off_the_master_the_sub_and_the_auxiliary_are_silent", &[]) {
+        return;
+    }
+    let _alone = rack_in_use();
+    *lock(rack()) = crate::Rack::new();
+    let tone = source_flow("wbs-faders-test-tone", 1);
+    let voice = source_flow("wbs-faders-test-voice", 1);
+    {
+        let mut state = lock(rack());
+        // The tone: on MASTER 2 only, on SUB 3, and on AUXILIARY 1 before the fader. Sub-group 3 does not go to MASTER.
+        let strip = &mut state.strips[0];
+        strip.flow = tone.flow_id.clone();
+        (strip.master_1, strip.master_2) = (false, true);
+        strip.subs[2] = true;
+        strip.auxiliary_sends[0].on = true;
+        strip.auxiliary_sends[0].before_fader = true;
+        strip.auxiliary_sends[0].level_decibels = 0.0;
+        // The voice: on MASTER 1 only.
+        let strip = &mut state.strips[1];
+        strip.flow = voice.flow_id.clone();
+        (strip.master_1, strip.master_2) = (true, false);
+        (state.groups[2].master_1, state.groups[2].master_2) = (false, false);
+    }
+    REVISION.fetch_add(1, Ordering::Release);
+    let mut worker = Worker::new(RUNNING_CLOCKS, Opener::new(PLACES));
+    for transmitter in &worker.transmitters {
+        transmitter.birth();
+        transmitter.set_clock_locked(false);
+    }
+    worker.pass(); // asks for the inputs
+    worker.opener.desk().look(Instant::now(), &mut FadersClerk);
+    worker.pass(); // takes the opened inputs
+    let sources = [(&tone, 0.5), (&voice, 0.25)];
+    largest_written(&mut worker, &sources, 10);
+    let [master, sub, auxiliary] = largest_written(&mut worker, &sources, 5);
+    assert!(master[0] > 0.01 && master[1] > 0.01 && sub[2] > 0.01 && auxiliary[0] > 0.01, "before: MASTER {master:?} SUB {sub:?} AUX {auxiliary:?}");
+
+    let marks = crate::tone::Found { strips: vec!["POD-33 REF 1".into()], looked: true, ..Default::default() };
+    let (closed, _) = crate::tone::close(&mut lock(rack()), &marks);
+    assert_eq!(closed.channels, [1]);
+    // The ramp of 10 milliseconds ends in the first rounds.
+    largest_written(&mut worker, &sources, 10);
+    let [master_after, sub_after, auxiliary_after] = largest_written(&mut worker, &sources, 5);
+    assert!(master_after[1] < 1e-4, "MASTER 2 still has {}", master_after[1]);
+    assert!(sub_after.iter().all(|largest| *largest < 1e-4), "SUB still has {sub_after:?}");
+    assert!(auxiliary_after.iter().all(|largest| *largest < 1e-4), "AUX still has {auxiliary_after:?}");
+    assert!((master_after[0] - master[0]).abs() < 1e-4, "the voice changed: {} then {}", master[0], master_after[0]);
+    *lock(rack()) = crate::Rack::new();
+}
+
 /// The PFL (pre-fader listen) and AFL (after-fader listen) flows carry the strip from their own place, sample by sample,
 /// and a listen key changes nothing on the masters.
 #[test]

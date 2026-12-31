@@ -135,6 +135,10 @@ pub struct FaderChannel {
     pub track_pan: bool,
     /// On air: the channel has a source and its gain reaches MASTER, straight or through a sub-group (on_air.rs).
     pub on_air: bool,
+    /// Line-up tone is upstream of the strip (tone.rs, XTM issue 403).
+    pub tone: bool,
+    /// The generator of that tone ("": none).
+    pub tone_from: String,
 }
 
 /// One M473 sub-group: a flow of any width, its level and ON onto M1 / M2 (folded to stereo) and the four auxiliary sends. Why:
@@ -186,6 +190,10 @@ pub struct Group {
     pub dbfs: Vec<f64>,
     /// On air: its signal reaches MASTER (on_air.rs).
     pub on_air: bool,
+    /// Line-up tone is on the flow of its own or on its INSERT return (tone.rs).
+    pub tone: bool,
+    /// The generator of that tone ("": none).
+    pub tone_from: String,
 }
 
 /// An auxiliary master (M479). Why: the M479 face draws from it.
@@ -293,6 +301,8 @@ pub struct Faders {
     pub track_feeds: Vec<TrackFeed>,
     /// Any channel or sub-group is on air (on_air.rs).
     pub on_air: bool,
+    /// A press of TONE OFF would change something, or tone is left on an INTERCOM talk (tone.rs).
+    pub tone: bool,
 }
 
 /// One track bus (multitrack out). Why: the track keys and the track output controls draw from it.

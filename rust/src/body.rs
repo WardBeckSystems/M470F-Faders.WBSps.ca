@@ -51,6 +51,13 @@ pub struct ListenClearSet {
     pub listen_clear: bool,
 }
 
+/// TONE OFF: `tone_off`. Why: the TONE OFF key of the console sends it (XTM (Ward-Beck XTM console) issue 403).
+#[derive(Serialize, JsonSchema, Debug, PartialEq, Clone, Default)]
+pub struct ToneOffSet {
+    /// true: close every channel and sub-group input that carries line-up tone. false: nothing.
+    pub tone_off: bool,
+}
+
 /// A change to one M470F strip: `ch` and the keys that change. Why: the M470F keys, knobs and fader send it.
 #[derive(Serialize, JsonSchema, Debug, PartialEq, Clone, Default)]
 #[serde(rename = "ChSet")]
@@ -310,6 +317,7 @@ pub enum FadersPost {
     ListenPoint(ListenPointSet),
     SoloMode(SoloModeSet),
     ListenClear(ListenClearSet),
+    ToneOff(ToneOffSet),
     Track(TrackOutputSet),
     #[serde(rename = "TrackFeed")]
     TrackFeed(TrackFeedSet),
@@ -384,6 +392,9 @@ fn track_assigns(body: &Map<String, Value>) -> Result<Option<BTreeMap<String, bo
 pub fn parse(body: &Map<String, Value>) -> Result<FadersPost, String> {
     if body.contains_key("listen_clear") {
         return Ok(FadersPost::ListenClear(ListenClearSet { listen_clear: switch(body, "listen_clear").unwrap_or_default() }));
+    }
+    if body.contains_key("tone_off") {
+        return Ok(FadersPost::ToneOff(ToneOffSet { tone_off: switch(body, "tone_off").unwrap_or_default() }));
     }
     if body.contains_key("solo_in_place") {
         return Ok(FadersPost::SoloMode(SoloModeSet { solo_in_place: switch(body, "solo_in_place").unwrap_or_default() }));

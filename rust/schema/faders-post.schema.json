@@ -31,6 +31,9 @@
       "$ref": "#/definitions/ListenClearSet"
     },
     {
+      "$ref": "#/definitions/ToneOffSet"
+    },
+    {
       "$ref": "#/definitions/TrackSet"
     },
     {
@@ -439,6 +442,19 @@
       "properties": {
         "listen_clear": {
           "description": "true: put every SOLO, PFL and AFL key out. false: nothing.",
+          "type": "boolean"
+        }
+      }
+    },
+    "ToneOffSet": {
+      "description": "TONE OFF: `tone_off`. Why: the TONE OFF key of the console sends it (XTM (Ward-Beck XTM console) issue 403).",
+      "type": "object",
+      "required": [
+        "tone_off"
+      ],
+      "properties": {
+        "tone_off": {
+          "description": "true: close every channel and sub-group input that carries line-up tone. false: nothing.",
           "type": "boolean"
         }
       }

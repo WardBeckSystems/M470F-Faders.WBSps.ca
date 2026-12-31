@@ -24,6 +24,8 @@ impl Plugin for FadersPlugin {
     fn get(&self, path: &str, _query: &str) -> Option<RouteResult> {
         match path {
             "/api/faders" => Some(Ok(json_reply(&crate::status()))),
+            // The small reply for the TONE OFF key (tone.rs): the key asks it once a second.
+            "/api/faders/tone" => Some(Ok(json_reply(&crate::tone::status()))),
             _ => None,
         }
     }
@@ -460,6 +462,19 @@ pub fn params() -> Vec<wbs_plugin::params::Parameter> {
         parameters.push(Parameter::boolean(MODULE, path, label).read(API_PATH, format!("/groups/{}/on_air", number - 1)).own_tally());
     }
     parameters.push(Parameter::boolean(MODULE, crate::on_air::ANY_TALLY.0, crate::on_air::ANY_TALLY.1).read(API_PATH, "/on_air").own_tally());
+    // Line-up tone (tone.rs, XTM issue 403): the marks are read only; TONE OFF is an action of one message. The input
+    // of a sub-group is a parameter so that an undo can bring back the flow that TONE OFF took off.
+    for number in 1..=crate::STRIPS {
+        parameters.push(Parameter::boolean(MODULE, format!("faders/{number}/tone"), format!("FADERS {number} · TONE")).read(API_PATH, format!("/channels/{}/tone", number - 1)));
+    }
+    for number in 1..=crate::GROUPS {
+        parameters.push(Parameter::boolean(MODULE, format!("faders/group/{number}/tone"), format!("M473 SUB {number} · TONE")).read(API_PATH, format!("/groups/{}/tone", number - 1)));
+    }
+    parameters.push(Parameter::boolean(MODULE, "faders/tone", "FADERS · TONE ON THE CONSOLE").read(API_PATH, "/tone"));
+    parameters.push(Parameter::action(MODULE, "faders/tone_off", "FADERS · TONE OFF").write(API_PATH, r#"{"tone_off": true}"#));
+    for number in 1..=crate::GROUPS {
+        parameters.push(Parameter::text(MODULE, format!("faders/group/{number}/input"), format!("M473 SUB {number} · INPUT")).read(API_PATH, format!("/groups/{}/flow", number - 1)).write(API_PATH, format!(r#"{{"group": {number}, "flow": $v}}"#)).on_air());
+    }
     parameters
 }
 
@@ -474,6 +489,11 @@ mod tests {
             assert!(parameters.iter().any(|parameter| parameter.path == format!("faders/3/{leaf}")), "no parameter {leaf}");
         }
         for parameter in &parameters {
+            // An action (TONE OFF) reads nothing: it has only its body.
+            if parameter.kind == wbs_plugin::params::Kind::Action {
+                assert!(parameter.get.is_none() && parameter.body(&serde_json::Value::Null).is_ok(), "{}", parameter.path);
+                continue;
+            }
             let (_, pointer) = parameter.get.as_ref().unwrap();
             assert!(status.pointer(pointer).is_some(), "{} reads nothing at {pointer}", parameter.path);
             let probe = match &parameter.kind {
@@ -518,7 +538,15 @@ mod tests {
         }
         assert!(of("faders/solo_in_place").on_air && of("faders/3/solo").on_air && !of("faders/3/pfl").on_air && !of("faders/pfl_point").on_air);
         // The on-air tallies came after them (XTM issue 401): 128 channels, eight sub-groups and the console, the last.
+        // The tone parameters came after those (XTM issue 403): 128 marks, eight marks, the console, the action, and
+        // the inputs of the eight sub-groups, the last.
         let tallies = crate::STRIPS + crate::GROUPS + 1;
+        let tones = crate::STRIPS + crate::GROUPS + 2 + crate::GROUPS;
+        let tone_list: Vec<&str> = parameters[parameters.len() - tones..].iter().map(|parameter| parameter.path.as_str()).collect();
+        assert_eq!((tone_list[0], tone_list[crate::STRIPS], tone_list[tallies - 1], tone_list[tallies], tone_list[tallies + 1], tone_list[tones - 1]), ("faders/1/tone", "faders/group/1/tone", "faders/tone", "faders/tone_off", "faders/group/1/input", "faders/group/8/input"));
+        assert!(of("faders/3/tone").set.is_none() && of("faders/tone").set.is_none() && of("faders/tone_off").kind == wbs_plugin::params::Kind::Action);
+        assert_eq!(of("faders/group/2/input").body(&serde_json::json!("wbs-test")).unwrap().1, serde_json::json!({"group": 2, "flow": "wbs-test"}));
+        let parameters = &parameters[..parameters.len() - tones];
         let last_two: Vec<&str> = parameters[parameters.len() - tallies - 2..parameters.len() - tallies].iter().map(|parameter| parameter.path.as_str()).collect();
         assert_eq!(last_two, ["faders/solo_in_place", "faders/pfl_point"]);
         let on_air = &parameters[parameters.len() - tallies..];
