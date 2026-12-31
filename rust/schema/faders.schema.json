@@ -572,21 +572,21 @@
           ]
         },
         {
-          "description": "After the PRE EQ insert and its dynamics, before the EQ.",
+          "description": "After the PRE EQUALISER insert and its dynamics, before the EQUALISER.",
           "type": "string",
           "enum": [
             "pre_eq"
           ]
         },
         {
-          "description": "After the EQ and width, before the POST EQ insert and its dynamics.",
+          "description": "After the EQUALISER and width, before the POST EQUALISER insert and its dynamics.",
           "type": "string",
           "enum": [
             "post_eq"
           ]
         },
         {
-          "description": "After the POST EQ insert and its dynamics, before the fader.",
+          "description": "After the POST EQUALISER insert and its dynamics, before the fader.",
           "type": "string",
           "enum": [
             "pre_fader"
