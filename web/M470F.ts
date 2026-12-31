@@ -331,7 +331,7 @@ export function faderModuleHtml(channelNumber: number, route: boolean): string {
   const name = channel.stereo ? `ST ${channelNumber}` : channelName(channelNumber);
   const routeModel = channelNumber >= M460_FIRST_CHANNEL ? 'M460' : 'M470R';
   const insertReturn = channelInsertReturns(channel);
-  return `<section class="wbs-mod mf-mod${route ? ' mf-route' : ''}${faders.online ? '' : ' ir-idle'}${insertReturn.className}" data-mf-mod="${channelNumber}"${channelNumber > 1 && channelNumber % 8 === 1 ? ' data-rack-break="rack"' : ''} aria-label="${escapeMarkup(`${route ? `${routeModel} assignment` : 'M470F fader'} ${name}`)}">
+  return `<section class="wbs-mod mf-mod${route ? ' mf-route' : ''}${faders.online ? '' : ' ir-idle'}${onPlayback(channel) ? ' mf-playback' : ''}${insertReturn.className}" data-mf-mod="${channelNumber}"${channelNumber > 1 && channelNumber % 8 === 1 ? ' data-rack-break="rack"' : ''} aria-label="${escapeMarkup(`${route ? `${routeModel} assignment` : 'M470F fader'} ${name}`)}">
     <!-- M470F the fader, M470R its routing page (user, 2026-12-06: "M470F … f Fader", "then the M470R") -->
     <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>${route ? routeModel : 'M470F'}</span></div>
     ${route ? routePage(channel) : faderPage(channel).replace('class="pgf mf-pg"', `class="pgf mf-pg"${pgCapAttribute(names.colours[String(channelNumber)])}`)}

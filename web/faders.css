@@ -503,7 +503,8 @@ html body .sg-mod .sg-fm > .mf-automation { left: auto; right: 30px; top: 34%; w
 .si-row > select + .dm-name { flex: 1 1 8em; min-width: 8em; }
 
 /* A strip on playback (REPLAY, XTM #430): a steady striped edge, so nobody takes it for a live microphone. Not
-   inverted and not blinking: it is no fault. The edge is drawn over the module, so nothing moves. */
-[data-mf-mod]:has(.mf-pick[data-replay="true"]) { position: relative; }
-[data-mf-mod]:has(.mf-pick[data-replay="true"])::after { content: ''; position: absolute; inset: 0; z-index: 5; pointer-events: none; border: 4px solid transparent;
+   inverted and not blinking: it is no fault. The edge is drawn over the module, so nothing moves. The class is set by
+   M470F.ts (faderModuleHtml), not found with :has(), which the console counts (tools/check-themes.mjs). */
+.mf-mod.mf-playback { position: relative; }
+.mf-mod.mf-playback::after { content: ''; position: absolute; inset: 0; z-index: 5; pointer-events: none; border: 4px solid transparent;
   border-image: repeating-linear-gradient(45deg, #f5c518 0 8px, #15181b 8px 16px) 4; }
