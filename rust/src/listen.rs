@@ -4,9 +4,9 @@
 //!
 //! - PFL takes the strip before its fader and before CHANNEL ON, at unity gain (a mono strip on both sides), from one
 //!   of four places of the strip (`ListenPoint`, one choice for the console; PRE FADER at the start):
-//!   input + SENSITIVITY → [PRE EQ insert] → EQ → width → [POST EQ insert] → fader → [POST FADER insert] → routing.
-//!   In the strip of now the EQ is the EQUALISER insert, and the COMPRESSOR and the INSERT point come after it. It has
-//!   no PRE EQ insert yet, so INPUT and PRE EQ are the same signal until one is there. No PFL place is after the fader.
+//!   input + SENSITIVITY → [PRE EQUALISER insert] → EQUALISER → width → [POST EQUALISER insert] → fader → [POST FADER insert] → routing.
+//!   In the strip of now the EQUALISER is the EQUALISER insert, and the COMPRESSOR and the INSERT point come after it. It has
+//!   no PRE EQUALISER insert yet, so INPUT and PRE EQUALISER are the same signal until one is there. No PFL place is after the fader.
 //! - AFL takes the strip after its fader, CHANNEL ON and GCA (Group Control Amplifier), with its PAN.
 //!
 //! SOLO goes onto AFL too while the console is not in the solo in place mode (`solo_in_place` off).
@@ -29,13 +29,13 @@ pub enum ListenPoint {
     /// Directly after the input and its SENSITIVITY trim.
     #[serde(rename = "input")]
     Input,
-    /// After the PRE EQ insert and its dynamics, before the EQ.
+    /// After the PRE EQUALISER insert and its dynamics, before the EQUALISER.
     #[serde(rename = "pre_eq")]
     BeforeEqualiser,
-    /// After the EQ and width, before the POST EQ insert and its dynamics.
+    /// After the EQUALISER and width, before the POST EQUALISER insert and its dynamics.
     #[serde(rename = "post_eq")]
     AfterEqualiser,
-    /// After the POST EQ insert and its dynamics, before the fader.
+    /// After the POST EQUALISER insert and its dynamics, before the fader.
     #[serde(rename = "pre_fader")]
     #[default]
     BeforeFader,
