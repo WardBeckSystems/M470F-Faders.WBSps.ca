@@ -27,6 +27,8 @@ The command uses [test/module-test.json](test/module-test.json). It checks these
 | The XTM, headless, with a simulated Tap | A source that is gone shows its last known name and GONE on the M470F, the M470R and the M473, and GONE alone without a name. Before the list of flows comes, no source shows GONE. No module shows a hexadecimal flow id. With a Tap that gives PRE rules: the printed name of each AUX master on the M479 is the key of its rule and carries the rule, and a PRE send that its rule cuts has `data-cut` on the M470R and the M473. |
 | The XTM, headless, with `--golden` | Each view above, with the Tap blocked in the page: the model, the number of keys, the lit keys and the dot-matrix text of each module, compared with `test/golden/<view>.json`. After a meant change of the face: `node tools/module-test.mjs Faders.WBSps.ca --no-rust --no-api --bless`, then commit the files. |
 | `test/automation-keys.test.mjs` | In headless Chrome, with an editor in a second page (the real strip link of AudioAutomation, tracks and player made in the test) and port 8467 blocked: OFF, READ, TOUCH, LATCH, WRITE, SAFE, TRIM and the kind key set the editor; a mode chosen in the editor lights the strip; WRITING comes, stays when a strip is drawn again and while the editor is a hidden window, and goes when the editor stops or closes. With the storage guard of the XTM and no ALLOW MEMORY, the strips and an editor in a window of its own (each with a storage of its own) still follow each other |
+| `test/second-input.test.mjs` | The input in use of a strip, its source and its microphone, also with a reply of an older Tap. The linked SENS: the same step for both, and both stop when one reaches −20 or +20 dB |
+| The XTM, headless, with a simulated Tap that has second inputs | The IN 1 / IN 2 key on the M470F and the M470R: dim with no second source, IN 2 when picked, the warning sign when fallen back. The source screen shows the source of the input in use |
 | `GET /api/faders` (only when the Tap answers on :8467) | A 200 JSON reply with the keys `channels`, `groups`, `aux_masters`, `buses` |
 
 Exit 0: each check passed or was skipped. A failure shows the reason below the summary table. The screenshot is in
@@ -50,6 +52,14 @@ Start the Audio Tap (`http://localhost:8467`) and open the XTM.
    below −78 dB. Push CH ON off: the feed stops under each rule. Select CUT DOWN: the feed sounds only while the fader
    is open. Select CH ONLY: the fader changes nothing. Do the same from a control surface with no page open
    (`faders/aux/3/pre_rule`). Restart the Tap: the rule is still there.
+7. The second input (XTM #429). Use two flows with different sound. Select the first on the source screen of a channel
+   and open its fader. Push the dim IN 1 key: the circuit board opens. Under INPUT 2, select the second flow at SOURCE.
+   LEVEL shows both inputs. Close the board and push IN 1: the key shows IN 2, the sound changes with no click, and
+   the source screen shows the second flow. The EQ, the fader and the routes stay. Push LINK on the board, and turn
+   SENS: both sensitivities move. Push FALL BACK, select IN 1, and stop the first flow: after 3 seconds the key shows
+   IN 2 with a warning sign. Start the first flow: after 1 second the key shows IN 1. Pick input 2 from a control
+   surface with no page open (`faders/<n>/input_pick`). Restart the Tap: the second source and the pick are still
+   there. Take a snapshot, change both inputs, recall it: no click, and the pick is as in the snapshot.
 
 Last test by hand: not recorded.
 

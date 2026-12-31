@@ -474,3 +474,30 @@ html body .sg-mod .sg-fm > .mf-automation { left: auto; right: 30px; top: 34%; w
 .mf-auxpan button:focus-visible { outline: 2px solid var(--focus-ring, #38bdf8); }
 /* paired with the router rack (rack-pair.ts): neither half turns over to the other's face */
 .mf-paired [data-mf-key="page"] { opacity: 0.3; pointer-events: none; }
+
+/* The key IN 1 / IN 2 of a strip (second-input.ts, XTM #429): which of its two inputs is heard. On the M470F it stands
+   at the top left of the fader, across from the listen keys; on the M470R above SENS, under the source window. */
+.mf-input-key { all: unset; box-sizing: border-box; position: absolute; top: 0; left: 0; z-index: 2; min-width: 26px; padding: 2px 3px; border: 1px solid #000; border-radius: 3px;
+  background: linear-gradient(180deg, #3a3f44, #24282c); color: #e6eaee; font: 800 0.5rem/1 'Helvetica Neue', Helvetica, Arial, sans-serif; letter-spacing: 0.06em; text-align: center; white-space: nowrap; cursor: pointer; }
+.mf-input-key:focus-visible { outline: 2px solid #38bdf8; outline-offset: 1px; }
+.mf-input-key:active { transform: translateY(1px); }
+/* Input 2 is heard: lit green, as a key that is in. */
+.mf-input-key[data-input="2"] { background: linear-gradient(180deg, #4ade80, #16a34a); color: #05230f; }
+/* No second source: dim. A press opens the board, where INPUT 2 gets its source. */
+.mf-input-key[data-second="none"] { opacity: 0.45; }
+/* Fallen back to input 2: the watch sign, amber. */
+.mf-input-key[data-state="watch"] { background: linear-gradient(180deg, #fbbf24, #d97706); color: #231a05; }
+.mf-input-key[data-state="watch"]::after { content: ' \26A0'; }
+.mf-input-key[aria-disabled="true"] { opacity: 0.3; cursor: default; }
+.mf-sens-row { position: relative; }
+.mf-sens-row > .mf-input-key { top: -3px; }
+
+/* INPUT 2 on the circuit board of a strip (second-input-board.ts). */
+.si-board { display: grid; gap: 6px; margin: 0 0 10px; padding: 8px 10px; border: 1px solid currentColor; border-radius: 4px; font: 600 0.75rem/1.2 'Helvetica Neue', Helvetica, Arial, sans-serif; }
+.si-title { margin: 0; font: 800 0.75rem/1 'Helvetica Neue', Helvetica, Arial, sans-serif; letter-spacing: 0.1em; }
+.si-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.si-row > span { flex: none; width: 4.5em; letter-spacing: 0.08em; }
+.si-row > select, .si-row > input[type="range"] { flex: 1 1 8em; min-width: 0; }
+.si-row > output { font-variant-numeric: tabular-nums; }
+.si-key.lit { background: #16a34a; color: #fff; }
+.si-row > select + .dm-name { flex: 1 1 8em; min-width: 8em; }

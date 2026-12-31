@@ -33,6 +33,8 @@ import { installPgDefinitions } from '../../src/modules/pg-fader';
 import { editTape, tapeBusy } from '../../src/modules/masking-tape';
 import { microphoneExtra, loadMicrophones, anyMicrophone } from './mic-panel';
 import { boardSource, openBoardOf } from '../../src/modules/board-parts';
+import { pressInputKey, setSensitivity, setShownSource, shownFlow, shownInput, shownSensitivity } from './second-input';
+import { secondInputExtra, withParts } from './second-input-board';
 import { routingExtra, withMicrophone } from './routing-circuit';
 import { channelsHtml, channelsClick, consoleViews, bankOf, BANK, banksPerRow, setBanksAvailable } from '../../src/modules/channels-bank';
 import { bankInUse, SHOWS_EVENT } from '../../src/core/shows';
@@ -120,7 +122,7 @@ export class FadersView {
       root: this.element,
       of: (module) => {
         const channelNumber = +(module.dataset.mfMod ?? 0), route = module.classList.contains('mf-route');
-        return channelNumber ? { id: `${route ? 'm470r' : 'm470f'}${channelNumber > 1 ? `.${channelNumber}` : ''}`, model: route ? 'M470R' : 'M470F', copy: channelNumber, open: async () => ({ ...(route ? withMicrophone(routingExtra(channelNumber), microphoneExtra(channelNumber), () => this.microphoneAsked === channelNumber, () => { this.microphoneAsked = 0; }) : routingExtra(channelNumber)), stages: ['SENS', 'EQ', 'COMP', 'INSERT', '*'], levels: () => this.boardLevels(channelNumber) }) } : null;
+        return channelNumber ? { id: `${route ? 'm470r' : 'm470f'}${channelNumber > 1 ? `.${channelNumber}` : ''}`, model: route ? 'M470R' : 'M470F', copy: channelNumber, open: async () => ({ ...withParts(route ? withMicrophone(routingExtra(channelNumber), microphoneExtra(channelNumber, () => shownInput(faders.ch(channelNumber))), () => this.microphoneAsked === channelNumber, () => { this.microphoneAsked = 0; }) : routingExtra(channelNumber), secondInputExtra(channelNumber)), stages: ['SENS', 'EQ', 'COMP', 'INSERT', '*'], levels: () => this.boardLevels(channelNumber) }) } : null;
       },
       find: (id) => {
         const match = /^m470([rf])(?:\.(\d+))?$/.exec(id);
@@ -129,7 +131,7 @@ export class FadersView {
     });
     this.element.addEventListener('change', (changeEvent) => {
       const select = (changeEvent.target as HTMLElement).closest<HTMLSelectElement>('select[data-mf-ch]');
-      if (select) faders.set({ ch: +select.dataset.mfCh!, flow: select.value });
+      if (select) setShownSource(+select.dataset.mfCh!, select.value);
       const slider = (changeEvent.target as HTMLElement).closest<HTMLInputElement>('input[data-mf]');
       if (slider) this.send(slider, true);
     });
@@ -205,6 +207,7 @@ export class FadersView {
       if (!key || !module) return;
       const channelNumber = +module.dataset.mfMod!, keyName = key.dataset.mfKey!, channel = faders.ch(channelNumber);
       if (keyName === 'mic') { this.microphoneAsked = channelNumber; openBoardOf(module); return; } // TRANSDUCER: the microphone, on the circuit board.
+      if (keyName === 'input') { pressInputKey(channelNumber, () => openBoardOf(module)); this.render(); return; } // IN 1 / IN 2 (second-input.ts)
       if (keyName === 'gcas') { window.dispatchEvent(new CustomEvent('xtm-rack-swap', { detail: { from: this.rackKey, to: 'gca', page: 0 } })); return; }
       if (keyName === 'gca') { if (faders.online) faders.set({ ch: channelNumber, gca: ((channel.gca ?? 0) + 1) % 9 }); this.render(); return; }
       if (keyName === 'eq' && this.paired && !this.routeRack && CONSOLE_EQUALISER_FACES[channelNumber - 1]) {
@@ -284,7 +287,7 @@ export class FadersView {
       if (placement) { const [across, depth] = placement.position(positionOf(channelNumber)); placement.setPosition(positionOf(channelNumber), keyName === 'pan' ? value : across, keyName === 'push' ? depthOf(value)! : depth); }
     } else if (keyName === 'pull') { faders.set({ ch: channelNumber, pull: value }); placedLive(channelNumber)?.setHeight?.(positionOf(channelNumber), -value); }
     else if (auxiliaryMatch) faders.set({ ch: channelNumber, aux: +auxiliaryMatch[1], ...sendOfPosition(+slider.value) });
-    else if (keyName === 'sens') faders.set({ ch: channelNumber, sens_db: value });
+    else if (keyName === 'sens') setSensitivity(channelNumber, value);
   }
 
   /** The placement that the rack follows. */
@@ -500,7 +503,7 @@ export class FadersView {
       for (const { slider, keyName, channelNumber, knob } of this.sliders) {
         const channel = faders.ch(channelNumber), auxiliaryMatch = /^aux(\d)$/.exec(keyName);
         const send = auxiliaryMatch ? channel.aux[+auxiliaryMatch[1] - 1] : undefined;
-        const value = keyName === 'pull' ? pullOf(channel) : keyName === 'sens' ? channel.sens_db ?? 0 : send ? +sendPosition(send).toFixed(3) : undefined;
+        const value = keyName === 'pull' ? pullOf(channel) : keyName === 'sens' ? shownSensitivity(channel) : send ? +sendPosition(send).toFixed(3) : undefined;
         if (value === undefined || +slider.value === value) continue;
         slider.value = String(value);
         if (send) paintSendKnob(slider, true);
@@ -539,12 +542,13 @@ export class FadersView {
     const now = performance.now();
     this.element.querySelectorAll<HTMLSelectElement>('select.mf-pick[data-mf-ch]').forEach((select) => {
       const channelNumber = +select.dataset.mfCh!, channel = faders.ch(channelNumber);
-      const connected = faders.online && !!channel.flow;
+      const flowShown = shownFlow(channel);
+      const connected = faders.online && !!flowShown;
       if (connected && channel.dbfs.some((level) => level > -119)) this.sounded.set(channelNumber, now);
       const ink = connected && now - (this.sounded.get(channelNumber) ?? -Infinity) < 2000 ? 'green' : 'red';
       if ((select.dataset.dmInk ?? 'red') !== ink) select.dataset.dmInk = ink;
       // the window's state (editable-screens.ts): no flow picked, sounding, or picked and silent
-      const state = !channel.flow ? 'none' : ink === 'green' ? 'flowing' : 'dead';
+      const state = !flowShown ? 'none' : ink === 'green' ? 'flowing' : 'dead';
       const screen = select.nextElementSibling as HTMLElement | null;
       if (screen && screen.dataset.dmState !== state) screen.dataset.dmState = state;
     });

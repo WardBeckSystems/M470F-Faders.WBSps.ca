@@ -8,10 +8,17 @@
       "controls": [
         {
           "name": "Source screen",
-          "does": "Selects the flow of the channel. When the source goes away, the screen keeps its last name and shows GONE.",
+          "does": "Selects the flow of the channel, for the input that the IN 1 / IN 2 key shows. When the source goes away, the screen keeps its last name and shows GONE.",
           "match": [
             ".mf-pick",
             "[data-mf-ch]"
+          ]
+        },
+        {
+          "name": "IN 1 / IN 2",
+          "does": "Shows which of the two inputs of the channel is heard. Push it to fade to the other input in 10 milliseconds. The EQ, the dynamics, the fader and the routes stay. The source screen and SENS then show that input. The key is dim while input 2 has no source: push it to open the circuit board, and select the source of INPUT 2 there. IN 2 with a warning sign: FALL BACK changed to input 2 because input 1 is silent. With an older Audio Tap the key is not there.",
+          "match": [
+            ".mf-input-key"
           ]
         },
         {
@@ -207,6 +214,11 @@
           "sign": "The source screen shows GONE.",
           "cause": "The sender of the flow stopped.",
           "remedy": "Start the sender again, or pick another flow."
+        },
+        {
+          "sign": "The key shows IN 2 with a warning sign.",
+          "cause": "FALL BACK is on, and input 1 was silent for 3 seconds. The channel plays input 2. It goes back by itself after input 1 has sound for 1 second.",
+          "remedy": "Find why input 1 is silent. Push the key to stay on input 2, or set FALL BACK off on the circuit board."
         }
       ],
       "notes": [
@@ -405,7 +417,7 @@
       "model": "M470R",
       "name": "Assignment Module",
       "purpose": "The M470R is the routing face of channels 1 to 56. Use it to select where a channel goes: the masters, the eight sub groups and the eight aux sends. The sensitivity, the insert and the microphone data are also here.",
-      "works": "It is the same channel as the M470F, seen from the other side. The Audio Tap takes the source and applies SENS. The sound then goes through the equalizer, the compressor, the insert and the fader to the buses that are lit. Each aux send takes the sound before the fader (PRE) or after it (POST).",
+      "works": "It is the same channel as the M470F, seen from the other side. The Audio Tap takes the source and applies SENS. The sound then goes through the equalizer, the compressor, the insert and the fader to the buses that are lit. Each aux send takes the sound before the fader (PRE) or after it (POST). Each channel has two inputs. Each input has its own source, sensitivity and microphone. The channel plays one of them, and the Audio Tap fades between them in 10 milliseconds before the inserts. Input 2 has no source at the start, and the channel then works as a channel with one input.",
       "controls": [
         {
           "name": "M1 and M2",
@@ -423,9 +435,16 @@
         },
         {
           "name": "Source screen",
-          "does": "Selects the flow of the channel.",
+          "does": "Selects the flow of the channel, for the input that the IN 1 / IN 2 key shows.",
           "match": [
             ".mf-pick"
+          ]
+        },
+        {
+          "name": "IN 1 / IN 2",
+          "does": "Shows which of the two inputs of the channel is heard. Push it to fade to the other input in 10 milliseconds. The EQ, the dynamics, the fader and the routes stay. The source screen and SENS then show that input. The key is dim while input 2 has no source: push it to open the circuit board, and select the source of INPUT 2 there. IN 2 with a warning sign: FALL BACK changed to input 2 because input 1 is silent. With an older Audio Tap the key is not there.",
+          "match": [
+            ".mf-input-key"
           ]
         },
         {
@@ -438,7 +457,7 @@
         },
         {
           "name": "SENS",
-          "does": "Sets the input sensitivity from −20 to +20 dB in five turns. It starts at 0 dB, and a double-click sets it back.",
+          "does": "Sets the input sensitivity from −20 to +20 dB in five turns. It starts at 0 dB, and a double-click sets it back. It is the sensitivity of the input that the IN 1 / IN 2 key shows.",
           "match": [
             "[data-mf=\"sens\"]"
           ]
@@ -468,6 +487,13 @@
           "name": "Multitrack outs TRACK 1 to TRACK 32",
           "where": "On the circuit board: hold the model number for 0.6 s, then open CIRCUIT and SETTINGS",
           "does": "Send this channel to the tracks, after its fader and its POST FDR insert. SOLO does not change a track."
+        },
+        {
+          "name": "INPUT 2 (circuit board)",
+          "does": "Hold the model number to open the circuit board. INPUT 2 is at the top of SETTINGS. SOURCE selects the flow of the second input. SENS sets its sensitivity from −20 to +20 dB. LEVEL shows the level of each input after its SENS. The IN key changes the input. LINK moves the two SENS by the same step, and they stop when one reaches its end. FALL BACK plays input 2 while input 1 is silent (below −60 dBFS for 3 seconds). It goes back after input 1 has sound for 1 second. It starts off. The microphone on the board is the microphone of the input that is heard: each input has its own.",
+          "match": [
+            ".si-board"
+          ]
         },
         {
           "name": "TRANSDUCER",
@@ -575,6 +601,17 @@
             "Push INSERT until it lights."
           ],
           "result": "The sound goes through the processor before the fader, and the screw is lit."
+        },
+        {
+          "title": "change to the spare microphone",
+          "steps": [
+            "Push the dim IN 1 key of the channel. The circuit board opens.",
+            "Under INPUT 2, select the flow of the spare microphone at SOURCE.",
+            "Set its SENS until LEVEL shows the same level for IN 1 and IN 2.",
+            "Close the board.",
+            "Push IN 1 when the first microphone fails."
+          ],
+          "result": "The key shows IN 2, and the channel plays the spare microphone. The EQ, the dynamics, the fader and the routes did not change."
         }
       ],
       "faults": [
@@ -592,6 +629,11 @@
           "sign": "The aux send stops when you pull the fader down.",
           "cause": "The knob is on the POST side.",
           "remedy": "Double-click the knob: it goes to PRE at the same level."
+        },
+        {
+          "sign": "The key shows IN 2 with a warning sign.",
+          "cause": "FALL BACK is on, and input 1 was silent for 3 seconds. The channel plays input 2. It goes back by itself after input 1 has sound for 1 second.",
+          "remedy": "Find why input 1 is silent. Push the key to stay on input 2, or set FALL BACK off on the circuit board."
         }
       ]
     },

@@ -34,6 +34,7 @@ import { levelOf, panOf, pullOf, pushOf, channelName } from './placed';
 import { automationKeys, channelIdentifier } from './automation-keys';
 import { channelInsertKeys, channelInsertReturns } from './insert-return';
 import { lostSource } from './lost-source';
+import { inputKey, shownFlow, shownInput, shownLabel, shownSensitivity } from './second-input';
 import { names, stackedTapes } from './tape-stack';
 import { escapeMarkup } from '../../src/core/escape-markup';
 
@@ -156,9 +157,11 @@ export const FADER_SCALE = `<span class="pgf-scale" aria-hidden="true">${FADER_M
 function pick(channel: FaderCh, columns = 8): string {
   // Every flow, the console's own outputs too: the POOL MANAGER bars the ones this channel feeds (user, 2026-12-14:
   // "the console should be able to see any output - only condition no feedback possibilities").
-  const { attribute: attribute, options: options } = flowOptions('faders-ch', () => false, channel.flow, { title: (flow) => `${flow.domain} · ${flow.channels} ch · ${flow.id}` });
-  const lost = lostSource(channel.flow, channel.label, columns);
-  const name = channel.stereo ? `ST ${channel.ch}` : channelName(channel.ch);
+  // The window shows the input that the key IN 1 / IN 2 names (second-input.ts): input 2 while it is heard.
+  const flowShown = shownFlow(channel);
+  const { attribute: attribute, options: options } = flowOptions('faders-ch', () => false, flowShown, { title: (flow) => `${flow.domain} · ${flow.channels} ch · ${flow.id}` });
+  const lost = lostSource(flowShown, shownLabel(channel), columns);
+  const name = `${channel.stereo ? `ST ${channel.ch}` : channelName(channel.ch)}${shownInput(channel) === 2 ? ' input 2' : ''}`;
   const title = faders.online ? lost.title && ` title="${escapeMarkup(lost.title)}"` : ` disabled title="${NO_TAP_WHY}"`;
   return `<select class="ir-rx-pick mf-pick"${attribute} data-mf-ch="${channel.ch}" data-dm-cols="${columns}" data-dm-rows="2"${columns === 4 ? ' data-dm-split="chars"' : ''} aria-label="${escapeMarkup(`${name} source`)}"${title}><option value="">${faders.online ? `${escapeMarkup(name)} —` : 'no TAP'}</option>${lost.option}${options}</select>`;
 }
@@ -220,6 +223,7 @@ function faderPage(channel: FaderCh): string {
     </div>
     </div>
     <div class="mf-fm" data-strip-meter="${channel.ch}">
+      ${inputKey(channel)}
       ${listenKeys(channel)}
       ${automationKeys(channelIdentifier(channel.ch))}
       <div class="pgf mf-pg" style="--pos:${faderCapPosition(levelOf(channel))}">${FADER_SCALE}${FADER_SCALE.replace('class="pgf-scale"', 'class="pgf-scale pgf-scale-r"')}<i class="pgf-slot" aria-hidden="true"></i>${PG_CAP}
@@ -269,6 +273,8 @@ function routePage(channel: FaderCh): string {
       ${sendKnob(send, sendIndex, faders.online, cutRule(send, channel, sendIndex))}
       <span class="mf-lbl" title="${foldBack(channel, sendIndex) ? 'FOLD BACK' : 'AUX'} ${sendIndex + 1}">${foldBack(channel, sendIndex) ? 'FB' : 'A'}${sendIndex + 1}</span>
     </div>`; }).join('') + pageKey; // 1 2 3 4 from the top down (user, 2026-12-09: `"the aux should be stack 1 2 3 4"`).
+  // SENS is the trim of the input that the key IN 1 / IN 2 names.
+  const sensitivity = shownSensitivity(channel);
   return `<div class="mf-page mf-route-page">
     <!-- the channel's meter, vertical, right beside its routing (user, 2026-12-08) -->
     <div class="mf-route-top" data-strip-meter="${channel.ch}">
@@ -283,9 +289,10 @@ function routePage(channel: FaderCh): string {
     </div>
     <!-- SENS, the input trim (user, 2026-12-06: "we need a sensitivity knob here"; the M470A's SENS) -->
     <div class="mf-sens-row">
+    ${inputKey(channel)}
     <div class="mf-sens">
-      <div class="wr-pan mf-auxknob wr-multiturn" style="--rot:${sensitivityRotation(channel.sens_db ?? 0)}deg">${ELMA_GAIN}
-        <input type="range" class="wr-mix-pan" data-mf="sens" data-turns="${SENSITIVITY_TURNS}" min="${SENSITIVITY_MINIMUM}" max="${SENSITIVITY_MAXIMUM}" step="0.5" value="${channel.sens_db ?? 0}" aria-label="${escapeMarkup(`${channel.ch} sensitivity`)}" title="${escapeMarkup(`SENS ${(channel.sens_db ?? 0) > 0 ? '+' : ''}${(channel.sens_db ?? 0).toFixed(1)} dB (double-click: 0)`)}"${faders.online ? '' : ' disabled'}></div>
+      <div class="wr-pan mf-auxknob wr-multiturn" style="--rot:${sensitivityRotation(sensitivity)}deg">${ELMA_GAIN}
+        <input type="range" class="wr-mix-pan" data-mf="sens" data-turns="${SENSITIVITY_TURNS}" min="${SENSITIVITY_MINIMUM}" max="${SENSITIVITY_MAXIMUM}" step="0.5" value="${sensitivity}" aria-label="${escapeMarkup(`${channel.ch} sensitivity`)}" title="${escapeMarkup(`SENS ${sensitivity > 0 ? '+' : ''}${sensitivity.toFixed(1)} dB (double-click: 0)`)}"${faders.online ? '' : ' disabled'}></div>
       <span class="mf-lbl">SENS</span>
     </div>
     <!-- TRANSDUCER beside SENS (user, 2026-12-09: "beside the sens should be a button called Transducer, this should load the

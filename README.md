@@ -176,27 +176,28 @@ The Audio Tap mixes the sound on this computer. The source goes through the sens
 
 | No. | Control | What it does |
 |---|---|---|
-| 1 | **Source screen** | Selects the flow of the channel. When the source goes away, the screen keeps its last name and shows GONE. |
-| 2 | **CH ON** | Turns the channel on or off. Off also stops the aux sends that are set to PRE. It starts on. |
-| 3 | **PAN** | Moves the sound from left to right. On a stereo source it is the balance, and it shows BAL. A double-click centres it. |
-| 4 | **PUSH** | Moves the sound closer (F) or away (B). A double-click centres it. |
-| 5 | **PICK** | Sets the height of the sound, from the ceiling (C) to the floor (F). A double-click centres it. |
-| 6 | **SOLO** | Sends this channel to the monitor, after its fader. The masters do not change. While solo in place is on, the key reads SIP, and only soloed and solo safe channels stay in the masters. A tap leaves the key on. A hold keeps it on only while you hold it. |
-| 7 | **PFL** | Sends this channel to the pre-fader listen bus of the monitor. The mix does not change. A tap leaves the key on. A hold keeps it on only while you hold it. |
-| 8 | **AFL** | Sends this channel to the after-fader listen bus of the monitor, with its PAN. The mix does not change. A tap leaves the key on. A hold keeps it on only while you hold it. |
-| 9 | **S SAFE** | Keeps this channel in the masters while another channel is soloed in place. |
-| 10 | **OFF, READ, TOUCH, LATCH, WRITE** | Select what the automation does with this strip. OFF does not record or play. READ follows the take. TOUCH, the start mode, writes while you hold the fader. LATCH writes from the first move until the stop. WRITE replaces the take as it runs. |
-| 11 | **SAFE** | Protects the strip: playback never moves it. |
-| 12 | **TRIM** | Makes the mode keys write and play a trim offset in place of the move itself. |
-| 13 | **ALL** | Selects the kind of control that the mode keys set. Each push goes to the next kind: ALL, FADER, CUT, SEND, S.CUT, SOFT. |
-| 14 | **Fader** | Sets the level of the channel, from off at the bottom to 15 dB of gain at the top. Unity gain is at the −15 mark. A double-click or Control + click goes to unity. |
-| 15 | **Meter** | Shows the level of the channel: bars or, in the Ward-Beck.ca and McCurdy.ca looks, a VU meter where 0 VU is −18 dBFS. |
-| 16 | **ROUTE** | Turns this strip to its routing face, the M470R. It does nothing while the bucket with the routing is also on the screen. |
-| 17 | **EQ** | Opens the equalizer of this channel. |
-| 18 | **GCA** | Puts the strip on a GCA master. Each push goes to the next one, 1 to 8, and then to none. The key shows the number and lights. |
-| 19 | **GCAS** | Opens the bucket of the eight GCA masters. |
-| 20 | **Tape** | Holds the name of the channel. Click it to write (16 characters at most), to colour it or to draw on it. A new source puts a new tape on top. A click on an old strip at its left goes back to that source. |
-| 21 | **INSERT RETURN** | In the drawer under the bottom screw. Selects the flow that comes back into the insert of the channel. |
+| 1 | **Source screen** | Selects the flow of the channel, for the input that the IN 1 / IN 2 key shows. When the source goes away, the screen keeps its last name and shows GONE. |
+| 2 | **IN 1 / IN 2** | Shows which of the two inputs of the channel is heard. Push it to fade to the other input in 10 milliseconds. The EQ, the dynamics, the fader and the routes stay. The source screen and SENS then show that input. The key is dim while input 2 has no source: push it to open the circuit board, and select the source of INPUT 2 there. IN 2 with a warning sign: FALL BACK changed to input 2 because input 1 is silent. With an older Audio Tap the key is not there. |
+| 3 | **CH ON** | Turns the channel on or off. Off also stops the aux sends that are set to PRE. It starts on. |
+| 4 | **PAN** | Moves the sound from left to right. On a stereo source it is the balance, and it shows BAL. A double-click centres it. |
+| 5 | **PUSH** | Moves the sound closer (F) or away (B). A double-click centres it. |
+| 6 | **PICK** | Sets the height of the sound, from the ceiling (C) to the floor (F). A double-click centres it. |
+| 7 | **SOLO** | Sends this channel to the monitor, after its fader. The masters do not change. While solo in place is on, the key reads SIP, and only soloed and solo safe channels stay in the masters. A tap leaves the key on. A hold keeps it on only while you hold it. |
+| 8 | **PFL** | Sends this channel to the pre-fader listen bus of the monitor. The mix does not change. A tap leaves the key on. A hold keeps it on only while you hold it. |
+| 9 | **AFL** | Sends this channel to the after-fader listen bus of the monitor, with its PAN. The mix does not change. A tap leaves the key on. A hold keeps it on only while you hold it. |
+| 10 | **S SAFE** | Keeps this channel in the masters while another channel is soloed in place. |
+| 11 | **OFF, READ, TOUCH, LATCH, WRITE** | Select what the automation does with this strip. OFF does not record or play. READ follows the take. TOUCH, the start mode, writes while you hold the fader. LATCH writes from the first move until the stop. WRITE replaces the take as it runs. |
+| 12 | **SAFE** | Protects the strip: playback never moves it. |
+| 13 | **TRIM** | Makes the mode keys write and play a trim offset in place of the move itself. |
+| 14 | **ALL** | Selects the kind of control that the mode keys set. Each push goes to the next kind: ALL, FADER, CUT, SEND, S.CUT, SOFT. |
+| 15 | **Fader** | Sets the level of the channel, from off at the bottom to 15 dB of gain at the top. Unity gain is at the −15 mark. A double-click or Control + click goes to unity. |
+| 16 | **Meter** | Shows the level of the channel: bars or, in the Ward-Beck.ca and McCurdy.ca looks, a VU meter where 0 VU is −18 dBFS. |
+| 17 | **ROUTE** | Turns this strip to its routing face, the M470R. It does nothing while the bucket with the routing is also on the screen. |
+| 18 | **EQ** | Opens the equalizer of this channel. |
+| 19 | **GCA** | Puts the strip on a GCA master. Each push goes to the next one, 1 to 8, and then to none. The key shows the number and lights. |
+| 20 | **GCAS** | Opens the bucket of the eight GCA masters. |
+| 21 | **Tape** | Holds the name of the channel. Click it to write (16 characters at most), to colour it or to draw on it. A new source puts a new tape on top. A click on an old strip at its left goes back to that source. |
+| 22 | **INSERT RETURN** | In the drawer under the bottom screw. Selects the flow that comes back into the insert of the channel. |
 
 #### How to put a source on the air
 
@@ -236,6 +237,7 @@ The Audio Tap mixes the sound on this computer. The source goes through the sens
 | The fader moves by itself. | The strip follows a take of the automation. | Push OFF or SAFE on the strip. |
 | The fader is up, but the channel is quiet or silent. | The channel is on a GCA master that is down or off. | Push GCAS and raise that master, or push GCA until no number shows. |
 | The source screen shows GONE. | The sender of the flow stopped. | Start the sender again, or pick another flow. |
+| The key shows IN 2 with a warning sign. | FALL BACK is on, and input 1 was silent for 3 seconds. The channel plays input 2. It goes back by itself after input 1 has sound for 1 second. | Find why input 1 is silent. Push the key to stay on input 2, or set FALL BACK off on the circuit board. |
 
 #### Good to know
 
@@ -315,7 +317,7 @@ The M470R is the routing face of channels 1 to 56. Use it to select where a chan
 
 #### How it works
 
-It is the same channel as the M470F, seen from the other side. The Audio Tap takes the source and applies SENS. The sound then goes through the equalizer, the compressor, the insert and the fader to the buses that are lit. Each aux send takes the sound before the fader (PRE) or after it (POST).
+It is the same channel as the M470F, seen from the other side. The Audio Tap takes the source and applies SENS. The sound then goes through the equalizer, the compressor, the insert and the fader to the buses that are lit. Each aux send takes the sound before the fader (PRE) or after it (POST). Each channel has two inputs. Each input has its own source, sensitivity and microphone. The channel plays one of them, and the Audio Tap fades between them in 10 milliseconds before the inserts. Input 2 has no source at the start, and the channel then works as a channel with one input.
 
 #### On the face
 
@@ -323,24 +325,26 @@ It is the same channel as the M470F, seen from the other side. The Audio Tap tak
 |---|---|---|
 | 1 | **M1 and M2** | Send the channel to MASTER 1 (left) and MASTER 2 (right). Both start on. |
 | 2 | **SUB 1 to SUB 8** | Send the channel to the sub groups. They work in pairs: an odd number takes the left share of PAN, an even number the right. They start off. |
-| 3 | **Source screen** | Selects the flow of the channel. |
-| 4 | **Meter** | Shows the level of the channel. |
-| 5 | **SENS** | Sets the input sensitivity from −20 to +20 dB in five turns. It starts at 0 dB, and a double-click sets it back. |
-| 6 | **INSERT: PRE FDR** | Puts an insert in the path, after the equalizer and compressor and before the fader. It starts out. |
-| 7 | **INSERT: PRE EQ** | Puts an insert in the path, after SENS and before the equalizer. It starts out. |
-| 8 | **INSERT: POST FDR** | Puts an insert in the path, after the fader and before PAN and the assigns. It starts out. |
-| 9 | **Multitrack outs TRACK 1 to TRACK 32** | On the circuit board: hold the model number for 0.6 s, then open CIRCUIT and SETTINGS. Send this channel to the tracks, after its fader and its POST FDR insert. SOLO does not change a track. |
-| 10 | **TRANSDUCER** | Opens the page where you pick the MAKER, MODEL, TYPE and PATTERN of the microphone. |
-| 11 | **AUX 1 to AUX 4** | Sets the level of the send from off to +10 dB. Turn left from the 6 o'clock position for PRE (before the fader), or right for POST (after the fader). It starts off. A double-click changes the tap at the same level, and Control + click sets 0 dB. A right click opens a panel with the PAN of the send. |
-| 12 | **Middle of an aux knob** | Turns the send off and on. The level stays. |
-| 13 | **A5-8 / A1-4** | Changes the four knobs of all the strips between sends 1 to 4 and sends 5 to 8. |
-| 14 | **FADER** | Turns this strip to its fader face, the M470F. The other strips stay. |
-| 15 | **EQ** | Opens the equalizer of this channel. |
-| 16 | **GCA** | Puts the strip on the next GCA master, 1 to 8, and then on none. |
-| 17 | **GCAS** | Opens the bucket of the eight GCA masters. |
-| 18 | **Tape** | Holds the name of the channel. Click it to write, to colour it or to draw on it. |
-| 19 | **Bottom screw** | Opens the drawer of the insert. It lights while the return has sound. It is red when INSERT is in and no sound comes back. |
-| 20 | **INSERT RETURN** | In the drawer under the bottom screw. Selects the flow that comes back into each of the three inserts. |
+| 3 | **Source screen** | Selects the flow of the channel, for the input that the IN 1 / IN 2 key shows. |
+| 4 | **IN 1 / IN 2** | Shows which of the two inputs of the channel is heard. Push it to fade to the other input in 10 milliseconds. The EQ, the dynamics, the fader and the routes stay. The source screen and SENS then show that input. The key is dim while input 2 has no source: push it to open the circuit board, and select the source of INPUT 2 there. IN 2 with a warning sign: FALL BACK changed to input 2 because input 1 is silent. With an older Audio Tap the key is not there. |
+| 5 | **Meter** | Shows the level of the channel. |
+| 6 | **SENS** | Sets the input sensitivity from −20 to +20 dB in five turns. It starts at 0 dB, and a double-click sets it back. It is the sensitivity of the input that the IN 1 / IN 2 key shows. |
+| 7 | **INSERT: PRE FDR** | Puts an insert in the path, after the equalizer and compressor and before the fader. It starts out. |
+| 8 | **INSERT: PRE EQ** | Puts an insert in the path, after SENS and before the equalizer. It starts out. |
+| 9 | **INSERT: POST FDR** | Puts an insert in the path, after the fader and before PAN and the assigns. It starts out. |
+| 10 | **Multitrack outs TRACK 1 to TRACK 32** | On the circuit board: hold the model number for 0.6 s, then open CIRCUIT and SETTINGS. Send this channel to the tracks, after its fader and its POST FDR insert. SOLO does not change a track. |
+| 11 | **INPUT 2 (circuit board)** | Hold the model number to open the circuit board. INPUT 2 is at the top of SETTINGS. SOURCE selects the flow of the second input. SENS sets its sensitivity from −20 to +20 dB. LEVEL shows the level of each input after its SENS. The IN key changes the input. LINK moves the two SENS by the same step, and they stop when one reaches its end. FALL BACK plays input 2 while input 1 is silent (below −60 dBFS for 3 seconds). It goes back after input 1 has sound for 1 second. It starts off. The microphone on the board is the microphone of the input that is heard: each input has its own. |
+| 12 | **TRANSDUCER** | Opens the page where you pick the MAKER, MODEL, TYPE and PATTERN of the microphone. |
+| 13 | **AUX 1 to AUX 4** | Sets the level of the send from off to +10 dB. Turn left from the 6 o'clock position for PRE (before the fader), or right for POST (after the fader). It starts off. A double-click changes the tap at the same level, and Control + click sets 0 dB. A right click opens a panel with the PAN of the send. |
+| 14 | **Middle of an aux knob** | Turns the send off and on. The level stays. |
+| 15 | **A5-8 / A1-4** | Changes the four knobs of all the strips between sends 1 to 4 and sends 5 to 8. |
+| 16 | **FADER** | Turns this strip to its fader face, the M470F. The other strips stay. |
+| 17 | **EQ** | Opens the equalizer of this channel. |
+| 18 | **GCA** | Puts the strip on the next GCA master, 1 to 8, and then on none. |
+| 19 | **GCAS** | Opens the bucket of the eight GCA masters. |
+| 20 | **Tape** | Holds the name of the channel. Click it to write, to colour it or to draw on it. |
+| 21 | **Bottom screw** | Opens the drawer of the insert. It lights while the return has sound. It is red when INSERT is in and no sound comes back. |
+| 22 | **INSERT RETURN** | In the drawer under the bottom screw. Selects the flow that comes back into each of the three inserts. |
 
 #### How to group the microphones of a band
 
@@ -369,6 +373,16 @@ It is the same channel as the M470F, seen from the other side. The Audio Tap tak
 
 **Result:** The sound goes through the processor before the fader, and the screw is lit.
 
+#### How to change to the spare microphone
+
+1. Push the dim IN 1 key of the channel. The circuit board opens.
+2. Under INPUT 2, select the flow of the spare microphone at SOURCE.
+3. Set its SENS until LEVEL shows the same level for IN 1 and IN 2.
+4. Close the board.
+5. Push IN 1 when the first microphone fails.
+
+**Result:** The key shows IN 2, and the channel plays the spare microphone. The EQ, the dynamics, the fader and the routes did not change.
+
 #### If something is wrong
 
 | What you see or hear | Why | What to do |
@@ -376,6 +390,7 @@ It is the same channel as the M470F, seen from the other side. The Audio Tap tak
 | The bottom screw is red. | INSERT is in, but no sound comes back. The channel goes on without the insert. | Pick the return flow in the drawer, or push INSERT to take it out. |
 | The channel is only on one side. | Only M1 or only M2 is lit. | Push the other master key. |
 | The aux send stops when you pull the fader down. | The knob is on the POST side. | Double-click the knob: it goes to PRE at the same level. |
+| The key shows IN 2 with a warning sign. | FALL BACK is on, and input 1 was silent for 3 seconds. The channel plays input 2. It goes back by itself after input 1 has sound for 1 second. | Find why input 1 is silent. Push the key to stay on input 2, or set FALL BACK off on the circuit board. |
 
 ### M473 Submaster Module
 
@@ -690,8 +705,6 @@ All the routes and fields:
 ```
 GET  /api/faders   {channels: [...] ×128, groups: [...] ×8, aux_masters: [...] ×8, gcas: [...] ×8, buses: {master, sub, aux}, outs: [...], error}
 POST /api/faders   {"listen_clear": true}   SOLO CLEAR: every SOLO, PFL and AFL key out
-POST /api/faders   {"solo_in_place": true | false}   the mode of SOLO; a change puts every SOLO key out
-POST /api/faders   {"pfl_point": "input" | "pre_eq" | "post_eq" | "pre_fader"}   where PFL takes each strip
 POST /api/faders   {"ch": 1…128, "flow"?, "sens_db"?, "filt"?, "comp"?, "ins"?, "level_db"?, "pan"?, "push"?, "pull"?, "on"?, "solo"?, "solo_safe"?, "pfl"?, "afl"?, "m1"?, "m2"?, "subs"?, "gca"?: 0…8}
 POST /api/faders   {"ch": 1…128, "aux": 1…8, "level_db"?, "pre"?, "on"?}
 POST /api/faders   {"group": 1…8, "flow"?, "filt"?, "comp"?, "ins"?, "level_db"?, "on"?, "m1"?, "m2"?}
@@ -759,18 +772,6 @@ the same path. AUX 5-8 and the GCA masters have no parameter yet: use `POST /api
 All of them, with their values now: `GET /api/params`.
 <!-- /made:params -->
 
-The listen keys and the console's listen settings are parameters too:
-
-| Path | Kind | Notes |
-|---|---|---|
-| `faders/<n>/solo`, `faders/<n>/pfl`, `faders/<n>/afl` | bool | Not in the change log (REWINDLE) and in no snapshot. `solo` is marked on air. |
-| `faders/<n>/solo_safe` | bool | A setting: saved, and in the change log. |
-| `faders/listen_clear` | bool | SOLO CLEAR. Reads true while a SOLO, PFL or AFL key is in. Not in the change log and in no snapshot. |
-| `faders/solo_in_place` | bool | The mode of SOLO. Marked on air: solo in place changes the programme. Not in the change log and in no snapshot. |
-| `faders/pfl_point` | enum | `input`, `pre_eq`, `post_eq`, `pre_fader`. In no snapshot. |
-
-A new parameter goes at the end of the list in `rust/src/plugin.rs`: NMOS IS-12 numbers the parameters in that order.
-
 ## Hooks and handles
 
 <!-- made:hooks -->
@@ -779,7 +780,7 @@ A new parameter goes at the end of the list in `rust/src/plugin.rs`: NMOS IS-12 
 Crate [`wbs-faders`](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tree/main/rust/src)
 
 <details>
-<summary>108 public items</summary>
+<summary>120 public items</summary>
 
 | Public item | What it does |
 |---|---|
@@ -820,7 +821,19 @@ Crate [`wbs-faders`](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tr
 | `const OPEN_FROM_DECIBELS: f64 = -75.0` (`on_air`) | A fader at this level or above is open, decibels. |
 | `const CLOSED_BELOW_DECIBELS: f64 = -78.0` (`on_air`) | A fader below this level is closed, decibels. |
 | `fn stays_open(was_open: bool, level_decibels: f64) -> bool` (`on_air`) | Tells if a fader at `level_decibels` is open: open from −75 decibels, closed below −78 decibels, and between the two it stays as it was (`was_open`). |
+| `fn strip_is_on_air(strip: &crate::Strip) -> bool` (`on_air`) | Tells if a strip is on air, in the simple form until the rule of #401 is here: it has a source that is heard, CHANNEL ON is in, its fader with its GCA (Group … |
 | `fn plug()` | Plugs the faders into the host: the route, the signal path, the parameters and the start. |
+| `struct SecondInput` (`second_input`) | The second input of a strip: its flow, the last known name of the flow, and its own SENSITIVITY. |
+| `struct Inputs` (`second_input`) | What a strip keeps for its two inputs. |
+| `fn new() -> Inputs` (`second_input`, `Inputs`) | Makes the inputs of a new strip: no second source, input 1 picked, no link, no fall back. |
+| `fn input_in_use(&self) -> usize` (`second_input`, `Strip`) | Gives the input that is heard: 2 when it is picked, or when the strip fell back to it; else 1. |
+| `fn source(&self) -> &str` (`second_input`, `Strip`) | Gives the flow that is heard ("" for none): the flow of the input in use. |
+| `fn has_source(&self) -> bool` (`second_input`, `Strip`) | Tells if one of the two inputs has a flow. |
+| `fn inputs_on_air(&self) -> [bool; 2]` (`second_input`, `Strip`) | Tells for each input if it is on air: the input in use of a strip that is on air (on_air.rs). |
+| `struct SecondInputSet` (`second_input`) | The second input in a POST: `{"ch": 3, "second": {"flow": "wbs-mic-b", "sens_db": -4}}`. |
+| `struct InputKeys` (`second_input`) | The keys of the two inputs in a POST for one strip. |
+| `struct SecondInputReply` (`second_input`) | Input 2 of a channel in the GET reply. |
+| `struct InputsReply` (`second_input`) | The two inputs of a channel in the GET reply. |
 | `const TRACKS: usize = 32` | The number of track busses: TRACK 1 … 32. |
 | `const TRACK_FLOW: &str = "wbs-faders-track"` | The flow that carries all the tracks, one channel each. |
 | `struct TrackSet(u128)` | A set of tracks. |
@@ -897,7 +910,7 @@ Crate [`wbs-faders`](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tr
 ### Face
 
 <details>
-<summary>105 exports</summary>
+<summary>126 exports</summary>
 
 | Export | File | What it is |
 |---|---|---|
@@ -954,26 +967,35 @@ Crate [`wbs-faders`](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tr
 | `m470gHtml(amplifierNumber)` | [web/gca.ts](web/gca.ts) | Gives the HTML (HyperText Markup Language) of the M470G of GCA n. |
 | `class GcaView` | [web/gca.ts](web/gca.ts) | The GCA bucket view. |
 | `class FadersView` | [web/index.ts](web/index.ts) | The FADERS or FADER ROUTE bucket view. |
+| `const MICROPHONE_KEYS` | [web/input-in-use.ts](web/input-in-use.ts) | The storage key of the microphones picked on each input, by the number of the strip (mic-panel.ts). |
+| `const inputInUse` | [web/input-in-use.ts](web/input-in-use.ts) | Gives the input that the strip hears now. |
+| `const flowInUse` | [web/input-in-use.ts](web/input-in-use.ts) | Gives the flow that the strip hears now ('' for none). |
+| `const labelInUse` | [web/input-in-use.ts](web/input-in-use.ts) | Gives the name of the flow that the strip hears now ('' for none). |
+| `microphoneStrips(first, second)` | [web/input-in-use.ts](web/input-in-use.ts) | Gives the strips with a microphone picked on each input, from the two stored texts (null: nothing stored). |
+| `const hearsMicrophone` | [web/input-in-use.ts](web/input-in-use.ts) | Tells if the input that the strip hears now has a microphone picked. |
+| `linkedTrims(trims, input, value, linked, limits)` | [web/input-in-use.ts](web/input-in-use.ts) | Gives the two trims after input `input` moves to `value`: with LINK, the other trim moves by the same step, and both stop when either reaches an end of … |
 | `insertKey(owner, destination)` | [web/insert-return.ts](web/insert-return.ts) | Gives the INSERT key: lit when in. |
 | `insertReturnSelect(kind, returnNumber, owner)` | [web/insert-return.ts](web/insert-return.ts) | Gives the INSERT RETURN in the bottom screw of the module, as the receivers of the insert buckets (src/modules/insert-bucket.ts receiverScrew). - A click on … |
 | `const CHANNEL_POINTS` | [web/insert-return.ts](web/insert-return.ts) | The three INSERT points of a channel, in the order of the signal. |
 | `channelInsertKeys(channel)` | [web/insert-return.ts](web/insert-return.ts) | Gives the three INSERT keys of a channel, one under the other in the order of the signal, each lit when in. |
 | `channelInsertReturns(channel)` | [web/insert-return.ts](web/insert-return.ts) | Gives the three INSERT returns of a channel in the bottom screw of its module, in the order of the signal. |
+| `listenKey(channelNumber, keyName, redraw)` | [web/listen-keys.ts](web/listen-keys.ts) | Gives the held key of listen key `keyName` on channel `channelNumber`, or null when the key can do nothing: no TAP, or a TAP without the bus of that key. |
+| `listenKeyAt(target, redraw)` | [web/listen-keys.ts](web/listen-keys.ts) | Gives the held key of the strip key under `target` (`data-mf-key` inside `data-mf-mod`), or null. |
 | `sourceName(flow, label)` | [web/lost-source.ts](web/lost-source.ts) | Gives the name of flow `flow`: `label` (the last one that the TAP knew), else its name in the list, else ''. |
 | `const sourceGone` | [web/lost-source.ts](web/lost-source.ts) | Tells if the list of flows is here and `flow` is not in it. |
 | `lostSource(flow, label, columns)` | [web/lost-source.ts](web/lost-source.ts) | Gives the option of a picked flow that the list does not have, and the tooltip of the selector ('' and '' when the list has it). |
 | `loadMicrophones(then)` | [web/mic-panel.ts](web/mic-panel.ts) | Gets the catalogue once, and calls `then` when it is in. |
-| `setMicrophone(channelNumber, chosen)` | [web/mic-panel.ts](web/mic-panel.ts) | Sets the microphone of channel n from another place (the channel editor of the placement, src/modules/venue/editor.ts). |
+| `setMicrophone(channelNumber, chosen, input)` | [web/mic-panel.ts](web/mic-panel.ts) | Sets the microphone of channel n from another place (the channel editor of the placement, src/modules/venue/editor.ts). |
 | `const chosenOf` | [web/mic-panel.ts](web/mic-panel.ts) | Gives the microphone of channel n (maker, model, pattern), also before the catalogue is in. |
 | `const microphoneCatalogue` | [web/mic-panel.ts](web/mic-panel.ts) | Gives the whole catalogue after loadMicrophones ([] before). |
 | `const anyMicrophone` | [web/mic-panel.ts](web/mic-panel.ts) | Tells if a channel has a microphone. |
-| `microphoneOf(channelNumber)` | [web/mic-panel.ts](web/mic-panel.ts) | Gives the microphone of channel n from the catalogue, with its pattern (cardioid or the first one by default), or null. |
+| `microphoneOf(channelNumber, input)` | [web/mic-panel.ts](web/mic-panel.ts) | Gives the microphone of channel n from the catalogue, with its pattern (cardioid or the first one by default), or null. |
 | `const patternName` | [web/mic-panel.ts](web/mic-panel.ts) | Gives the screen name of a polar pattern. |
-| `microphoneTape(channelNumber)` | [web/mic-panel.ts](web/mic-panel.ts) | Gives a sketch of the microphone of the channel in ballpoint on its scribble strip: its body and its pattern, small, at the right of the tape. |
-| `microphoneExtra(channelNumber)` | [web/mic-panel.ts](web/mic-panel.ts) | Gives what the M470R of channel n adds to its circuit board: the drawing of the microphone on CIRCUIT, its rings on SETTINGS. |
+| `microphoneTape(channelNumber, input)` | [web/mic-panel.ts](web/mic-panel.ts) | Gives a sketch of the microphone of the channel in ballpoint on its scribble strip: its body and its pattern, small, at the right of the tape. |
+| `microphoneExtra(channelNumber, inputShown)` | [web/mic-panel.ts](web/mic-panel.ts) | Gives what the M470R of channel n adds to its circuit board: the drawing of the microphone on CIRCUIT, its rings on SETTINGS. |
 | `rowsOfEight(text)` | [web/mic-panel.ts](web/mic-panel.ts) | Gives a name on the two rows of eight of a screen: whole words where they fit, a longer word with a hyphen (CONDENSER → CONDEN- / SER, SENNHEISER → SENNHEI- / SER). |
-| `paintMicrophonePanel(element, channelNumber)` | [web/mic-panel.ts](web/mic-panel.ts) | Paints the screens with the microphone of the channel. |
-| `microphoneClick(clickEvent, channelNumber, redraw)` | [web/mic-panel.ts](web/mic-panel.ts) | Handles a click on the microphone boards: a ring step or the list of a screen. |
+| `paintMicrophonePanel(element, channelNumber, input)` | [web/mic-panel.ts](web/mic-panel.ts) | Paints the screens with the microphone of the channel. |
+| `microphoneClick(clickEvent, channelNumber, redraw, input)` | [web/mic-panel.ts](web/mic-panel.ts) | Handles a click on the microphone boards: a ring step or the list of a screen. |
 | `const placedLive` | [web/placed.ts](web/placed.ts) | Gives the live placement if channel n is one of its channels (25 … 48 are the user's own, never placed). |
 | `const placed` | [web/placed.ts](web/placed.ts) | Gives the placement if channel n is one of its channels. |
 | `positionOf(channelNumber)` | [web/placed.ts](web/placed.ts) | The position of the placement that channel n is, or 0 for none. |
@@ -989,6 +1011,18 @@ Crate [`wbs-faders`](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tr
 | `paired(element, rack)` | [web/rack-pair.ts](web/rack-pair.ts) | True when the bucket of stage `element` shows together with its other half. |
 | `routingExtra(channelNumber)` | [web/routing-circuit.ts](web/routing-circuit.ts) | Gives what a strip adds to its circuit board: its routing on CIRCUIT and its tracks on SETTINGS. |
 | `withMicrophone(routing, microphone, asked, taken)` | [web/routing-circuit.ts](web/routing-circuit.ts) | Gives the board of a route face, which has a microphone too: the routing, or the microphone when TRANSDUCER opened it. |
+| `secondInputExtra(channelNumber)` | [web/second-input-board.ts](web/second-input-board.ts) | Gives what the second input of channel `channelNumber` adds to the board of its strip: INPUT 2 on SETTINGS. |
+| `withParts(base, more)` | [web/second-input-board.ts](web/second-input-board.ts) | Gives the board of a strip with the parts of `more` before its own: both draw, both listen, both paint. |
+| `const hasSecondInput` | [web/second-input.ts](web/second-input.ts) | Tells if the TAP of this channel has the second input. |
+| `const shownInput` | [web/second-input.ts](web/second-input.ts) | Gives the input that is heard, which the key names: 2 when it is picked, or when the strip fell back to it. |
+| `const shownFlow` | [web/second-input.ts](web/second-input.ts) | Gives the flow, the last known name and the SENSITIVITY of the input that the key names. |
+| `const shownLabel` | [web/second-input.ts](web/second-input.ts) | – |
+| `const shownSensitivity` | [web/second-input.ts](web/second-input.ts) | – |
+| `const fellBack` | [web/second-input.ts](web/second-input.ts) | Tells if the strip fell back to input 2: input 1 is picked, and input 2 is heard. |
+| `inputKey(channel)` | [web/second-input.ts](web/second-input.ts) | Gives the key IN 1 / IN 2 of a strip ('' with a TAP from before the second input). |
+| `pressInputKey(channelNumber, openBoard)` | [web/second-input.ts](web/second-input.ts) | Handles a press of the key of channel `channelNumber`: picks the other input, or opens the board when input 2 has no source (`openBoard`). |
+| `setShownSource(channelNumber, flow)` | [web/second-input.ts](web/second-input.ts) | Sets the source of the input that the key of the channel names. |
+| `setSensitivity(channelNumber, value, input?)` | [web/second-input.ts](web/second-input.ts) | Sets the SENSITIVITY of input `input` of a channel (the input that its key names when none is given), with LINK. |
 | `const decibelsText` | [web/strip-keys.ts](web/strip-keys.ts) | Gives a level as text: OFF at or below `off`, else ±n.n decibels. |
 | `const key` | [web/strip-keys.ts](web/strip-keys.ts) | Gives a square lamp key. |
 | `const winkKey` | [web/strip-keys.ts](web/strip-keys.ts) | Gives a wink key with its name on the lens, in place of a lamp key: Insert, microphone, ON and PRE / PST of each auxiliary. |
@@ -1009,9 +1043,9 @@ Crate [`wbs-faders`](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tr
 
 </details>
 
-`data-*` handles (the code looks for them): `data-am-name`, `data-am-rule`, `data-am-vu`, `data-automation`, `data-ceq-ch`, `data-ceq-to`, `data-close`, `data-dm-ink`, `data-dm-state`, `data-follow`, `data-gca`, `data-gca-key`, `data-gca-mod`, `data-gca-off`, `data-ir-face`, `data-ir-rx-screw`, `data-meter-ch`, `data-mf`, `data-mf-automation`, `data-mf-auxpage`, `data-mf-back`, `data-mf-back-flow`, `data-mf-bank`, `data-mf-ch`, `data-mf-eq`, `data-mf-eq-up`, `data-mf-insret`, `data-mf-key`, `data-mf-mod`, `data-mf-name`, `data-mf-shell`, `data-mic-step`, `data-mic-val`, `data-mtape`, `data-pan`, `data-pan-says`, `data-rack-across`, `data-rack-to`, `data-rb-turn`, `data-rear`, `data-rule`, `data-sg-group`, `data-step`, `data-stereo`, `data-strip-meter`, `data-tap`, `data-vu-w`, `data-wink-at`, `data-writing`.
+`data-*` handles (the code looks for them): `data-am-name`, `data-am-rule`, `data-am-vu`, `data-automation`, `data-ceq-ch`, `data-ceq-to`, `data-close`, `data-dm-ink`, `data-dm-state`, `data-follow`, `data-gca`, `data-gca-key`, `data-gca-mod`, `data-gca-off`, `data-ir-face`, `data-ir-rx-screw`, `data-meter-ch`, `data-mf`, `data-mf-automation`, `data-mf-auxpage`, `data-mf-back`, `data-mf-back-flow`, `data-mf-bank`, `data-mf-ch`, `data-mf-eq`, `data-mf-eq-up`, `data-mf-insret`, `data-mf-key`, `data-mf-mod`, `data-mf-name`, `data-mf-shell`, `data-mic-step`, `data-mic-val`, `data-mtape`, `data-pan`, `data-pan-says`, `data-rack-across`, `data-rack-to`, `data-rb-turn`, `data-rear`, `data-rule`, `data-sg-group`, `data-si`, `data-si-board`, `data-si-level`, `data-si-sens`, `data-step`, `data-stereo`, `data-strip-meter`, `data-tap`, `data-vu-w`, `data-wink-at`, `data-writing`.
 
-`data-*` marks (the face writes them; the XTM's shell or CSS reads them): `data-cut`, `data-detents`, `data-dm-cols`, `data-dm-rows`, `data-dm-split`, `data-gca-name`, `data-on`, `data-rack-break`, `data-rack-seen`, `data-sg-name`, `data-title`, `data-turns`.
+`data-*` marks (the face writes them; the XTM's shell or CSS reads them): `data-cut`, `data-detents`, `data-dm-cols`, `data-dm-rows`, `data-dm-split`, `data-gca-name`, `data-input`, `data-on`, `data-rack-break`, `data-rack-seen`, `data-second`, `data-sg-name`, `data-state`, `data-title`, `data-turns`.
 <!-- /made:hooks -->
 
 ## Build with it
