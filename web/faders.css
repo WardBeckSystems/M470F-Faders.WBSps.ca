@@ -477,3 +477,8 @@ html body .sg-mod .sg-fm > .mf-automation { left: auto; right: 30px; top: 34%; w
 [data-group-mark="held"]::after { content: '\2014'; }
 [data-group-mark="above"]::after { content: '\25B2'; }
 [data-group-mark="below"]::after { content: '\25BC'; }
+
+/* A pinned strip (PINS bucket, XTM #441): the normal M470F; its two turn keys are its home bank and UNPIN. */
+.mf-foot-pinned .mf-home { background: linear-gradient(180deg, #38bdf8, #0e7fb8); color: #06131c; }
+.mf-foot-pinned .mf-turn { padding: 3px 3px; letter-spacing: 0.02em; white-space: nowrap; }
+.mf-banks [data-pin-menu][aria-pressed="true"], .mf-banks [data-pin-menu].on { box-shadow: 0 0 0 1px var(--function-pinned, #38bdf8) inset; }

@@ -185,6 +185,16 @@
             "Push READ and play the take again."
           ],
           "result": "The fader follows the move that you made."
+        },
+        {
+          "title": "keep a strip under the hand while the banks change",
+          "steps": [
+            "Push PIN on the M470B at the side of the bucket.",
+            "Touch the channel in the list.",
+            "Make sure that the strip shows in the PINS bucket at the right end.",
+            "Change the bank. The pinned strip stays."
+          ],
+          "result": "The pinned strip and the strip in its bank are one channel: both faders move together."
         }
       ],
       "faults": [
@@ -216,7 +226,9 @@
       ],
       "notes": [
         "The keys of the M470B at the side select which eight channels you see.",
-        "PUSH moves the sound in depth. It is not a push button."
+        "PUSH moves the sound in depth. It is not a push button.",
+        "A pinned strip shows its home bank in place of ROUTE, and UNPIN in place of EQ. The home bank key turns the console to that bank.",
+        "Each window pins up to four strips of its own. A reload keeps them, and a new window starts with the last list."
       ]
     },
     {

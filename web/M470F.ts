@@ -28,7 +28,7 @@ import { stripBars, stripVu } from './strip-meter';
 import { ELMA_GAIN, PAN_LAW, PUSH_LAW, PICK_LAW, pushRot } from '../../src/modules/elma-knob';
 import { PG_CAP, pgCapAttribute } from '../../src/modules/pg-fader';
 import { flowOptions } from '../../src/modules/flow-options';
-import { faders, FADER_OFF, FADER_MAXIMUM, faderPosition, faderMark, AUXILIARY_OFF, AUXILIARY_MAXIMUM, type FaderCh, SUBS, SENSITIVITY_MINIMUM, SENSITIVITY_MAXIMUM } from './faders';
+import { faders, CHANNELS, FADER_OFF, FADER_MAXIMUM, faderPosition, faderMark, AUXILIARY_OFF, AUXILIARY_MAXIMUM, type FaderCh, SUBS, SENSITIVITY_MINIMUM, SENSITIVITY_MAXIMUM } from './faders';
 import { decibelsText, key, winkKey, wink, winkRow } from './strip-keys';
 import { levelOf, panOf, pullOf, pushOf, channelName } from './placed';
 import { automationKeys, channelIdentifier } from './automation-keys';
@@ -294,19 +294,40 @@ function routePage(channel: FaderCh): string {
   </div>`;
 }
 
+/** Gives the channels of the bank of a channel as its bank key names them: "17-24". */
+const homeBank = (channelNumber: number): string => { const first = channelNumber - ((channelNumber - 1) % 8); return `${first}-${Math.min(first + 7, CHANNELS)}`; };
+/**
+ * Gives the two turn keys at the foot of a strip. On a strip of a bank: ROUTE (or FADER) and the equaliser key. On a pinned strip (XTM
+ * #441) the same two places hold its home bank, which turns the console there, and UNPIN: a pinned strip never turns over.
+ */
+function turnKeys(channelNumber: number, route: boolean, pinned: boolean): string {
+  if (pinned) {
+    return `<div class="mf-foot-keys mf-foot-route mf-foot-pinned">
+      <button type="button" class="mf-turn mf-home" data-mf-key="home" title="${escapeMarkup(`Channels ${homeBank(channelNumber)}: turn the console to the bank of this strip`)}" aria-label="${escapeMarkup(`Home bank ${homeBank(channelNumber)} of channel ${channelNumber}`)}">${homeBank(channelNumber)}</button>
+      <button type="button" class="mf-turn mf-unpin" data-mf-key="unpin" title="UNPIN: take this strip out of the PINS bucket; it stays in its bank">UNPIN</button>
+    </div>`;
+  }
+  return `<div class="mf-foot-keys mf-foot-route">
+      <button type="button" class="mf-turn" data-mf-key="page" title="${route ? 'FADER: turn this strip over to its fader face (M470F); the others stay' : 'ROUTE: turn this strip over to its router face (M470R: MASTER, SUB, AUX); the others stay'}">${route ? 'FADER' : 'ROUTE'}</button>
+      <!-- the triangle (user, 2026-12-10: "fader and EQ on the router... router and fader on the eq and router and eq
+           buttons on the fader", "it is a triangle now"): EQ opens this channel's EQ rack in this rack's place -->
+      <button type="button" class="mf-turn mf-eq" data-mf-key="eq" title="EQ: this channel's equalizer (CONSOLE EQ)">EQ</button>
+    </div>`;
+}
+
 /**
  * Gives the HTML (HyperText Markup Language) of the module of channel n: the M470F (FADER page) or, with `route`, the M470R (ROUTE page).
  *
  * Why: the user asked for a fader module with two pages (user, 2026-12-06: "a rack of faders from the AMS81 … those
  * should be called M470F for fader", "each should have two pages"). index.ts draws the racks from these modules.
  */
-export function faderModuleHtml(channelNumber: number, route: boolean): string {
+export function faderModuleHtml(channelNumber: number, route: boolean, pinned = false): string {
   const channel = faders.ch(channelNumber);
   const name = channel.stereo ? `ST ${channelNumber}` : channelName(channelNumber);
   const routeModel = channelNumber >= M460_FIRST_CHANNEL ? 'M460' : 'M470R';
   const insertReturn = channelInsertReturns(channel);
   const sign = groupSign(channel);
-  return `<section class="wbs-mod mf-mod${route ? ' mf-route' : ''}${faders.online ? '' : ' ir-idle'}${insertReturn.className}" data-mf-mod="${channelNumber}"${channelNumber > 1 && channelNumber % 8 === 1 ? ' data-rack-break="rack"' : ''} aria-label="${escapeMarkup(`${route ? `${routeModel} assignment` : 'M470F fader'} ${name}`)}">
+  return `<section class="wbs-mod mf-mod${route ? ' mf-route' : ''}${pinned ? ' mf-pinned' : ''}${faders.online ? '' : ' ir-idle'}${insertReturn.className}" data-mf-mod="${channelNumber}"${!pinned && channelNumber > 1 && channelNumber % 8 === 1 ? ' data-rack-break="rack"' : ''} aria-label="${escapeMarkup(`${route ? `${routeModel} assignment` : 'M470F fader'} ${name}`)}">
     <!-- M470F the fader, M470R its routing page (user, 2026-12-06: "M470F … f Fader", "then the M470R") -->
     <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>${route ? routeModel : 'M470F'}</span></div>
     ${route ? routePage(channel) : faderPage(channel).replace('class="pgf mf-pg"', `class="pgf mf-pg"${pgCapAttribute(names.colours[String(channelNumber)])}`)}
@@ -315,12 +336,7 @@ export function faderModuleHtml(channelNumber: number, route: boolean): string {
          no FLT / COMP keys above it (user, 2026-12-07: "get rid of filter and compresor") -->
     <!-- the four keys in one row above the tape (user, 2026-12-14: "the yellow buttons should all be alined above the masking") -->
     <div class="mf-foot-row">
-    <div class="mf-foot-keys mf-foot-route">
-      <button type="button" class="mf-turn" data-mf-key="page" title="${route ? 'FADER: turn this strip over to its fader face (M470F); the others stay' : 'ROUTE: turn this strip over to its router face (M470R: MASTER, SUB, AUX); the others stay'}">${route ? 'FADER' : 'ROUTE'}</button>
-      <!-- the triangle (user, 2026-12-10: "fader and EQ on the router... router and fader on the eq and router and eq
-           buttons on the fader", "it is a triangle now"): EQ opens this channel's EQ rack in this rack's place -->
-      <button type="button" class="mf-turn mf-eq" data-mf-key="eq" title="EQ: this channel's equalizer (CONSOLE EQ)">EQ</button>
-    </div>
+    ${turnKeys(channelNumber, route, pinned)}
     <!-- GCA (user, 2026-12-13: "we need 2 more buttons on the console... GCA,,,, this is assigning it to a GCA"): the
          assign steps the strip through GCA 1 … 8 and off (lit while on one); GCAS opens the M470G rack (SUMMING ▸ GCA) -->
     <div class="mf-foot-keys mf-foot-gca">

@@ -227,6 +227,15 @@ The Audio Tap mixes the sound on this computer. The source goes through the sens
 
 **Result:** The fader follows the move that you made.
 
+#### How to keep a strip under the hand while the banks change
+
+1. Push PIN on the M470B at the side of the bucket.
+2. Touch the channel in the list.
+3. Make sure that the strip shows in the PINS bucket at the right end.
+4. Change the bank. The pinned strip stays.
+
+**Result:** The pinned strip and the strip in its bank are one channel: both faders move together.
+
 #### If something is wrong
 
 | What you see or hear | Why | What to do |
@@ -241,6 +250,8 @@ The Audio Tap mixes the sound on this computer. The source goes through the sens
 
 - The keys of the M470B at the side select which eight channels you see.
 - PUSH moves the sound in depth. It is not a push button.
+- A pinned strip shows its home bank in place of ROUTE, and UNPIN in place of EQ. The home bank key turns the console to that bank.
+- Each window pins up to four strips of its own. A reload keeps them, and a new window starts with the last list.
 
 ### M460 M460 Assignment Module
 
