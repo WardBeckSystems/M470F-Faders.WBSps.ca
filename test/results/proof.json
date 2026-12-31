@@ -6,90 +6,94 @@
    "unit": "api",
    "status": "skipped",
    "why": "--no-api",
-   "date": "2026-12-28T10:01:40Z",
-   "fingerprint": "18626c9b9ca3a55f3e39b2edffe80b2754add8af43f120bec8be16141bde12d1",
-   "shellCommit": "79035fb45620088712e332b8bd3c509efa43c865",
-   "moduleCommit": "c6fcd8ce946cc5fdcb4f8ee3a8d268e3ab390cd0",
+   "date": "2026-12-31T06:35:34Z",
+   "fingerprint": "8c82bc7ce0d9d18d3ff5ff2f4a5ae9d234f7ba77ca5a7328418f3cbccbd2c598",
+   "shellCommit": "b9ffeea9005bfe1d02e7f50dd8909aeb028a77d7",
+   "moduleCommit": "cb6af3a560dad85c20e600047495bc0e56e2f5ec",
    "tools": {
     "node": "24.11",
     "chrome": "159",
     "vite": "8.3.8"
    },
-   "dependencies": "49fc319dfa48"
+   "dependencies": "3217bbf931b0"
   },
   "checks": {
    "format": 1,
    "unit": "checks",
-   "status": "skipped",
-   "why": "none listed",
-   "date": "2026-12-28T10:01:40Z",
-   "fingerprint": "18626c9b9ca3a55f3e39b2edffe80b2754add8af43f120bec8be16141bde12d1",
-   "shellCommit": "79035fb45620088712e332b8bd3c509efa43c865",
-   "moduleCommit": "c6fcd8ce946cc5fdcb4f8ee3a8d268e3ab390cd0",
+   "status": "pass",
+   "why": "1 ran",
+   "date": "2026-12-31T06:35:34Z",
+   "fingerprint": "8c82bc7ce0d9d18d3ff5ff2f4a5ae9d234f7ba77ca5a7328418f3cbccbd2c598",
+   "shellCommit": "b9ffeea9005bfe1d02e7f50dd8909aeb028a77d7",
+   "moduleCommit": "cb6af3a560dad85c20e600047495bc0e56e2f5ec",
    "tools": {
     "node": "24.11",
     "chrome": "159",
     "vite": "8.3.8"
    },
-   "dependencies": "49fc319dfa48"
+   "dependencies": "3217bbf931b0"
   },
   "golden": {
    "format": 1,
    "unit": "golden",
    "status": "pass",
    "why": "3 view(s) as stored",
-   "date": "2026-12-28T10:01:40Z",
-   "fingerprint": "18626c9b9ca3a55f3e39b2edffe80b2754add8af43f120bec8be16141bde12d1",
-   "shellCommit": "79035fb45620088712e332b8bd3c509efa43c865",
-   "moduleCommit": "c6fcd8ce946cc5fdcb4f8ee3a8d268e3ab390cd0",
+   "date": "2026-12-31T06:35:35Z",
+   "fingerprint": "8c82bc7ce0d9d18d3ff5ff2f4a5ae9d234f7ba77ca5a7328418f3cbccbd2c598",
+   "shellCommit": "b9ffeea9005bfe1d02e7f50dd8909aeb028a77d7",
+   "moduleCommit": "cb6af3a560dad85c20e600047495bc0e56e2f5ec",
    "tools": {
     "node": "24.11",
     "chrome": "159",
     "vite": "8.3.8"
    },
-   "dependencies": "49fc319dfa48"
+   "dependencies": "3217bbf931b0"
   },
   "links": {
    "format": 1,
    "unit": "links",
    "status": "pass",
-   "why": "4 pages, 42 links, external skipped",
-   "date": "2026-12-28T10:01:40Z",
-   "fingerprint": "18626c9b9ca3a55f3e39b2edffe80b2754add8af43f120bec8be16141bde12d1",
-   "shellCommit": "79035fb45620088712e332b8bd3c509efa43c865",
-   "moduleCommit": "c6fcd8ce946cc5fdcb4f8ee3a8d268e3ab390cd0",
+   "why": "5 pages (built-in check: relative paths; no anchors, no outside hosts)",
+   "date": "2026-12-31T06:35:34Z",
+   "fingerprint": "8c82bc7ce0d9d18d3ff5ff2f4a5ae9d234f7ba77ca5a7328418f3cbccbd2c598",
+   "shellCommit": "b9ffeea9005bfe1d02e7f50dd8909aeb028a77d7",
+   "moduleCommit": "cb6af3a560dad85c20e600047495bc0e56e2f5ec",
    "tools": {
     "node": "24.11",
     "chrome": "159",
     "vite": "8.3.8"
    },
-   "dependencies": "49fc319dfa48"
+   "dependencies": "3217bbf931b0"
   },
   "rust": {
    "format": 1,
    "unit": "rust",
-   "status": "skipped",
-   "why": "--no-rust",
-   "date": "2026-12-28T10:01:40Z",
-   "fingerprint": "18626c9b9ca3a55f3e39b2edffe80b2754add8af43f120bec8be16141bde12d1",
-   "shellCommit": "79035fb45620088712e332b8bd3c509efa43c865",
-   "moduleCommit": "c6fcd8ce946cc5fdcb4f8ee3a8d268e3ab390cd0",
+   "status": "pass",
+   "why": "cargo SUB MODULE - Faders.WBSps.ca/rust/Cargo.toml: 42 passed, 0 failed",
+   "date": "2026-12-31T06:35:34Z",
+   "fingerprint": "8c82bc7ce0d9d18d3ff5ff2f4a5ae9d234f7ba77ca5a7328418f3cbccbd2c598",
+   "shellCommit": "b9ffeea9005bfe1d02e7f50dd8909aeb028a77d7",
+   "moduleCommit": "cb6af3a560dad85c20e600047495bc0e56e2f5ec",
    "tools": {
     "node": "24.11",
     "chrome": "159",
     "vite": "8.3.8"
    },
-   "dependencies": "49fc319dfa48"
+   "dependencies": "3217bbf931b0"
   }
  },
  "sets": {
-  "49fc319dfa48": [
+  "3217bbf931b0": [
+   "SUB MODULE - Faders.WBSps.ca/.github/complexity-baseline.json",
+   "SUB MODULE - Faders.WBSps.ca/.github/workflows/complexity.yml",
    "SUB MODULE - Faders.WBSps.ca/.github/workflows/links.yml",
    "SUB MODULE - Faders.WBSps.ca/.github/workflows/test.yml",
+   "SUB MODULE - Faders.WBSps.ca/BLOCKS.md",
    "SUB MODULE - Faders.WBSps.ca/LICENSE",
    "SUB MODULE - Faders.WBSps.ca/NOTICE",
    "SUB MODULE - Faders.WBSps.ca/README.md",
    "SUB MODULE - Faders.WBSps.ca/TEST.md",
+   "SUB MODULE - Faders.WBSps.ca/blocks.json",
    "SUB MODULE - Faders.WBSps.ca/docs/bucket.png",
    "SUB MODULE - Faders.WBSps.ca/docs/front-m470g.png",
    "SUB MODULE - Faders.WBSps.ca/docs/front-m470r.png",
@@ -109,6 +113,7 @@
    "SUB MODULE - Faders.WBSps.ca/rust/schema/faders-post.schema.json",
    "SUB MODULE - Faders.WBSps.ca/rust/schema/faders.schema.json",
    "SUB MODULE - Faders.WBSps.ca/rust/src/api_tests.rs",
+   "SUB MODULE - Faders.WBSps.ca/rust/src/auxiliary.rs",
    "SUB MODULE - Faders.WBSps.ca/rust/src/body.rs",
    "SUB MODULE - Faders.WBSps.ca/rust/src/inserts.rs",
    "SUB MODULE - Faders.WBSps.ca/rust/src/lib.rs",
@@ -129,6 +134,7 @@
    "SUB MODULE - Faders.WBSps.ca/rust/tests/golden/subs.json",
    "SUB MODULE - Faders.WBSps.ca/rust/tests/golden/worker-blocks.json",
    "SUB MODULE - Faders.WBSps.ca/rust/tests/worker_blocks.rs",
+   "SUB MODULE - Faders.WBSps.ca/test/automation-keys.test.mjs",
    "SUB MODULE - Faders.WBSps.ca/test/golden/faders.json",
    "SUB MODULE - Faders.WBSps.ca/test/golden/fadersroute.json",
    "SUB MODULE - Faders.WBSps.ca/test/golden/summing.json",
@@ -137,6 +143,7 @@
    "SUB MODULE - Faders.WBSps.ca/web/M470F.ts",
    "SUB MODULE - Faders.WBSps.ca/web/api-types.ts",
    "SUB MODULE - Faders.WBSps.ca/web/automation-keys.ts",
+   "SUB MODULE - Faders.WBSps.ca/web/aux-pan.ts",
    "SUB MODULE - Faders.WBSps.ca/web/console-inserts.ts",
    "SUB MODULE - Faders.WBSps.ca/web/faders.css",
    "SUB MODULE - Faders.WBSps.ca/web/faders.ts",
@@ -148,6 +155,7 @@
    "SUB MODULE - Faders.WBSps.ca/web/on-dark.svg",
    "SUB MODULE - Faders.WBSps.ca/web/on-lit.svg",
    "SUB MODULE - Faders.WBSps.ca/web/placed.ts",
+   "SUB MODULE - Faders.WBSps.ca/web/rack-pair.ts",
    "SUB MODULE - Faders.WBSps.ca/web/strip-keys.ts",
    "SUB MODULE - Faders.WBSps.ca/web/strip-meter.ts",
    "SUB MODULE - Faders.WBSps.ca/web/summing.ts",
