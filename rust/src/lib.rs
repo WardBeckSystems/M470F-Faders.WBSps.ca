@@ -1122,8 +1122,7 @@ pub fn post(body: &Map<String, Value>) -> Result<Value, String> {
         }
     }
     // What is on air follows each change at once; its tallies are set on their own thread, not under the lock.
-    let changes = on_air::update(&mut lock(rack()));
-    on_air::tell(changes);
+    on_air::follow(&mut lock(rack()));
     save();
     Ok(status())
 }
@@ -1142,8 +1141,7 @@ pub fn start() {
     restore();
     // The saved rack is on air or not from the start, also with no page open.
     on_air::start_tallies(on_air::set_tally);
-    let changes = on_air::update(&mut lock(rack()));
-    on_air::tell(changes);
+    on_air::tell_all(&mut lock(rack()));
     wbs_rackio::manifest::register("faders", mix_manifest::manifests);
     REVISION.fetch_add(1, Ordering::AcqRel);
     std::thread::Builder::new().name("faders".into()).spawn(worker).ok();

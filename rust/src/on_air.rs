@@ -19,9 +19,11 @@
 //!
 //! The console has no master fader: MASTER is the plain sum. A later master fader must be added here.
 //!
-//! `update` runs under the lock of the rack after each change (`post`) and after the saved rack is read (`start`).
-//! Each change then goes to the thread `faders-on-air`, which sets the tally at once (`wbs_tally::set`): the
-//! parameter registry reads the same value up to about 0.4 seconds later, and the parameters are marked `own_tally`.
+//! `follow` runs under the lock of the rack after each change (`post`): it works the state out (`update`) and gives
+//! each change to the thread `faders-on-air`, which sets the tally at once (`wbs_tally::set`). The parameter registry
+//! reads the same value up to about 0.4 seconds later, and the parameters are marked `own_tally`. The changes are
+//! given under the lock, so that the thread gets them in the order of the changes. After the saved rack is read,
+//! `start` gives every tally (`tell_all`): a change that came before the thread was there is then not lost.
 
 use crate::{group_control_amplifier_gain, Group, Rack, Strip, GROUPS};
 use std::sync::mpsc::{channel, Sender};
@@ -134,6 +136,29 @@ pub(crate) fn update(state: &mut Rack) -> Vec<Change> {
     let any = on_air.strips.iter().any(|open| *open) || on_air.groups.iter().any(|open| *open);
     note(&mut on_air.any, any, (ANY_TALLY.0.to_string(), ANY_TALLY.1.to_string()));
     changes
+}
+
+/// Works out what is on air and gives each change to the thread of the tallies. Why: `post` calls it under the lock
+/// of the rack, after each change. Giving is only a message to the thread: nothing waits under the lock.
+pub(crate) fn follow(state: &mut Rack) {
+    let changes = update(state);
+    tell(changes);
+}
+
+/// Gives every tally of the rack as it is now: each strip, each sub-group and the console.
+fn all(on_air: &OnAir) -> Vec<Change> {
+    let of = |tally: (String, String), value: bool| Change { path: tally.0, label: tally.1, on_air: value };
+    let strips = on_air.strips.iter().enumerate().map(|(strip_index, open)| of(strip_tally(strip_index + 1), *open));
+    let groups = on_air.groups.iter().enumerate().map(|(group_index, open)| of(group_tally(group_index + 1), *open));
+    strips.chain(groups).chain([of((ANY_TALLY.0.to_string(), ANY_TALLY.1.to_string()), on_air.any)]).collect()
+}
+
+/// Works out what is on air and gives every tally to the thread, changed or not. Why: `start` calls it under the lock
+/// of the rack when the thread is there. A POST that came before it found no thread, and a tally store that outlived
+/// a restart of this rack can hold an older value: both are put right here.
+pub(crate) fn tell_all(state: &mut Rack) {
+    update(state);
+    tell(all(&state.on_air));
 }
 
 /// The way to the thread `faders-on-air`. None before `start_tallies` (the tests, and a rack that did not start).

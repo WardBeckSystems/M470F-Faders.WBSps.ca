@@ -214,6 +214,19 @@ fn a_quick_on_off_on_gives_exactly_those_changes_with_the_console_tally() {
 }
 
 #[test]
+fn every_tally_is_given_when_the_rack_starts() {
+    // A POST came before the thread of the tallies was there: its change was worked out, and nobody heard it.
+    let mut state = rack_with_source();
+    assert!(update(&mut state).is_empty());
+    let given = all(&state.on_air);
+    assert_eq!(given.len(), state.strips.len() + GROUPS + 1, "each strip, each sub-group and the console");
+    assert_eq!((given[0].path.as_str(), given[0].on_air, given[1].on_air), ("faders/1/on_air", true, false));
+    assert_eq!((given[state.strips.len()].path.as_str(), given[state.strips.len()].on_air), ("faders/group/1/on_air", false));
+    let console = given.last().unwrap();
+    assert_eq!((console.path.as_str(), console.label.as_str(), console.on_air), ("faders/on_air", "FADERS · ANY ON AIR", true));
+}
+
+#[test]
 fn the_thread_sets_each_tally_in_the_order_of_the_changes() {
     static SEEN: Mutex<Vec<(String, bool)>> = Mutex::new(Vec::new());
     // Another test of this process can change the rack meanwhile: only the paths of this test are kept.
