@@ -81,6 +81,14 @@
           "description": "The INSERT point in or out.",
           "type": "boolean"
         },
+        "ins_pre_eq": {
+          "description": "The `PRE EQ INSERT` point in or out.",
+          "type": "boolean"
+        },
+        "ins_post": {
+          "description": "The POST FADER INSERT point in or out.",
+          "type": "boolean"
+        },
         "on": {
           "description": "Channel ON.",
           "type": "boolean"

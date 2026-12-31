@@ -91,11 +91,17 @@ fn hop_in(status: &Value, flow: &str) -> Option<wbs_plugin::path::Hop> {
                     hop = hop.flow(owner["comp_module"].as_str().map(crate::rack_out).unwrap_or_default());
                 } else if owner["filt"].as_bool().unwrap_or(false) {
                     hop = hop.flow(owner["filt_module"].as_str().map(crate::rack_out).unwrap_or_default());
-                } else if let Some(own_flow) = owner["flow"].as_str().filter(|own_flow| !own_flow.is_empty()) {
-                    hop = hop.flow(own_flow);
+                } else {
+                    let own_flow = strip_input(owner);
+                    if !own_flow.is_empty() {
+                        hop = hop.flow(own_flow);
+                    }
                 }
                 return Some(hop.step(format!("{name}: INSERT send (after EQ and COMPRESSOR, before the fader), back from the ROUTER's {back}")));
             }
+        }
+        if let Some(hop) = point_hop(status, rest) {
+            return Some(hop);
         }
         for (slot, kind) in crate::INSERTS.iter().enumerate() {
             // A sub-group send: its folded stereo (or the output of the equaliser, into the COMPRESSOR), before its level.
@@ -115,7 +121,7 @@ fn hop_in(status: &Value, flow: &str) -> Option<wbs_plugin::path::Hop> {
             if let Some(number) = rest.strip_prefix(&format!("{kind}-")).and_then(|number_text| number_text.parse::<usize>().ok()).filter(|candidate| (1..=crate::STRIPS).contains(candidate)) {
                 let channel = &status["channels"][number - 1];
                 let inserts = [channel["filt"].as_bool().unwrap_or(false), channel["comp"].as_bool().unwrap_or(false)];
-                let feed = crate::insert_feed(number - 1, channel["flow"].as_str().unwrap_or(""), inserts, slot);
+                let feed = crate::insert_feed(number - 1, &strip_input(channel), inserts, slot);
                 let sensitivity = channel["sens_db"].as_f64().unwrap_or(0.0);
                 let what = crate::INSERT_NAME[slot];
                 return Some(Hop::new().flow(feed).step(format!(
@@ -248,15 +254,55 @@ fn sends(owner: &Value) -> Option<String> {
     (!live.is_empty()).then(|| live.join(", "))
 }
 
-/// Gives the flow that carries a strip after its inserts: the INSERT point return while a signal comes back through
-/// the ROUTER, else the COMPRESSOR or equaliser module, else its input.
+/// Gives the signal path of a `PRE EQ INSERT` send or a POST FADER INSERT send (`rest`: the flow ID after wbs-faders-).
+/// Why: these two points are only on a strip.
+fn point_hop(status: &Value, rest: &str) -> Option<wbs_plugin::path::Hop> {
+    let (before_equaliser, number_text) = rest.strip_prefix("preeqins-").map(|text| (true, text)).or_else(|| rest.strip_prefix("postins-").map(|text| (false, text)))?;
+    let number = number_text.parse::<usize>().ok().filter(|candidate| (1..=crate::STRIPS).contains(candidate))?;
+    let channel = &status["channels"][number - 1];
+    let (feed, words) = if before_equaliser {
+        (channel["flow"].as_str().unwrap_or("").to_string(), format!("PRE EQ INSERT send (after SENSITIVITY, before the EQ), back from the ROUTER's {}", crate::before_equaliser_return_flow(number - 1)))
+    } else {
+        (strip_before_fader(channel), format!("POST FADER INSERT send (after the fader, before the PAN and the assigns), back from the ROUTER's {}", crate::after_fader_return_flow(number - 1)))
+    };
+    let hop = wbs_plugin::path::Hop::new();
+    let hop = if feed.is_empty() { hop } else { hop.flow(feed) };
+    Some(hop.step(format!("M470F CH {number}: {words}")))
+}
+
+/// Tells if the INSERT point `key` of a strip is in and a signal comes back through the ROUTER.
+fn comes_back(channel: &Value, key: &str) -> bool {
+    on(&channel[key]) && !channel[format!("{key}_label").as_str()].as_str().unwrap_or("").is_empty()
+}
+
+/// Gives the number of a strip of the status, from 0.
+fn strip_index_of(channel: &Value) -> usize {
+    (channel["ch"].as_u64().unwrap_or(1) as usize).saturating_sub(1)
+}
+
+/// Gives the flow that feeds the equaliser of a strip: the `PRE EQ INSERT` return while a signal comes back, else its input.
+fn strip_input(channel: &Value) -> String {
+    if comes_back(channel, "ins_pre_eq") {
+        crate::before_equaliser_return_flow(strip_index_of(channel))
+    } else {
+        channel["flow"].as_str().unwrap_or("").to_string()
+    }
+}
+
+/// Gives the flow that reaches the fader of a strip: the INSERT point return while a signal comes back, else the
+/// COMPRESSOR or equaliser module, else what feeds the equaliser.
+fn strip_before_fader(channel: &Value) -> String {
+    let strip_index = strip_index_of(channel);
+    let inserts = [on(&channel["filt"]), on(&channel["comp"])];
+    if comes_back(channel, "ins") { crate::insert_return_flow(strip_index) } else { crate::after_inserts(strip_index, &strip_input(channel), inserts) }
+}
+
+/// Gives the flow that carries a strip to the buses: the POST FADER INSERT return while a signal comes back, else what
+/// reaches its fader.
 ///
 /// Why: the path walks on from there (the hops of the modules give the rest).
 fn strip_out(channel: &Value) -> String {
-    let strip_index = (channel["ch"].as_u64().unwrap_or(1) as usize).saturating_sub(1);
-    let inserts = [on(&channel["filt"]), on(&channel["comp"])];
-    let back = on(&channel["ins"]) && !channel["ins_label"].as_str().unwrap_or("").is_empty();
-    if back { crate::insert_return_flow(strip_index) } else { crate::after_inserts(strip_index, channel["flow"].as_str().unwrap_or(""), inserts) }
+    if comes_back(channel, "ins_post") { crate::after_fader_return_flow(strip_index_of(channel)) } else { strip_before_fader(channel) }
 }
 
 /// Gives the flows that feed sub-group `gi` (0-based) after its inserts. Empty: nothing feeds it (no flow patched,
@@ -315,6 +361,8 @@ pub fn params() -> Vec<wbs_plugin::params::Parameter> {
         parameters.push(Parameter::boolean(MODULE, format!("{path}/filt"), format!("{name} · EQ INSERT")).read(API_PATH, format!("/channels/{index}/filt")).write(API_PATH, channel_body("filt")));
         parameters.push(Parameter::boolean(MODULE, format!("{path}/comp"), format!("{name} · COMPRESSOR INSERT")).read(API_PATH, format!("/channels/{index}/comp")).write(API_PATH, channel_body("comp")));
         parameters.push(Parameter::boolean(MODULE, format!("{path}/ins"), format!("{name} · INSERT")).read(API_PATH, format!("/channels/{index}/ins")).write(API_PATH, channel_body("ins")));
+        parameters.push(Parameter::boolean(MODULE, format!("{path}/ins_pre_eq"), format!("{name} · PRE EQ INSERT")).read(API_PATH, format!("/channels/{index}/ins_pre_eq")).write(API_PATH, channel_body("ins_pre_eq")));
+        parameters.push(Parameter::boolean(MODULE, format!("{path}/ins_post"), format!("{name} · POST FADER INSERT")).read(API_PATH, format!("/channels/{index}/ins_post")).write(API_PATH, channel_body("ins_post")));
         parameters.push(Parameter::boolean(MODULE, format!("{path}/m1"), format!("{name} · MASTER 1")).read(API_PATH, format!("/channels/{index}/m1")).write(API_PATH, channel_body("m1")).on_air());
         parameters.push(Parameter::boolean(MODULE, format!("{path}/m2"), format!("{name} · MASTER 2")).read(API_PATH, format!("/channels/{index}/m2")).write(API_PATH, channel_body("m2")).on_air());
         parameters.push(Parameter::text(MODULE, format!("{path}/input"), format!("{name} · INPUT")).read(API_PATH, format!("/channels/{index}/flow")).write(API_PATH, channel_body("flow")).on_air());
@@ -388,6 +436,27 @@ mod tests {
             .map(|number| serde_json::json!({"group": number, "flow": "", "on": true, "level_db": 0.0, "m1": true, "m2": true, "filt": false, "comp": false, "ins": false, "ins_label": "", "aux": sends}))
             .collect();
         serde_json::json!({"channels": channels, "groups": groups, "aux_masters": vec![serde_json::json!({"level_db": 0.0, "on": true, "talk": false}); 8]})
+    }
+
+    /// Checks the path through the three INSERT points of a strip: each send names what feeds it, and the bus takes the
+    /// POST FADER INSERT return while a signal comes back.
+    #[test]
+    fn the_insert_points_are_on_the_path() {
+        use wbs_plugin::path::Input;
+        let mut status = rack();
+        status["channels"][0]["flow"] = "in-1".into();
+        status["channels"][0]["m1"] = true.into();
+        for (key, label) in [("ins_pre_eq", "ins_pre_eq_label"), ("ins", "ins_label"), ("ins_post", "ins_post_label")] {
+            status["channels"][0][key] = true.into();
+            status["channels"][0][label] = "BACK".into();
+        }
+        let feeds = |flow: &str| super::hop_in(&status, flow).unwrap().inputs;
+        assert_eq!(feeds("wbs-faders-preeqins-1"), [Input::Flow("in-1".into())]);
+        assert_eq!(feeds("wbs-faders-ins-1"), [Input::Flow(crate::before_equaliser_return_flow(0))]);
+        assert_eq!(feeds("wbs-faders-postins-1"), [Input::Flow(crate::insert_return_flow(0))]);
+        // Channel 1 reaches MASTER directly and through its sub-group: both take the return.
+        let master = feeds("wbs-faders-master");
+        assert!(!master.is_empty() && master.iter().all(|input| *input == Input::Flow(crate::after_fader_return_flow(0))), "{master:?}");
     }
 
     /// Gives the words of all the steps of a hop. Why: the tests look for names in them.

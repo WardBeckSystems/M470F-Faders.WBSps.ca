@@ -1,7 +1,7 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
 //! The tests of worker.rs, in their own file so that both stay readable.
 
-use super::{block_frames, ramp_rows, run_inserts, Input, Worker, COEFFICIENT_COUNT, INSERT_SLOTS, RATE, RUNNING_CLOCKS};
+use super::{block_frames, ramp_rows, run_inserts, Block, Input, Worker, COEFFICIENT_COUNT, INSERT_SLOTS, RATE, RUNNING_CLOCKS};
 use crate::clerk::{keep_name, FadersClerk, PLACES};
 use crate::own_process::alone;
 use crate::{rack, sensitivity_to_gain, REVISION};
@@ -130,14 +130,14 @@ fn an_insert_return_replaces_the_signal_sample_by_sample() {
     returns[0].reader = opened(&back);
     let returned = ramp_signal(FRAMES, -0.25);
     back.write_planar(std::slice::from_ref(&returned));
-    let sends = [Some(send.clone()), None, None];
+    let sends = [Some(send.clone()), None, None, None, None];
     let dry = vec![ramp_signal(FRAMES, 0.5), ramp_signal(FRAMES, 0.75)];
 
     let mut signal = dry.clone();
-    run_inserts([false, true, true], &sends, &mut returns, 0, Instant::now(), &mut signal);
+    run_inserts(&[0, 1, 2], [false, true, true, false, false], &sends, &mut returns, 0, Instant::now(), &mut signal);
     assert_eq!(signal, dry, "slot 0 is out, slots 1 and 2 have no send");
 
-    run_inserts([true, false, false], &sends, &mut returns, 0, Instant::now(), &mut signal);
+    run_inserts(&[0, 1, 2], [true, false, false, false, false], &sends, &mut returns, 0, Instant::now(), &mut signal);
     let expected: Vec<f64> = returned.iter().map(|sample| f64::from(*sample as f32)).collect();
     assert_eq!(signal, vec![expected.clone(), expected]);
     let sent = send.read_planar(0, FRAMES);
@@ -155,7 +155,7 @@ fn inserts_are_in_series_and_a_stopped_return_leaves_the_signal_dry() {
     }
     const FRAMES: usize = 480;
     let _alone = rack_in_use();
-    let sends = [Some(source_flow("wbs-faders-test-first-send", 1)), Some(source_flow("wbs-faders-test-second-send", 1)), None];
+    let sends = [Some(source_flow("wbs-faders-test-first-send", 1)), Some(source_flow("wbs-faders-test-second-send", 1)), None, None, None];
     let backs = [source_flow("wbs-faders-test-first-return", 1), source_flow("wbs-faders-test-second-return", 1)];
     let returned = [ramp_signal(FRAMES, -0.25), ramp_signal(FRAMES, -0.75)];
     for (back, samples) in backs.iter().zip(&returned) {
@@ -172,7 +172,7 @@ fn inserts_are_in_series_and_a_stopped_return_leaves_the_signal_dry() {
     let dry = vec![ramp_signal(FRAMES, 0.5)];
 
     let mut signal = dry.clone();
-    run_inserts([true, true, false], &sends, &mut open_returns(), 0, Instant::now(), &mut signal);
+    run_inserts(&[0, 1, 2], [true, true, false, false, false], &sends, &mut open_returns(), 0, Instant::now(), &mut signal);
     assert_eq!(signal, vec![as_read(&returned[1])], "the last slot gives the signal");
     let second_send = sends[1].as_ref().expect("the second slot has a send").read_planar(0, FRAMES);
     assert!(returned[0].iter().zip(&second_send[0]).all(|(sample, got)| *sample as f32 == *got), "the second send carries the first return");
@@ -181,8 +181,154 @@ fn inserts_are_in_series_and_a_stopped_return_leaves_the_signal_dry() {
     stopped[0].head = stopped[0].reader.as_ref().and_then(HeldReader::head);
     stopped[0].moved = Instant::now() - Duration::from_millis(301);
     let mut signal = dry.clone();
-    run_inserts([true, false, false], &sends, &mut stopped, 0, Instant::now(), &mut signal);
+    run_inserts(&[0, 1, 2], [true, false, false, false, false], &sends, &mut stopped, 0, Instant::now(), &mut signal);
     assert_eq!(signal, dry);
+}
+
+/// The frames of one block of the order tests.
+const ORDER_FRAMES: usize = 480;
+
+/// What one block of channel 1 gave: what went out on each send (by slot), the left side of MASTER and of AUXILIARY 1 and 2.
+struct Heard {
+    sent: [f64; INSERT_SLOTS],
+    master: f64,
+    before_fader_send: f64,
+    after_fader_send: f64,
+}
+
+/// Mixes one block of channel 1 with the five points switched as `switched`. The input is 0.5. `returns[slot]` is the
+/// steady value that comes back into that slot (None: nothing is routed there). The fader is at −6 decibels, AUXILIARY 1
+/// is PRE-FADER and AUXILIARY 2 post fader, both at 0 decibels.
+fn one_block(name: &str, switched: [bool; INSERT_SLOTS], returns: [Option<f32>; INSERT_SLOTS]) -> Heard {
+    *lock(rack()) = crate::Rack::new();
+    let source = source_flow(&format!("wbs-test-{name}-source"), 1);
+    source.write_planar(&[vec![0.5; ORDER_FRAMES]]);
+    let mut worker = Worker::new(RUNNING_CLOCKS, Opener::new(PLACES));
+    worker.inputs[0].reader = opened_from_start(&source);
+    let sends: [Arc<MxlFlow>; INSERT_SLOTS] = std::array::from_fn(|slot| source_flow(&format!("wbs-test-{name}-send-{slot}"), 1));
+    for (slot, value) in returns.iter().enumerate() {
+        let Some(value) = value else { continue };
+        let back = source_flow(&format!("wbs-test-{name}-return-{slot}"), 1);
+        back.write_planar(&[vec![f64::from(*value); ORDER_FRAMES]]);
+        worker.returns[slot].reader = opened_from_start(&back);
+    }
+    {
+        let mut state = lock(rack());
+        let strip = &mut state.strips[0];
+        strip.flow = source.flow_id.clone();
+        strip.level_decibels = -6.0;
+        strip.inserts = [switched[0], switched[1]];
+        (strip.point, strip.before_equaliser, strip.after_fader) = (switched[2], switched[3], switched[4]);
+        strip.auxiliary_sends[0] = crate::AuxiliarySend { level_decibels: 0.0, before_fader: true, on: true, pan: None, rear: 0.0 };
+        strip.auxiliary_sends[1] = crate::AuxiliarySend { level_decibels: 0.0, before_fader: false, on: true, pan: None, rear: 0.0 };
+        // The gains are where they go: no ramp in this block.
+        strip.coefficients = strip.coefficients();
+        state.sends[0] = std::array::from_fn(|slot| Some(sends[slot].clone()));
+    }
+    worker.inputs[0].take(ORDER_FRAMES);
+    worker.mix(Block { place: 0, frame_count: ORDER_FRAMES });
+    let last = |samples: &[f64]| samples[ORDER_FRAMES - 1];
+    let heard = Heard {
+        sent: std::array::from_fn(|slot| f64::from(sends[slot].read_planar(0, ORDER_FRAMES)[0][ORDER_FRAMES - 1])),
+        master: last(&worker.buses[0][0]),
+        before_fader_send: last(&worker.auxiliaries[0].channels()[0]),
+        after_fader_send: last(&worker.auxiliaries[1].channels()[0]),
+    };
+    *lock(rack()) = crate::Rack::new();
+    heard
+}
+
+/// Gives a reader of `flow` that reads what is in it from the first sample.
+fn opened_from_start(flow: &MxlFlow) -> Option<HeldReader> {
+    let mut reader = HeldReader::new(Reader::open(&flow.flow_id)?)?;
+    reader.keep(flow.write_head());
+    Some(reader)
+}
+
+fn assert_near(got: f64, expected: f64, what: &str) {
+    assert!((got - expected).abs() < 1e-6, "{what}: {got} not {expected}");
+}
+
+/// The order of the signal of a strip: `PRE EQ INSERT` → EQUALISER → COMPRESSOR → INSERT (before the fader) → fader →
+/// POST FADER INSERT → PAN and the assigns. Each return is its own value, so each send shows what came before it.
+#[test]
+fn the_three_insert_points_stand_in_the_order_of_the_signal() {
+    if alone(module_path!(), "the_three_insert_points_stand_in_the_order_of_the_signal", &[]) {
+        return;
+    }
+    let _alone = rack_in_use();
+    let fader = crate::fader_gain(-6.0);
+    let (pan_left, _) = crate::pan_law(0.0);
+    let heard = one_block("order", [true; INSERT_SLOTS], [Some(0.2), Some(0.3), Some(0.4), Some(0.1), Some(0.25)]);
+    assert_near(heard.sent[3], 0.5, "the PRE EQ INSERT takes the input");
+    assert_near(heard.sent[0], f64::from(0.1f32), "the EQUALISER takes what comes back from the PRE EQ INSERT");
+    assert_near(heard.sent[1], f64::from(0.2f32), "the COMPRESSOR takes the EQUALISER");
+    assert_near(heard.sent[2], f64::from(0.3f32), "the INSERT before the fader takes the COMPRESSOR");
+    assert_near(heard.sent[4], f64::from(0.4f32) * fader, "the POST FADER INSERT takes the signal after the fader");
+    assert_near(heard.master, f64::from(0.25f32) * pan_left, "MASTER takes what comes back after the fader, with no second fader");
+    assert_near(heard.before_fader_send, f64::from(0.4f32) * pan_left, "a PRE-FADER send takes the signal after the INSERT before the fader");
+    assert_near(heard.after_fader_send, f64::from(0.25f32) * pan_left, "a post-fader send takes what comes back after the fader");
+}
+
+/// A point that is out, or in with nothing routed to it, leaves every output as it was.
+#[test]
+fn an_empty_or_off_insert_point_passes_the_signal_unchanged() {
+    if alone(module_path!(), "an_empty_or_off_insert_point_passes_the_signal_unchanged", &[]) {
+        return;
+    }
+    let _alone = rack_in_use();
+    let fader = crate::fader_gain(-6.0);
+    let (pan_left, _) = crate::pan_law(0.0);
+    let off = one_block("off", [false; INSERT_SLOTS], [None; INSERT_SLOTS]);
+    let empty = one_block("empty", [true; INSERT_SLOTS], [None; INSERT_SLOTS]);
+    // Switched out, a return that runs is not heard.
+    let out = one_block("out", [false; INSERT_SLOTS], [Some(0.9); INSERT_SLOTS]);
+    for (heard, what) in [(&off, "off"), (&empty, "in and empty"), (&out, "out")] {
+        assert_near(heard.master, 0.5 * fader * pan_left, what);
+        assert_near(heard.before_fader_send, 0.5 * pan_left, what);
+        assert_near(heard.after_fader_send, 0.5 * fader * pan_left, what);
+    }
+}
+
+/// The POST FADER INSERT moves the fader from the coefficients into the signal and back. Neither move may be heard, and
+/// a ramp of the fader with nothing routed there sounds as it does with the point out.
+#[test]
+fn the_post_fader_point_goes_in_and_out_without_a_step() {
+    if alone(module_path!(), "the_post_fader_point_goes_in_and_out_without_a_step", &[]) {
+        return;
+    }
+    let _alone = rack_in_use();
+    *lock(rack()) = crate::Rack::new();
+    let source = source_flow("wbs-test-step-source", 1);
+    let mut worker = Worker::new(RUNNING_CLOCKS, Opener::new(PLACES));
+    worker.inputs[0].reader = opened_from_start(&source);
+    {
+        let mut state = lock(rack());
+        let strip = &mut state.strips[0];
+        strip.flow = source.flow_id.clone();
+        strip.level_decibels = -6.0;
+        strip.coefficients = strip.coefficients();
+    }
+    let mut block = |after_fader: bool| -> Vec<f64> {
+        lock(rack()).strips[0].after_fader = after_fader;
+        source.write_planar(&[vec![0.5; ORDER_FRAMES]]);
+        worker.inputs[0].take(ORDER_FRAMES);
+        worker.mix(Block { place: 0, frame_count: ORDER_FRAMES });
+        worker.buses[0][0].clone()
+    };
+    let settled = 0.5 * crate::fader_gain(-6.0) * crate::pan_law(0.0).0;
+    for after_fader in [false, true, true, false] {
+        for (frame_index, sample) in block(after_fader).iter().enumerate() {
+            assert_near(*sample, settled, &format!("point {after_fader}, frame {frame_index}"));
+        }
+    }
+    // A fader move with the point in ends where it ends with the point out, and moves in small steps.
+    block(true);
+    lock(rack()).strips[0].level_decibels = 0.0;
+    let moved = block(true);
+    assert!(moved.windows(2).all(|pair| pair[1] >= pair[0] && pair[1] - pair[0] < 0.001), "a smooth ramp");
+    assert_near(moved[ORDER_FRAMES - 1], 0.5 * crate::pan_law(0.0).0 * (1.0 - (1.0 - crate::fader_gain(-6.0)) * (1.0 - worker.step).powi(ORDER_FRAMES as i32)), "the end of the ramp");
+    *lock(rack()) = crate::Rack::new();
 }
 
 /// Replays the auxiliary input as it was measured on the live Tap (Tap #62): blocks each 20 milliseconds, then each 60 milliseconds, the

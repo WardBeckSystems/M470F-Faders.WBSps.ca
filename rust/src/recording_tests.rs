@@ -112,6 +112,11 @@ impl Console {
         }
     }
 
+    /// Adds a mono source `name`, as a writer of an insert return does.
+    pub(super) fn add_source(&mut self, name: &str) {
+        self.sources.push(Noise::new(name, 1, 0.3));
+    }
+
     /// Changes the inserts, the summing outputs and the inputs: inserts out, a summing output let go, another flow, a
     /// flow that is not there, a sub-group with none.
     pub(super) fn change(&self) {

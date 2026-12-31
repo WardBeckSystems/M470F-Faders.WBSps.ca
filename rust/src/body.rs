@@ -71,6 +71,14 @@ pub struct ChannelSet {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[serde(rename = "ins")]
     pub insert: Option<bool>,
+    /// The `PRE EQ INSERT` point in or out.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(rename = "ins_pre_eq")]
+    pub before_equaliser_insert: Option<bool>,
+    /// The POST FADER INSERT point in or out.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(rename = "ins_post")]
+    pub after_fader_insert: Option<bool>,
     /// Channel ON.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub on: Option<bool>,
@@ -352,6 +360,8 @@ pub fn parse(body: &Map<String, Value>) -> Result<FadersPost, String> {
         equaliser: switch(body, INSERTS[0]),
         compressor: switch(body, INSERTS[1]),
         insert: switch(body, "ins"),
+        before_equaliser_insert: switch(body, "ins_pre_eq"),
+        after_fader_insert: switch(body, "ins_post"),
         on: switch(body, "on"),
         solo: switch(body, "solo"),
         master_1: switch(body, "m1"),

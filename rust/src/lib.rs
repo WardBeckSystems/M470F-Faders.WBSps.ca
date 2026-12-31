@@ -59,6 +59,14 @@
 //! input section, this is the way"; its first channel). When nothing is routed there, there is no return flow: only
 //! the send, and the signal stays dry. When it is out, there is no send.
 //!
+//! A strip (not a sub-group) has two more INSERT points, wired in the same way (user, 2026-12-31: "an insert before and
+//! after the EQUALISER on the channel", and one after the fader). The signal of a strip, in order:
+//! SENSITIVITY → `PRE EQ INSERT` (`ins_pre_eq`, wbs-faders-preeqins-<n>, back from wbs-router-ins-preeq-ch-<n>) → EQUALISER →
+//! COMPRESSOR → INSERT (`ins`, the point before the fader) → fader, CHANNEL ON and GCA → POST FADER INSERT (`ins_post`,
+//! wbs-faders-postins-<n>, back from wbs-router-ins-post-ch-<n>) → PAN, MASTER and SUB.
+//! PRE-FADER auxiliary sends take the signal after the INSERT point before the fader. Post-fader auxiliary sends, MASTER,
+//! SUB and the meter take what comes back from the POST FADER INSERT.
+//!
 //! SOLO (of the M470A) is solo in place. While a strip is soloed, MASTER and SUB carry only the soloed strips. The AUXILIARY
 //! sends do not change (PRE-FADER and POST as before).
 //!
@@ -123,7 +131,9 @@
 //!   puts a strip on a GCA
 //! - … `gcas: [{gca, level_db, on, strips: [ch]}] ×8`; each channel has `gca`: 0 (none) … 8
 //!
-//! `ins_ret` is fixed. The ROUTER patches it: POST /api/router {ins_ch | ins_sg: n, inputs: [flow]}.
+//! `ins_ret` is fixed. The ROUTER patches it: POST /api/router {ins_ch | ins_sg | ins_pre_eq | ins_post: n, inputs: [flow]}.
+//! Each channel also has `ins_pre_eq`, `ins_pre_eq_send`, `ins_pre_eq_ret`, `ins_pre_eq_label` and the same four for
+//! `ins_post`; POST takes `{ch, ins_pre_eq?, ins_post?}`.
 //!
 //! The Tap keeps the settings in faders.json beside the log.
 
@@ -143,7 +153,7 @@ mod api_tests;
 mod own_process;
 pub mod body;
 pub use mix::{apply, auxiliary_gain, fader_gain, fold, pan_law, send_live, sensitivity_to_gain};
-pub use names::{after_inserts, group_insert_return_flow, group_insert_send_flow, group_insert_module, group_send_flow, insert_return_flow, insert_send_flow, insert_feed, insert_module, rack_out, send_flow};
+pub use names::{after_fader_return_flow, after_fader_send_flow, before_equaliser_return_flow, before_equaliser_send_flow, after_inserts, group_insert_return_flow, group_insert_send_flow, group_insert_module, group_send_flow, insert_return_flow, insert_send_flow, insert_feed, insert_module, rack_out, send_flow};
 pub use plugin::plug;
 
 use body::{ChannelSet, FadersPost, GroupSet};
@@ -180,10 +190,23 @@ pub const AUXILIARIES: usize = 8;
 pub const SENSITIVITY_RANGE: [f64; 2] = [-20.0, 20.0];
 /// The keys of the two inserts, in the order of the signal. Why: the API, the send names and the signal path use them.
 pub const INSERTS: [&str; 2] = ["filt", "comp"];
-/// The names of the inserts, then of the INSERT point (slot 2 of the sends and the returns). Why: labels and logs.
-const INSERT_NAME: [&str; 3] = ["EQ", "COMPRESSOR", "INSERT"];
-/// The number of sends and returns of each strip and each group: EQUALISER, COMPRESSOR, the INSERT point.
-const INSERT_SLOTS: usize = 3;
+/// The names of the sends and returns, by slot. "INSERT" is the point before the fader (its name from when it was the only
+/// one). Why: labels and logs.
+const INSERT_NAME: [&str; INSERT_SLOTS] = ["EQ", "COMPRESSOR", "INSERT", "PRE EQ INSERT", "POST FADER INSERT"];
+/// The number of sends and returns of each strip and each group: EQUALISER, COMPRESSOR, then the INSERT points before the
+/// fader, before the EQUALISER and after the fader. The number of a slot is not its place in the signal (`BEFORE_FADER_ORDER`).
+const INSERT_SLOTS: usize = 5;
+/// The slot of the INSERT point before the fader (after the EQUALISER and the COMPRESSOR). The slots from here on are
+/// INSERT points: no rack module, a ROUTER return.
+const BEFORE_FADER_SLOT: usize = 2;
+/// The first slot that is an INSERT point.
+const FIRST_ROUTER_POINT: usize = BEFORE_FADER_SLOT;
+/// The slot of the `PRE EQ INSERT` point of a strip.
+const BEFORE_EQUALISER_SLOT: usize = 3;
+/// The slot of the POST FADER INSERT point of a strip.
+const AFTER_FADER_SLOT: usize = 4;
+/// The slots before the fader, in the order of the signal: `PRE EQ INSERT` → EQUALISER → COMPRESSOR → INSERT.
+const BEFORE_FADER_ORDER: [usize; 4] = [BEFORE_EQUALISER_SLOT, 0, 1, BEFORE_FADER_SLOT];
 
 /// The sample rate of the rack, hertz.
 const RATE: u32 = 48000;
@@ -276,6 +299,17 @@ pub struct Strip {
     pub point: bool,
     /// The label of the return while a signal comes back ("" if not).
     pub insert_label: String,
+    /// The `PRE EQ INSERT` point is in (after SENSITIVITY, before the EQUALISER).
+    pub before_equaliser: bool,
+    /// The label of its return while a signal comes back ("" if not).
+    pub before_equaliser_label: String,
+    /// The POST FADER INSERT point is in (after the fader and CHANNEL ON, before the PAN and the assigns).
+    pub after_fader: bool,
+    /// The label of its return while a signal comes back ("" if not).
+    pub after_fader_label: String,
+    /// While the POST FADER INSERT is in: the fader gain now (ramped), put on the signal before the send. None while it
+    /// is out: then the fader is part of `coefficients`.
+    after_fader_gain: Option<f64>,
     /// The fader, decibels (`FADER_RANGE`; 0 is unity, the bottom is off).
     pub level_decibels: f64,
     /// PAN: −1 left … +1 right.
@@ -326,6 +360,11 @@ impl Strip {
             inserts: [true, false],
             point: false,
             insert_label: String::new(),
+            before_equaliser: false,
+            before_equaliser_label: String::new(),
+            after_fader: false,
+            after_fader_label: String::new(),
+            after_fader_gain: None,
             level_decibels: 0.0,
             pan: 0.0,
             push: 0.0,
@@ -364,7 +403,11 @@ impl Strip {
     /// The same as `coefficients_with`, with the gain `amplifier_gain` of the strip's GCA master on the fader: MASTER, SUB and the
     /// post-fader sends follow it; the pre-fader sends do not (as a VCA (Voltage Controlled Amplifier)). Why: the worker mixes with it.
     pub fn coefficients_with_amplifier(&self, any_solo: bool, amplifier_gain: f64) -> [f64; COEFFICIENT_COUNT] {
-        let post_fader_gain = self.post() * amplifier_gain;
+        self.coefficients_after_fader(any_solo, self.post() * amplifier_gain)
+    }
+    /// Gives the coefficients with `post_fader_gain` for what is after the fader. Why: with the POST FADER INSERT in,
+    /// the fader is already on the signal that comes back, so the worker asks with 1.
+    fn coefficients_after_fader(&self, any_solo: bool, post_fader_gain: f64) -> [f64; COEFFICIENT_COUNT] {
         let bus = if any_solo && !self.solo { 0.0 } else { post_fader_gain };
         let (gain_left, gain_right) = pan_law(self.pan);
         let mut coefficients = [0.0; COEFFICIENT_COUNT];
@@ -378,6 +421,10 @@ impl Strip {
             coefficients[FIRST_AUXILIARY_COEFFICIENT + auxiliary_index] = if send.live() { auxiliary_gain(send.level_decibels) * send_point_gain } else { 0.0 };
         }
         coefficients
+    }
+    /// Tells which of its sends and returns are switched in, by slot. Why: the wiring and the worker ask it.
+    fn switches(&self) -> [bool; INSERT_SLOTS] {
+        [self.inserts[0], self.inserts[1], self.point, self.before_equaliser, self.after_fader]
     }
 }
 
@@ -571,6 +618,8 @@ fn reply(state: &Rack) -> types::Faders {
             types::FaderChannel {
                 channel: strip_index + 1, stereo: strip.stereo, flow: strip.flow.clone(), label: strip.label.clone(), sensitivity_decibels: strip.sensitivity_decibels, equaliser: strip.inserts[0], compressor: strip.inserts[1],
                 equaliser_module: insert_module(strip_index, 0), compressor_module: insert_module(strip_index, 1), insert: strip.point, insert_send: insert_send_flow(strip_index), insert_return: insert_return_flow(strip_index), insert_label: strip.insert_label.clone(),
+                before_equaliser_insert: strip.before_equaliser, before_equaliser_send: before_equaliser_send_flow(strip_index), before_equaliser_return: before_equaliser_return_flow(strip_index), before_equaliser_label: strip.before_equaliser_label.clone(),
+                after_fader_insert: strip.after_fader, after_fader_send: after_fader_send_flow(strip_index), after_fader_return: after_fader_return_flow(strip_index), after_fader_label: strip.after_fader_label.clone(),
                 level_decibels: strip.level_decibels, pan: strip.pan, push: strip.push, pull: strip.pull, on: strip.on, solo: strip.solo, master_1: strip.master_1, master_2: strip.master_2, subs: strip.subs.to_vec(), gca: strip.group_control_amplifier, auxiliary_sends: auxiliary_replies(&strip.auxiliary_sends), dbfs: levels,
             }
         })
@@ -629,8 +678,10 @@ fn devices_of(state: &Rack) -> Vec<wbs_plugin::Device> {
             reads.push(strip.flow.clone());
             reads.extend((0..2).filter(|insert_index| strip.inserts[*insert_index]).map(|insert_index| rack_out(&insert_module(strip_index, insert_index))));
         }
-        if strip.point {
-            reads.push(insert_return_flow(strip_index));
+        for (switched, slot) in [(strip.before_equaliser, BEFORE_EQUALISER_SLOT), (strip.point, BEFORE_FADER_SLOT), (strip.after_fader, AFTER_FADER_SLOT)] {
+            if switched {
+                reads.push(Slot::Strip(strip_index).return_flow(slot));
+            }
         }
         let id = format!("ch{}", strip_index + 1);
         listed.push(Device {
@@ -640,7 +691,7 @@ fn devices_of(state: &Rack) -> Vec<wbs_plugin::Device> {
             writes: sends(strip_index),
             reads,
             endpoints: endpoints_for(&id),
-            extra: json!({"level_db": strip.level_decibels, "pan": strip.pan, "solo": strip.solo, "m1": strip.master_1, "m2": strip.master_2, "subs": strip.subs, "filt": strip.inserts[0], "comp": strip.inserts[1], "ins": strip.point}),
+            extra: json!({"level_db": strip.level_decibels, "pan": strip.pan, "solo": strip.solo, "m1": strip.master_1, "m2": strip.master_2, "subs": strip.subs, "filt": strip.inserts[0], "comp": strip.inserts[1], "ins": strip.point, "ins_pre_eq": strip.before_equaliser, "ins_post": strip.after_fader}),
             id,
         });
     }
@@ -734,7 +785,7 @@ fn own_out(flow: &str) -> bool {
     OUTPUTS.iter().any(|output| output.0 == flow)
         || (0..SUMMING_OUTPUTS).any(|output_index| summing_output(output_index).0 == flow)
         || (0..STRIPS).any(|strip_index| (0..INSERT_SLOTS).any(|slot| Slot::Strip(strip_index).send(slot) == flow))
-        || (0..GROUPS).any(|group_index| (0..INSERT_SLOTS).any(|slot| Slot::Group(group_index).send(slot) == flow))
+        || (0..GROUPS).any(|group_index| (0..INSERT_SLOTS).any(|slot| !flow.is_empty() && Slot::Group(group_index).send(slot) == flow))
 }
 
 /// Applies a change to one send `send` (AUXILIARY n of a strip or a sub-group). Why: both have the same four sends.
@@ -817,7 +868,7 @@ fn post_group(body: GroupSet) {
 /// Why: `post` sends each `ChSet` here.
 fn post_strip(body: ChannelSet) {
     let strip_index = body.channel - 1;
-    let inserts = [body.equaliser, body.compressor, body.insert];
+    let inserts = [body.equaliser, body.compressor, body.insert, body.before_equaliser_insert, body.after_fader_insert];
     let mut state = lock(rack());
     let was: [bool; INSERT_SLOTS] = std::array::from_fn(|insert_index| Slot::Strip(strip_index).wired(&state, insert_index));
     let rewire = body.stereo.is_some_and(|stereo| stereo != state.strips[strip_index].stereo);
@@ -846,15 +897,22 @@ fn post_strip(body: ChannelSet) {
     let mut switched = false;
     for (insert_index, switch) in inserts.iter().enumerate() {
         if let Some(on) = *switch {
-            let current = if insert_index < 2 { &mut strip.inserts[insert_index] } else { &mut strip.point };
+            let current = match insert_index {
+                BEFORE_FADER_SLOT => &mut strip.point,
+                BEFORE_EQUALISER_SLOT => &mut strip.before_equaliser,
+                AFTER_FADER_SLOT => &mut strip.after_fader,
+                _ => &mut strip.inserts[insert_index],
+            };
             if *current != on {
                 *current = on;
                 switched = true;
             }
         }
     }
-    if inserts[2] == Some(false) {
-        strip.insert_label.clear();
+    for (switch, label) in [(body.insert, &mut strip.insert_label), (body.before_equaliser_insert, &mut strip.before_equaliser_label), (body.after_fader_insert, &mut strip.after_fader_label)] {
+        if switch == Some(false) {
+            label.clear();
+        }
     }
     if switched {
         REVISION.fetch_add(1, Ordering::AcqRel);

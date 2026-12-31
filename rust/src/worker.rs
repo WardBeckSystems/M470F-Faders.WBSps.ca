@@ -13,7 +13,7 @@ use crate::auxiliary::{add_send, as_surround, mono_fold, send_matrix, SendMatrix
 use crate::clerk::{summing_outputs_are_right, FadersClerk, FIRST_RETURN, FIRST_TALK, INPUTS, PLACES, RETURNS, TALKS};
 use crate::inserts::Slot;
 use crate::mix::fold_frame;
-use crate::{apply, auxiliary_widths, rack, sensitivity_to_gain, AuxiliarySend, Rack, AUXILIARIES, COEFFICIENT_COUNT, FIRST_AUXILIARY_COEFFICIENT, INSERT_SLOTS, OUTPUTS, RAMP_SECONDS, RATE, REVISION, STRIPS, SUBS, TALK};
+use crate::{apply, auxiliary_widths, rack, sensitivity_to_gain, AuxiliarySend, Rack, Strip, AFTER_FADER_SLOT, AUXILIARIES, BEFORE_FADER_ORDER, BEFORE_FADER_SLOT, COEFFICIENT_COUNT, FIRST_AUXILIARY_COEFFICIENT, INSERT_SLOTS, OUTPUTS, RAMP_SECONDS, RATE, REVISION, STRIPS, SUBS, TALK};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -163,15 +163,31 @@ struct Workspace {
     surround: Buffers<f64>,
     /// The send gain of each frame.
     levels: Vec<f64>,
+    /// The strip after its fader, on its way through the POST FADER INSERT.
+    faded: Buffers<f64>,
     /// One silent channel of the block.
     silence: Buffers<f32>,
 }
 
+/// The auxiliary sends of one strip or sub-group, for one source of its signal.
+struct Sends<'a> {
+    sends: &'a [AuxiliarySend; AUXILIARIES],
+    /// Only the sends with this PRE-FADER setting (None: all of them).
+    tap: Option<bool>,
+    /// Where each send sits now.
+    places: &'a mut [(f64, f64); AUXILIARIES],
+    /// The PAN that a send without its own follows.
+    pan: f64,
+}
+
 /// Adds one source into each AUXILIARY bus that it sends to. `rows` are the ramped coefficients of the block (their
-/// auxiliary entries are the send gains), `places` where each send sits now, `strip_pan` the PAN that a send follows.
-/// `levels` is a buffer.
-fn send_to_auxiliaries(source: &[Vec<f64>], sends: &[AuxiliarySend; AUXILIARIES], places: &mut [(f64, f64); AUXILIARIES], strip_pan: f64, rows: &[[f64; COEFFICIENT_COUNT]], levels: &mut Vec<f64>, buses: &mut [AuxiliaryBus]) {
+/// auxiliary entries are the send gains). `levels` is a buffer.
+fn send_to_auxiliaries(source: &[Vec<f64>], from_strip: Sends, rows: &[[f64; COEFFICIENT_COUNT]], levels: &mut Vec<f64>, buses: &mut [AuxiliaryBus]) {
+    let Sends { sends, tap, places, pan: strip_pan } = from_strip;
     for (auxiliary_index, (send, bus)) in sends.iter().zip(buses).enumerate() {
+        if tap.is_some_and(|before_fader| before_fader != send.before_fader) {
+            continue;
+        }
         let target = (send.pan.unwrap_or(strip_pan), send.rear);
         let before = std::mem::replace(&mut places[auxiliary_index], target);
         levels.clear();
@@ -200,7 +216,7 @@ struct Worker {
     clocks: Clocks,
     seen_revision: Seen,
     inputs: Vec<Input>,
-    /// The returns of the inserts (equaliser, COMPRESSOR, INSERT): `INSERT_SLOTS` in a row for each strip, then for each
+    /// The returns of the inserts (equaliser, COMPRESSOR, the INSERT points): `INSERT_SLOTS` in a row for each strip, then for each
     /// sub-group, so the return of slot `slot` of strip `strip` is at strip * INSERT_SLOTS + slot, and that of sub-group
     /// `group` at (STRIPS + group) * INSERT_SLOTS + slot. No flow is wanted while the insert is out.
     returns: Vec<Input>,
@@ -250,7 +266,7 @@ impl Worker {
             transmitters: ensure_outputs(),
             buses: std::array::from_fn(|bus_index| (0..OUTPUTS[bus_index].2).map(|_| samples()).collect()),
             auxiliaries: (0..AUXILIARIES).map(|_| AuxiliaryBus { buffers: Buffers::new(WIDEST), width: 2 }).collect(),
-            workspace: Workspace { rows: Vec::with_capacity(MAXIMUM_BLOCK), signal: Buffers::new(2), surround: Buffers::new(WIDEST), levels: samples(), silence: Buffers::new(1) },
+            workspace: Workspace { rows: Vec::with_capacity(MAXIMUM_BLOCK), signal: Buffers::new(2), surround: Buffers::new(WIDEST), levels: samples(), faded: Buffers::new(2), silence: Buffers::new(1) },
             talk: inputs(TALKS),
             pace: Pace::new(now, Duration::from_millis(2), MIXER_REST),
         }
@@ -391,32 +407,37 @@ impl Worker {
         for (strip_index, input) in inputs.iter().take(STRIPS).enumerate() {
             let (strip, input) = (&mut strips[strip_index], input.block_or(workspace.silence.first(1)));
             let amplifier_gain = crate::group_control_amplifier_gain(gcas, strip);
-            let targets = strip.coefficients_with_amplifier(any_solo, amplifier_gain);
+            let targets = set_fader_place(strip, any_solo, amplifier_gain);
             if input.is_empty() {
                 // No flow is assigned (or no audio comes): no DSP (Digital Signal Processing). The gains go to their targets for the next audio.
                 strip.coefficients = targets;
+                strip.after_fader_gain = strip.after_fader.then(|| strip.post() * amplifier_gain);
                 strip.peak.clear();
                 continue;
             }
             ramp_rows(&mut strip.coefficients, &targets, *step, frame_count, &mut workspace.rows);
-            // SENSITIVITY (ramped across the block), at the width of the strip.
-            let (gain_before, gain_after) = (strip.sensitivity_gain, sensitivity_to_gain(strip.sensitivity_decibels));
-            strip.sensitivity_gain = gain_after;
             let width = if strip.stereo { 2 } else { 1 };
             let signal = workspace.signal.silent(width, frame_count);
-            for (channel_index, channel) in signal.iter_mut().enumerate() {
-                let source_channel = input.get(channel_index).unwrap_or(&input[0]);
-                for (frame_index, (trimmed, sample)) in channel.iter_mut().zip(source_channel).enumerate() {
-                    *trimmed = f64::from(*sample) * (gain_before + (gain_after - gain_before) * (frame_index + 1) as f64 / frame_count as f64);
-                }
-            }
-            let switched = [strip.inserts[0], strip.inserts[1], strip.point];
+            trim(strip, input, signal);
+            let switched = strip.switches();
             let returns = &mut returns[strip_index * INSERT_SLOTS..][..INSERT_SLOTS];
-            run_inserts(switched, &sends[strip_index], returns, block.place, now, signal);
+            run_inserts(&BEFORE_FADER_ORDER, switched, &sends[strip_index], returns, block.place, now, signal);
             let post_gain = strip.post() * amplifier_gain;
-            held_peaks(&mut strip.peak, signal, post_gain);
-            apply(&signal[0], &signal[width - 1], &workspace.rows, buses);
-            send_to_auxiliaries(signal, &strip.auxiliary_sends, &mut strip.auxiliary_places, strip.pan, &workspace.rows, &mut workspace.levels, auxiliaries);
+            let Some(mut fader_gain_now) = strip.after_fader_gain else {
+                held_peaks(&mut strip.peak, signal, post_gain);
+                apply(&signal[0], &signal[width - 1], &workspace.rows, buses);
+                send_to_auxiliaries(signal, Sends { sends: &strip.auxiliary_sends, tap: None, places: &mut strip.auxiliary_places, pan: strip.pan }, &workspace.rows, &mut workspace.levels, auxiliaries);
+                continue;
+            };
+            // The POST FADER INSERT: the PRE-FADER sends take the signal from before the fader, all else what comes back.
+            send_to_auxiliaries(signal, Sends { sends: &strip.auxiliary_sends, tap: Some(true), places: &mut strip.auxiliary_places, pan: strip.pan }, &workspace.rows, &mut workspace.levels, auxiliaries);
+            let faded = workspace.faded.silent(width, frame_count);
+            apply_fader(signal, &mut fader_gain_now, post_gain, *step, faded);
+            strip.after_fader_gain = Some(fader_gain_now);
+            run_inserts(&[AFTER_FADER_SLOT], switched, &sends[strip_index], returns, block.place, now, faded);
+            held_peaks(&mut strip.peak, faded, 1.0);
+            apply(&faded[0], &faded[width - 1], &workspace.rows, buses);
+            send_to_auxiliaries(faded, Sends { sends: &strip.auxiliary_sends, tap: Some(false), places: &mut strip.auxiliary_places, pan: strip.pan }, &workspace.rows, &mut workspace.levels, auxiliaries);
         }
     }
 
@@ -428,7 +449,7 @@ impl Worker {
         let Rack { groups, sends, .. } = state;
         let now = (self.clocks.now)();
         let Worker { inputs, returns, buses, auxiliaries, workspace, step, .. } = self;
-        let Workspace { rows, signal, surround, levels, silence } = workspace;
+        let Workspace { rows, signal, surround, levels, silence, .. } = workspace;
         for (group_index, (group, input)) in groups.iter_mut().zip(&inputs[STRIPS..]).enumerate() {
             let input = input.block_or(silence.first(1));
             let targets = group.coefficients();
@@ -460,9 +481,9 @@ impl Worker {
             // Its inserts, on the folded stereo before its level.
             let stereo_signal = signal.silent(2, frame_count);
             fold_with_sub(input, sub, stereo_signal);
-            let switched = [group.inserts[0], group.inserts[1], group.point];
+            let switched = [group.inserts[0], group.inserts[1], group.point, false, false];
             let returns = &mut returns[(STRIPS + group_index) * INSERT_SLOTS..][..INSERT_SLOTS];
-            run_inserts(switched, &sends[STRIPS + group_index], returns, block.place, now, stereo_signal);
+            run_inserts(&[0, 1, BEFORE_FADER_SLOT], switched, &sends[STRIPS + group_index], returns, block.place, now, stereo_signal);
             if loud64(stereo_signal) || loud64(surround) {
                 if is_settled {
                     rows.clear();
@@ -475,7 +496,7 @@ impl Worker {
                     2 => stereo_signal,
                     _ => surround,
                 };
-                send_to_auxiliaries(source, &group.auxiliary_sends, &mut group.auxiliary_places, 0.0, rows, levels, auxiliaries);
+                send_to_auxiliaries(source, Sends { sends: &group.auxiliary_sends, tap: None, places: &mut group.auxiliary_places, pan: 0.0 }, rows, levels, auxiliaries);
             }
         }
     }
@@ -581,11 +602,51 @@ fn fold_with_sub(input: &[Vec<f32>], sub: &[f64], stereo: &mut [Vec<f64>]) {
     }
 }
 
-/// The inserts of a strip or a sub-group: Equaliser, then COMPRESSOR, then the INSERT point. The signal goes out on the
-/// send and comes back from the module or the ROUTER return, at the same width. It stays dry if the module does not run
+/// Gives the coefficient targets of a strip, and moves the fader when its POST FADER INSERT went in or out: into the
+/// signal (`after_fader_gain`) or back into the coefficients.
+///
+/// Why: both places give the same product, so the gains snap over at once; a ramp between them would put the fader on
+/// the signal twice for its 10 milliseconds.
+fn set_fader_place(strip: &mut Strip, any_solo: bool, amplifier_gain: f64) -> [f64; COEFFICIENT_COUNT] {
+    let post_gain = strip.post() * amplifier_gain;
+    let targets = strip.coefficients_after_fader(any_solo, if strip.after_fader { 1.0 } else { post_gain });
+    if strip.after_fader != strip.after_fader_gain.is_some() {
+        strip.coefficients = targets;
+        strip.after_fader_gain = strip.after_fader.then_some(post_gain);
+    }
+    targets
+}
+
+/// Writes the input of a strip into `signal` with its SENSITIVITY, ramped across the block, at the width of the strip.
+fn trim(strip: &mut Strip, input: &[Vec<f32>], signal: &mut [Vec<f64>]) {
+    let (gain_before, gain_after) = (strip.sensitivity_gain, sensitivity_to_gain(strip.sensitivity_decibels));
+    strip.sensitivity_gain = gain_after;
+    for (channel_index, channel) in signal.iter_mut().enumerate() {
+        let source_channel = input.get(channel_index).unwrap_or(&input[0]);
+        let frame_count = channel.len();
+        for (frame_index, (trimmed, sample)) in channel.iter_mut().zip(source_channel).enumerate() {
+            *trimmed = f64::from(*sample) * (gain_before + (gain_after - gain_before) * (frame_index + 1) as f64 / frame_count as f64);
+        }
+    }
+}
+
+/// Writes `signal` after the fader into `faded`. `gain` ramps to `target`, one step each frame, the same for each channel.
+fn apply_fader(signal: &[Vec<f64>], gain: &mut f64, target: f64, step: f64, faded: &mut [Vec<f64>]) {
+    let start = *gain;
+    for (channel, faded_channel) in signal.iter().zip(faded) {
+        *gain = start;
+        for (sample, faded_sample) in channel.iter().zip(faded_channel) {
+            *gain += (target - *gain) * step;
+            *faded_sample = sample * *gain;
+        }
+    }
+}
+
+/// Runs the slots of `order`, one after the other, on a strip or a sub-group. The signal goes out on the send and comes
+/// back from the module or the ROUTER return, at the same width. It stays dry if the slot is out, the module does not run
 /// or nothing is routed there.
-fn run_inserts(switched: [bool; INSERT_SLOTS], sends: &[Option<Arc<MxlFlow>>; INSERT_SLOTS], returns: &mut [Input], place: u64, now: Instant, signal: &mut [Vec<f64>]) {
-    for slot in 0..INSERT_SLOTS {
+fn run_inserts(order: &[usize], switched: [bool; INSERT_SLOTS], sends: &[Option<Arc<MxlFlow>>; INSERT_SLOTS], returns: &mut [Input], place: u64, now: Instant, signal: &mut [Vec<f64>]) {
+    for &slot in order {
         if !switched[slot] {
             continue;
         }

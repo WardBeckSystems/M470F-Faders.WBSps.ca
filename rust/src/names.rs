@@ -43,6 +43,22 @@ pub fn group_insert_module(group_index: usize, which: usize) -> String {
 pub fn insert_send_flow(strip_index: usize) -> String {
     format!("wbs-faders-ins-{}", strip_index + 1)
 }
+/// Gives the flow of the `PRE EQ INSERT` send of strip `strip_index`. Why: the ROUTER patches it.
+pub fn before_equaliser_send_flow(strip_index: usize) -> String {
+    format!("wbs-faders-preeqins-{}", strip_index + 1)
+}
+/// Gives the `PRE EQ INSERT` return of strip `strip_index` in the ROUTER. Why: the worker reads it.
+pub fn before_equaliser_return_flow(strip_index: usize) -> String {
+    format!("wbs-router-ins-preeq-ch-{}", strip_index + 1)
+}
+/// Gives the flow of the POST FADER INSERT send of strip `strip_index`. Why: the ROUTER patches it.
+pub fn after_fader_send_flow(strip_index: usize) -> String {
+    format!("wbs-faders-postins-{}", strip_index + 1)
+}
+/// Gives the POST FADER INSERT return of strip `strip_index` in the ROUTER. Why: the worker reads it.
+pub fn after_fader_return_flow(strip_index: usize) -> String {
+    format!("wbs-router-ins-post-ch-{}", strip_index + 1)
+}
 /// Gives the flow of the INSERT point send of sub-group `g`. Why: the ROUTER patches it.
 pub fn group_insert_send_flow(group_index: usize) -> String {
     format!("wbs-faders-gins-{}", group_index + 1)
