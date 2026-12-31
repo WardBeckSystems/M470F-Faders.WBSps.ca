@@ -1,14 +1,16 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
 //! The tests of worker.rs, in their own file so that both stay readable.
 
-use super::{block_frames, keep_name, ramp_rows, run_inserts, Input, Worker, COEFFICIENT_COUNT, INSERT_SLOTS, RATE, RUNNING_CLOCKS};
+use super::{block_frames, ramp_rows, run_inserts, Input, Worker, COEFFICIENT_COUNT, INSERT_SLOTS, RATE, RUNNING_CLOCKS};
+use crate::clerk::{keep_name, FadersClerk, PLACES};
 use crate::{rack, sensitivity_to_gain, REVISION};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use wbs_rackio::block_loop::BlockWorker;
 use wbs_mxl::{engine, MxlFlow};
-use wbs_rackio::{lock, Reader, RING_SECONDS};
+use wbs_rackio::opener::Opener;
+use wbs_rackio::{lock, HeldReader, Reader, RING_SECONDS};
 
 /// Keeps the one rack of the process for one test at a time.
 pub(super) fn rack_in_use() -> std::sync::MutexGuard<'static, ()> {
@@ -24,6 +26,13 @@ fn source_flow(id: &str, channels: usize) -> Arc<MxlFlow> {
     flow.set_clock_locked(false);
     wbs_mxl::register_flow(flow.clone());
     flow
+}
+
+/// Gives a reader of `flow` that reads from the start of the ring.
+fn opened(flow: &MxlFlow) -> Option<HeldReader> {
+    let mut reader = HeldReader::new(Reader::open(&flow.flow_id)?)?;
+    reader.keep(flow.write_head());
+    Some(reader)
 }
 
 /// Gives a block of samples that are all different, so that a sample at the wrong place shows.
@@ -44,12 +53,14 @@ fn a_pass_writes_every_sample_of_a_strip_onto_the_masters() {
         state.strips[0].flow = source.flow_id.clone();
     }
     REVISION.fetch_add(1, Ordering::Release);
-    let mut worker = Worker::new(RUNNING_CLOCKS);
+    let mut worker = Worker::new(RUNNING_CLOCKS, Opener::new(PLACES));
     for transmitter in &worker.transmitters {
         transmitter.birth();
         transmitter.set_clock_locked(false);
     }
-    worker.pass(); // opens the input at its head
+    worker.pass(); // asks for the input
+    worker.opener.desk().look(Instant::now(), &mut FadersClerk);
+    worker.pass(); // takes the opened input at its head
     assert!(worker.inputs[0].reader.is_some());
     // From the start again, whatever the first pass mixed of the wall clock.
     worker.lead.reset(Instant::now());
@@ -92,11 +103,12 @@ fn a_pass_writes_every_sample_of_a_strip_onto_the_masters() {
 fn a_gain_ramps_to_its_target_across_blocks() {
     let mut current = [0.0; COEFFICIENT_COUNT];
     let targets = [1.0; COEFFICIENT_COUNT];
-    let first = ramp_rows(&mut current, &targets, 0.5, 2);
-    assert_eq!(first, vec![[0.5; COEFFICIENT_COUNT], [0.75; COEFFICIENT_COUNT]]);
+    let mut rows = Vec::new();
+    ramp_rows(&mut current, &targets, 0.5, 2, &mut rows);
+    assert_eq!(rows, vec![[0.5; COEFFICIENT_COUNT], [0.75; COEFFICIENT_COUNT]]);
     assert_eq!(current, [0.75; COEFFICIENT_COUNT]);
-    let second = ramp_rows(&mut current, &targets, 0.5, 1);
-    assert_eq!(second, vec![[0.875; COEFFICIENT_COUNT]]);
+    ramp_rows(&mut current, &targets, 0.5, 1, &mut rows);
+    assert_eq!(rows, vec![[0.875; COEFFICIENT_COUNT]]);
     assert_eq!(current, [0.875; COEFFICIENT_COUNT]);
 }
 
@@ -107,9 +119,8 @@ fn an_insert_return_replaces_the_signal_sample_by_sample() {
     let _alone = rack_in_use();
     let send = source_flow("wbs-faders-test-send", 2);
     let back = source_flow("wbs-faders-test-return", 1);
-    let mut returns: Vec<Input> = (0..INSERT_SLOTS).map(|_| Input::new("", Instant::now())).collect();
-    returns[0] = Input::new(&back.flow_id, Instant::now());
-    returns[0].reader = Reader::open(&back.flow_id);
+    let mut returns: Vec<Input> = (0..INSERT_SLOTS).map(|_| Input::new(Instant::now())).collect();
+    returns[0].reader = opened(&back);
     let returned = ramp_signal(FRAMES, -0.25);
     back.write_planar(std::slice::from_ref(&returned));
     let sends = [Some(send.clone()), None, None];
@@ -141,10 +152,9 @@ fn inserts_are_in_series_and_a_stopped_return_leaves_the_signal_dry() {
         back.write_planar(std::slice::from_ref(samples));
     }
     let open_returns = || -> Vec<Input> {
-        let mut returns: Vec<Input> = (0..INSERT_SLOTS).map(|_| Input::new("", Instant::now())).collect();
+        let mut returns: Vec<Input> = (0..INSERT_SLOTS).map(|_| Input::new(Instant::now())).collect();
         for (slot, back) in backs.iter().enumerate() {
-            returns[slot] = Input::new(&back.flow_id, Instant::now());
-            returns[slot].reader = Reader::open(&back.flow_id);
+            returns[slot].reader = opened(back);
         }
         returns
     };
@@ -158,7 +168,7 @@ fn inserts_are_in_series_and_a_stopped_return_leaves_the_signal_dry() {
     assert!(returned[0].iter().zip(&second_send[0]).all(|(sample, got)| *sample as f32 == *got), "the second send carries the first return");
 
     let mut stopped = open_returns();
-    stopped[0].head = stopped[0].reader.as_ref().and_then(Reader::head);
+    stopped[0].head = stopped[0].reader.as_ref().and_then(HeldReader::head);
     stopped[0].moved = Instant::now() - Duration::from_millis(301);
     let mut signal = dry.clone();
     run_inserts([true, false, false], &sends, &mut stopped, 0, Instant::now(), &mut signal);

@@ -13,6 +13,7 @@
 
 use super::tests::rack_in_use;
 use super::{Clocks, Worker};
+use crate::clerk::{FadersClerk, PLACES};
 use crate::{group_insert_module, insert_module, insert_return_flow, rack, rack_out, Rack, REVISION};
 use serde_json::{json, Map, Value};
 use std::sync::atomic::Ordering;
@@ -20,6 +21,7 @@ use std::time::{Duration, Instant};
 use wbs_pass_proof::{Noise, Recording, TestClock};
 use wbs_rackio::block_loop::BlockWorker;
 use wbs_rackio::lock;
+use wbs_rackio::opener::Opener;
 
 /// The time between two passes, and its frames at 48 kHz.
 const STEP: Duration = Duration::from_millis(2);
@@ -47,7 +49,7 @@ impl Console {
     pub(super) fn new() -> Console {
         *lock(rack()) = Rack::new();
         REVISION.fetch_add(1, Ordering::Release);
-        TestClock::advance(Duration::from_secs(1));
+        TestClock::start_again();
         let mut sources: Vec<Noise> = [("test-first", 1), ("test-second", 1), ("test-stereo", 2), ("test-surround", 6), ("test-quad", 4), ("test-wide", 8), ("wbs-coms-aux1", 1), ("wbs-coms-aux3", 2)]
             .iter()
             .map(|(name, channels)| Noise::new(name, *channels, 0.2))
@@ -56,7 +58,7 @@ impl Console {
         sources.push(Noise::new(&insert_return_flow(1), 1, 0.3));
         sources.push(Noise::new(&rack_out(&insert_module(48, 0)), 2, 0.3));
         sources.push(Noise::new(&rack_out(&group_insert_module(0, 1)), 2, 0.3));
-        let worker = Worker::new(Clocks { now: TestClock::now, media_now: TestClock::media_now });
+        let worker = Worker::new(Clocks { now: TestClock::now, media_now: TestClock::media_now }, Opener::new(PLACES));
         Console { worker, sources, recording: Recording::new("wbs-faders-"), pass: 0, times: Vec::new() }
     }
 
@@ -71,14 +73,33 @@ impl Console {
 
     /// Does the passes that a change of the settings needs, while the clock stands still.
     pub(super) fn rewire(&mut self) {
-        for _pass in 0..3 {
+        for _look in 0..3 {
             self.worker.pass();
+            self.look();
         }
-        assert!(self.worker.inputs.iter().all(|input| input.source.is_empty() || input.source == "test-missing" || input.reader.is_some()), "each input is open");
+        self.worker.pass();
+        for (place, input) in self.worker.inputs.iter().enumerate() {
+            let source = self.worker.opener.source(place);
+            assert!(source.is_empty() || source == "test-missing" || input.reader.is_some(), "{source} is open");
+        }
+    }
+
+    /// Does one look of the opener thread. Why: the test has no thread, so that each run is the same.
+    pub(super) fn look(&self) {
+        self.worker.opener.desk().look(TestClock::now(), &mut FadersClerk);
     }
 
     /// Moves the clock one step on, writes each source that `runs` (its number and its name), and does one pass.
     pub(super) fn step(&mut self, runs: impl Fn(usize, &str) -> bool) {
+        self.feed(runs);
+        let started = Instant::now();
+        self.worker.pass();
+        self.times.push(started.elapsed());
+        self.look();
+    }
+
+    /// Moves the clock one step on and writes each source that `runs`.
+    pub(super) fn feed(&mut self, runs: impl Fn(usize, &str) -> bool) {
         TestClock::advance(STEP);
         self.pass += 1;
         for (source_index, source) in self.sources.iter_mut().enumerate() {
@@ -89,9 +110,15 @@ impl Console {
             }
             source.write(if place == 1 { 2 * STEP_FRAMES } else { STEP_FRAMES });
         }
-        let started = Instant::now();
-        self.worker.pass();
-        self.times.push(started.elapsed());
+    }
+
+    /// Changes the inserts, the summing outputs and the inputs: inserts out, a summing output let go, another flow, a
+    /// flow that is not there, a sub-group with none.
+    pub(super) fn change(&self) {
+        post(json!({"ch": 1, "filt": false, "subs": [true, false, false, false, false, false, false, false]}));
+        post(json!({"ch": 2, "flow": "test-quad", "ins": false}));
+        post(json!({"ch": 3, "flow": "test-missing"}));
+        post(json!({"group": 1, "flow": ""}));
     }
 
     /// Does `passes` recorded passes.
@@ -174,11 +201,7 @@ fn the_recorded_blocks_are_the_same() {
     console.run(100, |_, _| true);
     results.insert("stopped".into(), console.result());
 
-    // Inserts out, a summing output let go, another flow, a flow that is not there, a sub-group with none.
-    post(json!({"ch": 1, "filt": false, "subs": [true, false, false, false, false, false, false, false]}));
-    post(json!({"ch": 2, "flow": "test-quad", "ins": false}));
-    post(json!({"ch": 3, "flow": "test-missing"}));
-    post(json!({"group": 1, "flow": ""}));
+    console.change();
     console.settle();
     console.run(200, |_, _| true);
     results.insert("rewired".into(), console.result());

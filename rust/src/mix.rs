@@ -34,7 +34,7 @@ pub fn pan_law(pan: f64) -> (f64, f64) {
     (angle.cos(), angle.sin())
 }
 
-/// Folds a bus of any width to stereo (left, right) for `n` samples.
+/// Folds a bus of any width to stereo (left, right) for `frame_count` samples.
 ///
 /// - Mono goes to both sides. Stereo stays as it is.
 /// - 4.0 (L R Ls Rs) and 5.1 (L R C LFE (Low-Frequency Effects) Ls Rs) use the ITU (International Telecommunication Union) fold: the centre and the surrounds at −3 decibels, no LFE.
@@ -42,29 +42,30 @@ pub fn pan_law(pan: f64) -> (f64, f64) {
 ///
 /// Why: a sub-group takes a flow of any width (user, 2026-12-09: "busses can be however big into a sub group").
 pub fn fold(bus: &[Vec<f64>], frame_count: usize) -> (Vec<f64>, Vec<f64>) {
+    (0..frame_count).map(|frame_index| fold_frame(bus, frame_index)).unzip()
+}
+
+/// Folds frame `frame_index` of a bus of any width to stereo, as `fold`. A sample that is not there is silence.
+///
+/// Why: the worker folds straight into its own buffers, from the 32-bit samples of an input and from its 64-bit buses.
+pub(crate) fn fold_frame<Sample: Copy + Into<f64>>(bus: &[Vec<Sample>], frame_index: usize) -> (f64, f64) {
     let minus_three_decibels = std::f64::consts::FRAC_1_SQRT_2;
-    let at = |channel: usize, frame: usize| bus.get(channel).and_then(|samples| samples.get(frame)).copied().unwrap_or(0.0);
-    let (mut left, mut right) = (vec![0.0; frame_count], vec![0.0; frame_count]);
-    for frame_index in 0..frame_count {
-        let (left_sample, right_sample) = match bus.len() {
-            0 => (0.0, 0.0),
-            1 => (at(0, frame_index), at(0, frame_index)),
-            2 | 3 => (at(0, frame_index), at(1, frame_index)),
-            4 | 5 => (at(0, frame_index) + minus_three_decibels * at(2, frame_index), at(1, frame_index) + minus_three_decibels * at(3, frame_index)),
-            6 => (at(0, frame_index) + minus_three_decibels * at(2, frame_index) + minus_three_decibels * at(4, frame_index), at(1, frame_index) + minus_three_decibels * at(2, frame_index) + minus_three_decibels * at(5, frame_index)),
-            width => {
-                let gain = 1.0 / ((width as f64) / 2.0).sqrt();
-                let (mut left_sum, mut right_sum) = (0.0, 0.0);
-                for channel in 0..width {
-                    if channel % 2 == 0 { left_sum += at(channel, frame_index) } else { right_sum += at(channel, frame_index) }
-                }
-                (left_sum * gain, right_sum * gain)
+    let at = |channel: usize| bus.get(channel).and_then(|samples| samples.get(frame_index)).map_or(0.0, |sample| (*sample).into());
+    match bus.len() {
+        0 => (0.0, 0.0),
+        1 => (at(0), at(0)),
+        2 | 3 => (at(0), at(1)),
+        4 | 5 => (at(0) + minus_three_decibels * at(2), at(1) + minus_three_decibels * at(3)),
+        6 => (at(0) + minus_three_decibels * at(2) + minus_three_decibels * at(4), at(1) + minus_three_decibels * at(2) + minus_three_decibels * at(5)),
+        width => {
+            let gain = 1.0 / ((width as f64) / 2.0).sqrt();
+            let (mut left_sum, mut right_sum) = (0.0, 0.0);
+            for channel in 0..width {
+                if channel % 2 == 0 { left_sum += at(channel) } else { right_sum += at(channel) }
             }
-        };
-        left[frame_index] = left_sample;
-        right[frame_index] = right_sample;
+            (left_sum * gain, right_sum * gain)
+        }
     }
-    (left, right)
 }
 
 /// Adds one block of a strip (left, right; the same for mono) into the masters and the subs (auxiliary.rs does the auxiliaries), with the
