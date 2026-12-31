@@ -1028,7 +1028,7 @@ Crate [`wbs-faders`](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tr
 | `const shownLabel` | [web/second-input.ts](web/second-input.ts) | Gives the last known name and the SENSITIVITY of the input that the key names. |
 | `const shownSensitivity` | [web/second-input.ts](web/second-input.ts) | – |
 | `const fellBack` | [web/second-input.ts](web/second-input.ts) | Tells if the strip fell back to input 2: input 1 is picked, and input 2 is heard. |
-| `inputKey(channel)` | [web/second-input.ts](web/second-input.ts) | Gives the key IN 1 / IN 2 of a strip ('' with a TAP from before the second input). |
+| `inputKey(channel)` | [web/second-input.ts](web/second-input.ts) | Gives the key IN 1 / IN 2 of a strip ('' with a TAP from before the second input, and '' before a TAP answers: the channel has no `second` then, so the launch … |
 | `pressInputKey(channelNumber, openBoard)` | [web/second-input.ts](web/second-input.ts) | Handles a press of the key of channel `channelNumber`: picks the other input, or opens the board when input 2 has no source (`openBoard`). |
 | `setShownSource(channelNumber, flow)` | [web/second-input.ts](web/second-input.ts) | Sets the source of the input that the key of the channel names. |
 | `setSensitivity(channelNumber, value, input?)` | [web/second-input.ts](web/second-input.ts) | Sets the SENSITIVITY of input `input` of a channel (the input that its key names when none is given), with LINK. |
