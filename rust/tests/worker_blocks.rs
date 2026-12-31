@@ -22,7 +22,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use wbs_faders::{group_insert_module, group_send_flow, insert_module, insert_return_flow, insert_send_flow, rack_out, send_flow};
 use wbs_mxl::{engine, ClockedWriter, MxlFlow};
-use wbs_rackio::{Reader, RING_S};
+use wbs_rackio::{Reader, RING_SECONDS};
 
 /// The sample rate of every flow, hertz.
 const RATE: u32 = 48000;
@@ -43,7 +43,7 @@ type Sources = Arc<Mutex<Vec<Source>>>;
 /// Makes (or makes again, with another width) the source flow `identifier`.
 fn source(sources: &Sources, identifier: &str, levels: &[f64]) {
     let home = engine();
-    let flow = Arc::new(MxlFlow::new(&home.shm_base_dir(), &home.domain_id(), identifier, &format!("NAME {identifier}"), RATE, levels.len(), RATE as usize * RING_S, 256, "rack"));
+    let flow = Arc::new(MxlFlow::new(&home.shared_memory_base_folder(), &home.domain_id(), identifier, &format!("NAME {identifier}"), RATE, levels.len(), RATE as usize * RING_SECONDS, 256, "rack"));
     wbs_mxl::register_flow(flow.clone());
     let mut list = sources.lock().unwrap();
     list.retain(|source| source.flow.flow_id != identifier);
@@ -87,7 +87,7 @@ fn written_flows() -> Vec<String> {
 /// not constant over the window.
 fn level_of(identifier: &str) -> Option<Value> {
     let Some(reader) = Reader::open(identifier) else { return Some(Value::Null) };
-    let ring_length = reader.len().max(1);
+    let ring_length = reader.ring_length().max(1);
     let head = reader.head()?;
     let channels = reader.read((head + ring_length - WINDOW) % ring_length, WINDOW);
     let mut levels = Vec::new();
@@ -157,7 +157,7 @@ fn the_worker_writes_the_same_blocks() {
     let _removal = RingFolder(folder.clone());
     std::env::set_var("WBS_SHM_BASE", folder.join("mxl"));
     std::env::set_var("WBS_LOG_FILE", folder.join("tap.log"));
-    assert!(engine().shm_base_dir().starts_with(folder.to_str().unwrap()), "the rings must not be those of a running Audio Tap");
+    assert!(engine().shared_memory_base_folder().starts_with(folder.to_str().unwrap()), "the rings must not be those of a running Audio Tap");
 
     let sources: Sources = Arc::default();
     source(&sources, "test-first", &[0.5]);

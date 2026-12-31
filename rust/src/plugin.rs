@@ -5,7 +5,7 @@
 //! Why a separate file: the connection to the host is one job, apart from the rack (lib.rs). lib.rs re-exports `plug`.
 
 use serde_json::Value;
-use wbs_plugin::reply::loads_obj;
+use wbs_plugin::reply::loads_object;
 use wbs_plugin::{json_reply, Plugin, RouteResult};
 
 /// The FADERS plugin. Why: the host calls a `Plugin` for its routes and its devices.
@@ -30,7 +30,7 @@ impl Plugin for FadersPlugin {
 
     fn post(&self, path: &str, body: &str) -> Option<RouteResult> {
         match path {
-            "/api/faders" => Some(loads_obj(body).and_then(|parsed| crate::post(&parsed)).map(|reply| json_reply(&reply))),
+            "/api/faders" => Some(loads_object(body).and_then(|parsed| crate::post(&parsed)).map(|reply| json_reply(&reply))),
             _ => None,
         }
     }
@@ -295,8 +295,8 @@ fn group_in(status: &Value, group_index: usize, any_solo: bool) -> Vec<String> {
 /// masters (faders/aux/<k>/…).
 ///
 /// Why: IS-07, IS-12, the API (Application Programming Interface) card and LOGIC read and set the rack through these parameters.
-pub fn params() -> Vec<wbs_plugin::params::Param> {
-    use wbs_plugin::params::Param;
+pub fn params() -> Vec<wbs_plugin::params::Parameter> {
+    use wbs_plugin::params::Parameter;
     const MODULE: &str = "faders";
     const API_PATH: &str = "/api/faders";
     let (fader_range, auxiliary_range, sensitivity_range) = (crate::FADER_RANGE, crate::AUXILIARY_RANGE, crate::SENSITIVITY_RANGE);
@@ -304,50 +304,50 @@ pub fn params() -> Vec<wbs_plugin::params::Param> {
     for number in 1..=crate::STRIPS {
         let (index, path, name) = (number - 1, format!("faders/{number}"), format!("FADERS {number}"));
         let channel_body = |key: &str| format!(r#"{{"ch": {number}, "{key}": $v}}"#);
-        parameters.push(Param::number(MODULE, format!("{path}/level"), format!("{name} · LEVEL"), fader_range[0], fader_range[1], "dB", 0.1).read(API_PATH, format!("/channels/{index}/level_db")).write(API_PATH, channel_body("level_db")).on_air());
-        parameters.push(Param::boolean(MODULE, format!("{path}/on"), format!("{name} · CH ON")).read(API_PATH, format!("/channels/{index}/on")).write(API_PATH, channel_body("on")).on_air());
-        parameters.push(Param::boolean(MODULE, format!("{path}/solo"), format!("{name} · SOLO")).read(API_PATH, format!("/channels/{index}/solo")).write(API_PATH, channel_body("solo")).on_air());
-        parameters.push(Param::number(MODULE, format!("{path}/pan"), format!("{name} · PAN"), -1.0, 1.0, "", 0.01).read(API_PATH, format!("/channels/{index}/pan")).write(API_PATH, channel_body("pan")));
+        parameters.push(Parameter::number(MODULE, format!("{path}/level"), format!("{name} · LEVEL"), fader_range[0], fader_range[1], "dB", 0.1).read(API_PATH, format!("/channels/{index}/level_db")).write(API_PATH, channel_body("level_db")).on_air());
+        parameters.push(Parameter::boolean(MODULE, format!("{path}/on"), format!("{name} · CH ON")).read(API_PATH, format!("/channels/{index}/on")).write(API_PATH, channel_body("on")).on_air());
+        parameters.push(Parameter::boolean(MODULE, format!("{path}/solo"), format!("{name} · SOLO")).read(API_PATH, format!("/channels/{index}/solo")).write(API_PATH, channel_body("solo")).on_air());
+        parameters.push(Parameter::number(MODULE, format!("{path}/pan"), format!("{name} · PAN"), -1.0, 1.0, "", 0.01).read(API_PATH, format!("/channels/{index}/pan")).write(API_PATH, channel_body("pan")));
         // (PICK is the height of the sound: its key is still "pull", its name from before the user changed it)
-        parameters.push(Param::number(MODULE, format!("{path}/push"), format!("{name} · PUSH"), -1.0, 1.0, "", 0.01).read(API_PATH, format!("/channels/{index}/push")).write(API_PATH, channel_body("push")));
-        parameters.push(Param::number(MODULE, format!("{path}/pick"), format!("{name} · PICK"), -1.0, 1.0, "", 0.01).read(API_PATH, format!("/channels/{index}/pull")).write(API_PATH, channel_body("pull")));
-        parameters.push(Param::number(MODULE, format!("{path}/sens"), format!("{name} · SENSITIVITY"), sensitivity_range[0], sensitivity_range[1], "dB", 0.1).read(API_PATH, format!("/channels/{index}/sens_db")).write(API_PATH, channel_body("sens_db")));
-        parameters.push(Param::boolean(MODULE, format!("{path}/filt"), format!("{name} · EQ INSERT")).read(API_PATH, format!("/channels/{index}/filt")).write(API_PATH, channel_body("filt")));
-        parameters.push(Param::boolean(MODULE, format!("{path}/comp"), format!("{name} · COMPRESSOR INSERT")).read(API_PATH, format!("/channels/{index}/comp")).write(API_PATH, channel_body("comp")));
-        parameters.push(Param::boolean(MODULE, format!("{path}/ins"), format!("{name} · INSERT")).read(API_PATH, format!("/channels/{index}/ins")).write(API_PATH, channel_body("ins")));
-        parameters.push(Param::boolean(MODULE, format!("{path}/m1"), format!("{name} · MASTER 1")).read(API_PATH, format!("/channels/{index}/m1")).write(API_PATH, channel_body("m1")).on_air());
-        parameters.push(Param::boolean(MODULE, format!("{path}/m2"), format!("{name} · MASTER 2")).read(API_PATH, format!("/channels/{index}/m2")).write(API_PATH, channel_body("m2")).on_air());
-        parameters.push(Param::text(MODULE, format!("{path}/input"), format!("{name} · INPUT")).read(API_PATH, format!("/channels/{index}/flow")).write(API_PATH, channel_body("flow")).on_air());
-        parameters.push(Param::boolean(MODULE, format!("{path}/stereo"), format!("{name} · STEREO")).read(API_PATH, format!("/channels/{index}/stereo")).write(API_PATH, channel_body("stereo")));
+        parameters.push(Parameter::number(MODULE, format!("{path}/push"), format!("{name} · PUSH"), -1.0, 1.0, "", 0.01).read(API_PATH, format!("/channels/{index}/push")).write(API_PATH, channel_body("push")));
+        parameters.push(Parameter::number(MODULE, format!("{path}/pick"), format!("{name} · PICK"), -1.0, 1.0, "", 0.01).read(API_PATH, format!("/channels/{index}/pull")).write(API_PATH, channel_body("pull")));
+        parameters.push(Parameter::number(MODULE, format!("{path}/sens"), format!("{name} · SENSITIVITY"), sensitivity_range[0], sensitivity_range[1], "dB", 0.1).read(API_PATH, format!("/channels/{index}/sens_db")).write(API_PATH, channel_body("sens_db")));
+        parameters.push(Parameter::boolean(MODULE, format!("{path}/filt"), format!("{name} · EQ INSERT")).read(API_PATH, format!("/channels/{index}/filt")).write(API_PATH, channel_body("filt")));
+        parameters.push(Parameter::boolean(MODULE, format!("{path}/comp"), format!("{name} · COMPRESSOR INSERT")).read(API_PATH, format!("/channels/{index}/comp")).write(API_PATH, channel_body("comp")));
+        parameters.push(Parameter::boolean(MODULE, format!("{path}/ins"), format!("{name} · INSERT")).read(API_PATH, format!("/channels/{index}/ins")).write(API_PATH, channel_body("ins")));
+        parameters.push(Parameter::boolean(MODULE, format!("{path}/m1"), format!("{name} · MASTER 1")).read(API_PATH, format!("/channels/{index}/m1")).write(API_PATH, channel_body("m1")).on_air());
+        parameters.push(Parameter::boolean(MODULE, format!("{path}/m2"), format!("{name} · MASTER 2")).read(API_PATH, format!("/channels/{index}/m2")).write(API_PATH, channel_body("m2")).on_air());
+        parameters.push(Parameter::text(MODULE, format!("{path}/input"), format!("{name} · INPUT")).read(API_PATH, format!("/channels/{index}/flow")).write(API_PATH, channel_body("flow")).on_air());
+        parameters.push(Parameter::boolean(MODULE, format!("{path}/stereo"), format!("{name} · STEREO")).read(API_PATH, format!("/channels/{index}/stereo")).write(API_PATH, channel_body("stereo")));
         for sub in 1..=crate::SUBS {
-            parameters.push(Param::boolean(MODULE, format!("{path}/sub/{sub}"), format!("{name} · SUB {sub}")).read(API_PATH, format!("/channels/{index}/subs/{}", sub - 1)).write(API_PATH, format!(r#"{{"ch": {number}, "subs": {{"{sub}": $v}}}}"#)));
+            parameters.push(Parameter::boolean(MODULE, format!("{path}/sub/{sub}"), format!("{name} · SUB {sub}")).read(API_PATH, format!("/channels/{index}/subs/{}", sub - 1)).write(API_PATH, format!(r#"{{"ch": {number}, "subs": {{"{sub}": $v}}}}"#)));
         }
         for auxiliary in 1..=crate::AUXILIARIES {
             let auxiliary_body = |key: &str| format!(r#"{{"ch": {number}, "aux": {auxiliary}, "{key}": $v}}"#);
             let (auxiliary_path, auxiliary_name, auxiliary_pointer) = (format!("{path}/aux/{auxiliary}"), format!("{name} · AUX {auxiliary}"), format!("/channels/{index}/aux/{}", auxiliary - 1));
-            parameters.push(Param::number(MODULE, format!("{auxiliary_path}/level"), format!("{auxiliary_name} · LEVEL"), auxiliary_range[0], auxiliary_range[1], "dB", 0.1).read(API_PATH, format!("{auxiliary_pointer}/level_db")).write(API_PATH, auxiliary_body("level_db")));
-            parameters.push(Param::boolean(MODULE, format!("{auxiliary_path}/on"), format!("{auxiliary_name} · ON")).read(API_PATH, format!("{auxiliary_pointer}/on")).write(API_PATH, auxiliary_body("on")));
-            parameters.push(Param::boolean(MODULE, format!("{auxiliary_path}/pre"), format!("{auxiliary_name} · PRE")).read(API_PATH, format!("{auxiliary_pointer}/pre")).write(API_PATH, auxiliary_body("pre")));
-            parameters.push(Param::number(MODULE, format!("{auxiliary_path}/pan"), format!("{auxiliary_name} · PAN"), -1.0, 1.0, "", 0.01).read(API_PATH, format!("{auxiliary_pointer}/pan")).write(API_PATH, auxiliary_body("pan")));
-            parameters.push(Param::number(MODULE, format!("{auxiliary_path}/rear"), format!("{auxiliary_name} · REAR"), 0.0, 1.0, "", 0.01).read(API_PATH, format!("{auxiliary_pointer}/rear")).write(API_PATH, auxiliary_body("rear")));
+            parameters.push(Parameter::number(MODULE, format!("{auxiliary_path}/level"), format!("{auxiliary_name} · LEVEL"), auxiliary_range[0], auxiliary_range[1], "dB", 0.1).read(API_PATH, format!("{auxiliary_pointer}/level_db")).write(API_PATH, auxiliary_body("level_db")));
+            parameters.push(Parameter::boolean(MODULE, format!("{auxiliary_path}/on"), format!("{auxiliary_name} · ON")).read(API_PATH, format!("{auxiliary_pointer}/on")).write(API_PATH, auxiliary_body("on")));
+            parameters.push(Parameter::boolean(MODULE, format!("{auxiliary_path}/pre"), format!("{auxiliary_name} · PRE")).read(API_PATH, format!("{auxiliary_pointer}/pre")).write(API_PATH, auxiliary_body("pre")));
+            parameters.push(Parameter::number(MODULE, format!("{auxiliary_path}/pan"), format!("{auxiliary_name} · PAN"), -1.0, 1.0, "", 0.01).read(API_PATH, format!("{auxiliary_pointer}/pan")).write(API_PATH, auxiliary_body("pan")));
+            parameters.push(Parameter::number(MODULE, format!("{auxiliary_path}/rear"), format!("{auxiliary_name} · REAR"), 0.0, 1.0, "", 0.01).read(API_PATH, format!("{auxiliary_pointer}/rear")).write(API_PATH, auxiliary_body("rear")));
         }
     }
     for number in 1..=crate::SUBS {
         let (index, path, name) = (number - 1, format!("faders/group/{number}"), format!("M473 SUB {number}"));
         let group_body = |key: &str| format!(r#"{{"group": {number}, "{key}": $v}}"#);
-        parameters.push(Param::number(MODULE, format!("{path}/level"), format!("{name} · LEVEL"), fader_range[0], fader_range[1], "dB", 0.1).read(API_PATH, format!("/groups/{index}/level_db")).write(API_PATH, group_body("level_db")).on_air());
-        parameters.push(Param::boolean(MODULE, format!("{path}/on"), format!("{name} · ON")).read(API_PATH, format!("/groups/{index}/on")).write(API_PATH, group_body("on")).on_air());
-        parameters.push(Param::boolean(MODULE, format!("{path}/m1"), format!("{name} · MASTER 1")).read(API_PATH, format!("/groups/{index}/m1")).write(API_PATH, group_body("m1")).on_air());
-        parameters.push(Param::boolean(MODULE, format!("{path}/m2"), format!("{name} · MASTER 2")).read(API_PATH, format!("/groups/{index}/m2")).write(API_PATH, group_body("m2")).on_air());
-        parameters.push(Param::boolean(MODULE, format!("{path}/filt"), format!("{name} · EQ INSERT")).read(API_PATH, format!("/groups/{index}/filt")).write(API_PATH, group_body("filt")));
-        parameters.push(Param::boolean(MODULE, format!("{path}/comp"), format!("{name} · COMPRESSOR INSERT")).read(API_PATH, format!("/groups/{index}/comp")).write(API_PATH, group_body("comp")));
-        parameters.push(Param::boolean(MODULE, format!("{path}/ins"), format!("{name} · INSERT")).read(API_PATH, format!("/groups/{index}/ins")).write(API_PATH, group_body("ins")));
+        parameters.push(Parameter::number(MODULE, format!("{path}/level"), format!("{name} · LEVEL"), fader_range[0], fader_range[1], "dB", 0.1).read(API_PATH, format!("/groups/{index}/level_db")).write(API_PATH, group_body("level_db")).on_air());
+        parameters.push(Parameter::boolean(MODULE, format!("{path}/on"), format!("{name} · ON")).read(API_PATH, format!("/groups/{index}/on")).write(API_PATH, group_body("on")).on_air());
+        parameters.push(Parameter::boolean(MODULE, format!("{path}/m1"), format!("{name} · MASTER 1")).read(API_PATH, format!("/groups/{index}/m1")).write(API_PATH, group_body("m1")).on_air());
+        parameters.push(Parameter::boolean(MODULE, format!("{path}/m2"), format!("{name} · MASTER 2")).read(API_PATH, format!("/groups/{index}/m2")).write(API_PATH, group_body("m2")).on_air());
+        parameters.push(Parameter::boolean(MODULE, format!("{path}/filt"), format!("{name} · EQ INSERT")).read(API_PATH, format!("/groups/{index}/filt")).write(API_PATH, group_body("filt")));
+        parameters.push(Parameter::boolean(MODULE, format!("{path}/comp"), format!("{name} · COMPRESSOR INSERT")).read(API_PATH, format!("/groups/{index}/comp")).write(API_PATH, group_body("comp")));
+        parameters.push(Parameter::boolean(MODULE, format!("{path}/ins"), format!("{name} · INSERT")).read(API_PATH, format!("/groups/{index}/ins")).write(API_PATH, group_body("ins")));
     }
     for auxiliary in 1..=crate::AUXILIARIES {
         let (index, path, name) = (auxiliary - 1, format!("faders/aux/{auxiliary}"), format!("M479 AUX {auxiliary}"));
         let master_body = |key: &str| format!(r#"{{"aux_master": {auxiliary}, "{key}": $v}}"#);
-        parameters.push(Param::number(MODULE, format!("{path}/level"), format!("{name} · LEVEL"), auxiliary_range[0], auxiliary_range[1], "dB", 0.1).read(API_PATH, format!("/aux_masters/{index}/level_db")).write(API_PATH, master_body("level_db")).on_air());
-        parameters.push(Param::boolean(MODULE, format!("{path}/on"), format!("{name} · ON")).read(API_PATH, format!("/aux_masters/{index}/on")).write(API_PATH, master_body("on")).on_air());
+        parameters.push(Parameter::number(MODULE, format!("{path}/level"), format!("{name} · LEVEL"), auxiliary_range[0], auxiliary_range[1], "dB", 0.1).read(API_PATH, format!("/aux_masters/{index}/level_db")).write(API_PATH, master_body("level_db")).on_air());
+        parameters.push(Parameter::boolean(MODULE, format!("{path}/on"), format!("{name} · ON")).read(API_PATH, format!("/aux_masters/{index}/on")).write(API_PATH, master_body("on")).on_air());
     }
     parameters
 }

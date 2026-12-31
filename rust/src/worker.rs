@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use wbs_mxl::{engine, MxlFlow};
 use wbs_rackio::block_loop::{self, BlockWorker, Every, Seen};
 use wbs_rackio::pace::{loud64, Pace, MIXER_REST};
-use wbs_rackio::{lock, peaks, Reader, MAX_BLOCK, MAX_CHANNELS, RING_S};
+use wbs_rackio::{lock, peaks, Reader, MAXIMUM_BLOCK, MAXIMUM_CHANNELS, RING_SECONDS};
 
 /// Puts the name `now` of the flow `src` in `label`, when the strip or sub-group still has that flow. A flow with no name
 /// of its own gives its id, and that is no name. Gives true when the name changed.
@@ -66,7 +66,7 @@ impl Input {
         }
         head.is_some() && self.moved.elapsed() < Duration::from_millis(300)
     }
-    /// Gives the number of new frames (at most `MAX_BLOCK`). When the reader is too far behind, it jumps ahead.
+    /// Gives the number of new frames (at most `MAXIMUM_BLOCK`). When the reader is too far behind, it jumps ahead.
     ///
     /// Why: the worker reads only what came since the last block. A closed flow lets the reader go.
     fn avail(&mut self) -> usize {
@@ -75,17 +75,17 @@ impl Input {
             self.reader = None;
             return 0;
         };
-        let ring_length = reader.len().max(1);
+        let ring_length = reader.ring_length().max(1);
         let mut available = (head + ring_length - self.cursor) % ring_length;
-        if available > MAX_BLOCK {
-            self.cursor = (head + ring_length - MAX_BLOCK) % ring_length;
-            available = MAX_BLOCK;
+        if available > MAXIMUM_BLOCK {
+            self.cursor = (head + ring_length - MAXIMUM_BLOCK) % ring_length;
+            available = MAXIMUM_BLOCK;
         }
         available
     }
     /// Lets all but the newest `n` frames go. Why: what waited in an input while it was not the clock is old audio.
     fn keep(&mut self, frame_count: usize) {
-        if let Some((head, ring_length)) = self.reader.as_ref().and_then(|current_reader| current_reader.head().map(|current_head| (current_head, current_reader.len().max(1)))) {
+        if let Some((head, ring_length)) = self.reader.as_ref().and_then(|current_reader| current_reader.head().map(|current_head| (current_head, current_reader.ring_length().max(1)))) {
             self.cursor = (head + ring_length - frame_count.min(ring_length)) % ring_length;
         }
     }
@@ -99,7 +99,7 @@ impl Input {
             return Vec::new();
         }
         let Some(reader) = &self.reader else { return Vec::new() };
-        let ring_length = reader.len().max(1);
+        let ring_length = reader.ring_length().max(1);
         let channels = reader.read(self.cursor, frame_count);
         self.cursor = (self.cursor + frame_count) % ring_length;
         channels.into_iter().map(|channel| channel.into_iter().map(f64::from).collect()).collect()
@@ -127,16 +127,16 @@ fn sync_summing_outputs() {
             (true, false) => {
                 let (id, output_label) = summing_output(output_index);
                 let media_engine = engine();
-                let flow = Arc::new(MxlFlow::new(&media_engine.shm_base_dir(), &media_engine.domain_id(), &id, &output_label, RATE, width, RATE as usize * RING_S, 256, "rack"));
+                let flow = Arc::new(MxlFlow::new(&media_engine.shared_memory_base_folder(), &media_engine.domain_id(), &id, &output_label, RATE, width, RATE as usize * RING_SECONDS, 256, "rack"));
                 wbs_mxl::register_flow(flow.clone());
-                wbs_log::info("faders", &format!("summing output {id} ({output_label}) made"));
+                wbs_log::information("faders", &format!("summing output {id} ({output_label}) made"));
                 state.summing_outputs[output_index] = Some(flow);
             }
             (false, true) => {
                 if let Some(flow) = state.summing_outputs[output_index].take() {
                     wbs_mxl::unregister_flow(&flow.flow_id);
                     flow.close();
-                    wbs_log::info("faders", &format!("summing output {} closed (nothing routed to it)", flow.flow_id));
+                    wbs_log::information("faders", &format!("summing output {} closed (nothing routed to it)", flow.flow_id));
                 }
             }
             _ => {}
@@ -153,9 +153,9 @@ fn ensure_outputs() -> [Arc<MxlFlow>; 3] {
         }
         let (id, label, channels) = OUTPUTS[output_index];
         let media_engine = engine();
-        let flow = Arc::new(MxlFlow::new(&media_engine.shm_base_dir(), &media_engine.domain_id(), id, label, RATE, channels, RATE as usize * RING_S, 256, "rack"));
+        let flow = Arc::new(MxlFlow::new(&media_engine.shared_memory_base_folder(), &media_engine.domain_id(), id, label, RATE, channels, RATE as usize * RING_SECONDS, 256, "rack"));
         wbs_mxl::register_flow(flow.clone());
-        wbs_log::info("faders", &format!("writing {id} ({channels} ch)"));
+        wbs_log::information("faders", &format!("writing {id} ({channels} ch)"));
         state.outputs[output_index] = Some(flow.clone());
         flow
     })
@@ -168,7 +168,7 @@ fn ensure_outputs() -> [Arc<MxlFlow>; 3] {
 /// 50 milliseconds ahead of the clock; the flow set it back, 9 … 20 milliseconds behind where it was, and every intercom reader of
 /// FADERS auxiliary 1 … 4 held each time (Tap #62: 114 holds overnight).
 fn block_frames(lead: &mut wbs_rackio::lead::Lead, clock: &wbs_mxl::ClockedWriter, available: &[Option<usize>], media_now: u64, now: Instant) -> usize {
-    lead.frames(available, MAX_BLOCK.min(clock.room(media_now, RATE)), now)
+    lead.frames(available, MAXIMUM_BLOCK.min(clock.room(media_now, RATE)), now)
 }
 
 /// The three output buses of one block: the masters, the SUBs and the auxiliaries, each a list of channels.
@@ -374,7 +374,7 @@ impl Worker {
             }
             let owner_name = if input_index < STRIPS { format!("CH {}", input_index + 1) } else { format!("SUB-GROUP {}", input_index - STRIPS + 1) };
             match Reader::open(&input.source) {
-                Some(opened) if (1..=MAX_CHANNELS).contains(&opened.channels()) => {
+                Some(opened) if (1..=MAXIMUM_CHANNELS).contains(&opened.channels()) => {
                     if opened.rate() != RATE {
                         problems.push(format!("{owner_name}: {} Hz (the bucket runs at 48 kHz)", opened.rate()));
                     }
@@ -394,7 +394,7 @@ impl Worker {
                     }
                     input.reader = Some(opened);
                 }
-                Some(opened) => problems.push(format!("{owner_name}: {} channels (1 … {MAX_CHANNELS})", opened.channels())),
+                Some(opened) => problems.push(format!("{owner_name}: {} channels (1 … {MAXIMUM_CHANNELS})", opened.channels())),
                 None => problems.push(format!("{owner_name}: {} not found", input.source)),
             }
         }

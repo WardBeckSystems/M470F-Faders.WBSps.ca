@@ -9,7 +9,7 @@ use crate::{group_insert_return_flow, group_insert_send_flow, group_insert_modul
 use serde_json::{json, Value};
 use std::sync::Arc;
 use wbs_mxl::{engine, MxlFlow};
-use wbs_rackio::{lock, RING_S};
+use wbs_rackio::{lock, RING_SECONDS};
 
 /// Sends a POST to /api/racks through the host, and logs an error.
 ///
@@ -124,9 +124,9 @@ fn ensure_send(state: &mut Rack, owner: Slot, slot: usize) -> Arc<MxlFlow> {
     }
     let (id, channels, label) = (owner.send(slot), owner.channels(state), owner.label(state, slot));
     let media_engine = engine();
-    let flow = Arc::new(MxlFlow::new(&media_engine.shm_base_dir(), &media_engine.domain_id(), &id, &label, RATE, channels, RATE as usize * RING_S, 256, "rack"));
+    let flow = Arc::new(MxlFlow::new(&media_engine.shared_memory_base_folder(), &media_engine.domain_id(), &id, &label, RATE, channels, RATE as usize * RING_SECONDS, 256, "rack"));
     wbs_mxl::register_flow(flow.clone());
-    wbs_log::info("faders", &format!("writing {id} ({channels} ch) to {}", if slot == 2 { "the ROUTER".to_string() } else { owner.module(slot) }));
+    wbs_log::information("faders", &format!("writing {id} ({channels} ch) to {}", if slot == 2 { "the ROUTER".to_string() } else { owner.module(slot) }));
     state.sends[owner.index()][slot] = Some(flow.clone());
     flow
 }
@@ -143,11 +143,11 @@ pub(crate) fn link(owner: Slot, slot: usize, on: bool) {
     let send = owner.send(slot);
     if slot == 2 && on {
         ensure_send(&mut lock(rack()), owner, slot);
-        wbs_log::info("faders", &format!("{} INSERT in: {send} → the ROUTER, back from {}", owner.name(), owner.return_flow(slot)));
+        wbs_log::information("faders", &format!("{} INSERT in: {send} → the ROUTER, back from {}", owner.name(), owner.return_flow(slot)));
     } else if on {
         ensure_send(&mut lock(rack()), owner, slot);
         rack_post(json!({"id": id, "source": send}));
-        wbs_log::info("faders", &format!("{} {} in: {id}", owner.name(), INSERT_NAME[slot]));
+        wbs_log::information("faders", &format!("{} {} in: {id}", owner.name(), INSERT_NAME[slot]));
     } else {
         if slot < 2 && rack_source(&id).as_deref() == Some(send.as_str()) {
             rack_post(json!({"id": id, "source": ""}));
@@ -156,7 +156,7 @@ pub(crate) fn link(owner: Slot, slot: usize, on: bool) {
             wbs_mxl::unregister_flow(&flow.flow_id);
             flow.close();
         }
-        wbs_log::info("faders", &format!("{} {} out", owner.name(), INSERT_NAME[slot]));
+        wbs_log::information("faders", &format!("{} {} out", owner.name(), INSERT_NAME[slot]));
     }
 }
 
