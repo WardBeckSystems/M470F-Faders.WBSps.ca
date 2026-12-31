@@ -149,6 +149,372 @@ Faders.WBSps.ca holds the faders of the Ward-Beck XTM console and the Tap plugin
 | CONSOLE EQ | The EQ insert of each channel: M462B / M462A / M462, sixteen banks of eight |
 | SUMMING FX | The EQ (M462B) and the compressor (M466 + M466M) of each sub-group |
 
+## Manual
+
+<!-- made:manual -->
+The same manual is in the console: put the pointer on the module and press **?**.
+
+- M470F Fader Module
+- M460 M460 Assignment Module
+- M470R Assignment Module
+- M473 Submaster Module
+- M479 AUX Summing Module
+- M470G GCA Master Module
+
+### M470F Fader Module
+
+#### What it is for
+
+The M470F is one channel of the console: its source, its place in the stereo picture, its fader and its meter. Use it for the live mix. The console has 128 channels, and the bucket shows eight of them at a time.
+
+#### How it works
+
+The Audio Tap mixes the sound on this computer. The source goes through the sensitivity, the equalizer, the compressor and the insert to the fader. From there it goes through CH ON and PAN to the masters, the sub groups and the aux sends. The M470R, the other face of the same strip, selects those buses. A new channel starts at 0 dB, in the centre, on, and assigned to both masters.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **Source screen** | Selects the flow of the channel. When the source goes away, the screen keeps its last name and shows GONE. |
+| 2 | **CH ON** | Turns the channel on or off. Off also stops the aux sends that are set to PRE. It starts on. |
+| 3 | **PAN** | Moves the sound from left to right. On a stereo source it is the balance, and it shows BAL. A double-click centres it. |
+| 4 | **PUSH** | Moves the sound closer (F) or away (B). A double-click centres it. |
+| 5 | **PICK** | Sets the height of the sound, from the ceiling (C) to the floor (F). A double-click centres it. |
+| 6 | **SOLO** | Leaves only the soloed channels in the masters and the sub groups. The aux sends do not change. The key is amber while it is on. |
+| 7 | **OFF, READ, TOUCH, LATCH, WRITE** | Select what the automation does with this strip. OFF does not record or play. READ follows the take. TOUCH, the start mode, writes while you hold the fader. LATCH writes from the first move until the stop. WRITE replaces the take as it runs. |
+| 8 | **SAFE** | Protects the strip: playback never moves it. |
+| 9 | **TRIM** | Makes the mode keys write and play a trim offset in place of the move itself. |
+| 10 | **ALL** | Selects the kind of control that the mode keys set. Each push goes to the next kind: ALL, FADER, CUT, SEND, S.CUT, SOFT. |
+| 11 | **Fader** | Sets the level of the channel, from off at the bottom to 15 dB of gain at the top. Unity gain is at the −15 mark. A double-click or Control + click goes to unity. |
+| 12 | **Meter** | Shows the level of the channel: bars or, in the Ward-Beck.ca and McCurdy.ca looks, a VU meter where 0 VU is −18 dBFS. |
+| 13 | **ROUTE** | Turns this strip to its routing face, the M470R. It does nothing while the bucket with the routing is also on the screen. |
+| 14 | **EQ** | Opens the equalizer of this channel. |
+| 15 | **GCA** | Puts the strip on a GCA master. Each push goes to the next one, 1 to 8, and then to none. The key shows the number and lights. |
+| 16 | **GCAS** | Opens the bucket of the eight GCA masters. |
+| 17 | **Tape** | Holds the name of the channel. Click it to write (16 characters at most), to colour it or to draw on it. A new source puts a new tape on top. A click on an old strip at its left goes back to that source. |
+| 18 | **INSERT RETURN** | In the drawer under the bottom screw. Selects the flow that comes back into the insert of the channel. |
+
+#### How to put a source on the air
+
+1. Click the source screen and pick the flow of the source.
+2. Pull the fader to the bottom.
+3. Push CH ON until it lights.
+4. Raise the fader until the meter shows the level that you want.
+5. Turn PAN to put the sound left or right.
+
+**Result:** The sound is in MASTER 1 and MASTER 2, and the meter moves with it.
+
+#### How to find a channel that makes a noise
+
+1. Use SOLO off the air: it changes the masters.
+2. Push SOLO on the first channel and listen.
+3. Push SOLO again and go to the next channel.
+4. Push CH ON on the noisy channel to turn it off.
+5. Make sure that no SOLO key is amber.
+
+**Result:** Only the noisy channel is off, and the mix is complete again.
+
+#### How to record the moves of a fader
+
+1. Push TOUCH on the strip.
+2. Start the automation take.
+3. Hold the fader and make the move.
+4. Let go of the fader: writing stops.
+5. Push READ and play the take again.
+
+**Result:** The fader follows the move that you made.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| The meter moves, but the channel is not in the mix. | Another channel is in SOLO, or no bus is selected. | Set each SOLO key to off. Then push ROUTE and make sure that M1 and M2 are lit. |
+| The fader moves by itself. | The strip follows a take of the automation. | Push OFF or SAFE on the strip. |
+| The fader is up, but the channel is quiet or silent. | The channel is on a GCA master that is down or off. | Push GCAS and raise that master, or push GCA until no number shows. |
+| The source screen shows GONE. | The sender of the flow stopped. | Start the sender again, or pick another flow. |
+
+#### Good to know
+
+- The keys of the M470B at the side select which eight channels you see.
+- PUSH moves the sound in depth. It is not a push button.
+
+### M460 M460 Assignment Module
+
+#### What it is for
+
+This M460 routes one of the channels 57 to 128. It does the same job as the M470R of channels 1 to 56, but each aux send also has its own key. Use it to select the buses and the foldback of the channel.
+
+#### How it works
+
+The strip is the routing face of the same channel that the M470F shows as a fader. The white keys send the sound to the masters and the sub groups. The amber keys turn the eight sends on and off, and the knobs set their levels. Sends 1 to 4 are the aux buses. Sends 5 to 8 have the name FB (foldback, the sound that performers hear). The Audio Tap makes the mix.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **M1 and M2** | Send the channel to MASTER 1 (left) and MASTER 2 (right). Both start on. |
+| 2 | **SUB 1 to SUB 8** | Send the channel to the sub groups. They work in pairs: an odd number takes the left share of PAN, an even number the right. |
+| 3 | **A1 to A4** | Turn aux sends 1 to 4 on or off. The level of the knob stays. |
+| 4 | **FB5 to FB8** | Turn sends 5 to 8, the foldback, on or off. |
+| 5 | **Source screen** | Selects the flow of the channel. It is the same source that the fader face shows. |
+| 6 | **Meter** | Shows the level of the channel. |
+| 7 | **SENS** | Sets the input sensitivity from −20 to +20 dB. It starts at 0 dB, and a double-click sets it back. |
+| 8 | **INSERT** | Puts the insert in the path, after the equalizer and compressor and before the fader. It starts out. |
+| 9 | **TRANSDUCER** | Opens the page where you pick the maker, the model, the type and the pattern of the microphone. |
+| 10 | **Send knobs** | Sets the level of the send from off to +10 dB. Turn left from the 6 o'clock position for PRE (before the fader), or right for POST (after the fader). It starts off. A double-click changes the tap at the same level, and Control + click sets 0 dB. |
+| 11 | **FB5-8 / A1-4** | Changes the four knobs of all the strips between sends 1 to 4 and sends 5 to 8. |
+| 12 | **FADER** | Turns this strip to its fader face. |
+| 13 | **EQ** | Opens the equalizer of this channel. |
+| 14 | **GCA** | Puts the strip on the next GCA master, 1 to 8, and then on none. |
+| 15 | **GCAS** | Opens the bucket of the eight GCA masters. |
+| 16 | **Tape** | Holds the name of the channel. Click it to write, to colour it or to draw on it. |
+| 17 | **INSERT RETURN** | In the drawer under the bottom screw. Selects the flow that comes back into the insert. |
+
+#### How to send a channel to the foldback of a performer
+
+1. Push FB5-8 until the knobs show sends 5 to 8.
+2. Push the amber FB5 key until it lights.
+3. Turn the knob of send 5 to the left, for a send before the fader.
+4. Stop at the level that the performer asks for.
+
+**Result:** The performer hears the channel, also when its fader is down.
+
+#### How to move a channel from the masters to a sub group
+
+1. Push SUB 1 and SUB 2 until they light.
+2. Push M1 and M2 until they are dark.
+3. Go to the SUMMING bucket and look at groups 1 and 2.
+
+**Result:** The channel comes into the masters through its sub group only.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| The amber key is lit, but nothing goes to the bus. | The knob of that send is at off. | Turn the knob away from the 6 o'clock position. |
+| The foldback goes away when the fader is down. | The send is set to POST. | Double-click the knob to change it to PRE at the same level. |
+| INSERT is lit, but the sound is not processed. | No sound comes back, so the channel continues without the insert. | Push the bottom screw and pick the return flow. |
+
+#### Good to know
+
+- You see this face on the banks from 57-64 to 121-128. The banks before it show the M470R.
+- The M460 bucket under its own name is another module: it routes flows to the outputs of the ROUTER.
+
+### M470R Assignment Module
+
+#### What it is for
+
+The M470R is the routing face of channels 1 to 56. Use it to select where a channel goes: the masters, the eight sub groups and the eight aux sends. The sensitivity, the insert and the microphone data are also here.
+
+#### How it works
+
+It is the same channel as the M470F, seen from the other side. The Audio Tap takes the source and applies SENS. The sound then goes through the equalizer, the compressor, the insert and the fader to the buses that are lit. Each aux send takes the sound before the fader (PRE) or after it (POST).
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **M1 and M2** | Send the channel to MASTER 1 (left) and MASTER 2 (right). Both start on. |
+| 2 | **SUB 1 to SUB 8** | Send the channel to the sub groups. They work in pairs: an odd number takes the left share of PAN, an even number the right. They start off. |
+| 3 | **Source screen** | Selects the flow of the channel. |
+| 4 | **Meter** | Shows the level of the channel. |
+| 5 | **SENS** | Sets the input sensitivity from −20 to +20 dB in five turns. It starts at 0 dB, and a double-click sets it back. |
+| 6 | **INSERT** | Puts the insert in the path, after the equalizer and compressor and before the fader. It starts out. |
+| 7 | **TRANSDUCER** | Opens the page where you pick the MAKER, MODEL, TYPE and PATTERN of the microphone. |
+| 8 | **AUX 1 to AUX 4** | Sets the level of the send from off to +10 dB. Turn left from the 6 o'clock position for PRE (before the fader), or right for POST (after the fader). It starts off. A double-click changes the tap at the same level, and Control + click sets 0 dB. A right click opens a panel with the PAN of the send. |
+| 9 | **Middle of an aux knob** | Turns the send off and on. The level stays. |
+| 10 | **A5-8 / A1-4** | Changes the four knobs of all the strips between sends 1 to 4 and sends 5 to 8. |
+| 11 | **FADER** | Turns this strip to its fader face, the M470F. The other strips stay. |
+| 12 | **EQ** | Opens the equalizer of this channel. |
+| 13 | **GCA** | Puts the strip on the next GCA master, 1 to 8, and then on none. |
+| 14 | **GCAS** | Opens the bucket of the eight GCA masters. |
+| 15 | **Tape** | Holds the name of the channel. Click it to write, to colour it or to draw on it. |
+| 16 | **Bottom screw** | Opens the drawer of the insert. It lights while the return has sound. It is red when INSERT is in and no sound comes back. |
+| 17 | **INSERT RETURN** | In the drawer under the bottom screw. Selects the flow that comes back into the insert. |
+
+#### How to group the microphones of a band
+
+1. Push SUB 1 and SUB 2 on each microphone channel.
+2. Push M1 and M2 on the same channels until they are dark.
+3. Open the SUMMING bucket.
+4. Raise the faders of groups 1 and 2.
+
+**Result:** Two faders control the level of the whole band.
+
+#### How to send a channel to an effect
+
+1. Turn AUX 1 to the right, to 0 dB.
+2. Pick the AUX 1 flow as the source of the effect.
+3. Pick the output of the effect as the source of a free channel.
+4. Raise the fader of that channel.
+
+**Result:** The effect follows the fader of the first channel.
+
+#### How to put a processor in the insert
+
+1. Pick the flow wbs-faders-ins- with the channel number as the source of the processor.
+2. Push the bottom screw of the strip.
+3. Pick the output of the processor at INSERT RETURN.
+4. Push INSERT until it lights.
+
+**Result:** The sound goes through the processor before the fader, and the screw is lit.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| The bottom screw is red. | INSERT is in, but no sound comes back. The channel goes on without the insert. | Pick the return flow in the drawer, or push INSERT to take it out. |
+| The channel is only on one side. | Only M1 or only M2 is lit. | Push the other master key. |
+| The aux send stops when you pull the fader down. | The knob is on the POST side. | Double-click the knob: it goes to PRE at the same level. |
+
+### M473 Submaster Module
+
+#### What it is for
+
+The M473 is the master of one of the eight sub groups. Use it to control many channels, such as all the microphones of a band, with one fader. It can also send the group to the eight aux buses.
+
+#### How it works
+
+The channels that have SUB n lit come into group n directly. A flow that you pick on the screen is added to them. The sum goes through the insert and the fader, and then to MASTER 1, to MASTER 2 and to the aux sends. A group starts on, at 0 dB, and assigned to both masters. The Audio Tap makes the sum.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **AUX 8 to AUX 1** | Sets the level of the send from off to +10 dB. Turn left from the 6 o'clock position for PRE (before the fader), or right for POST (after the fader). It starts off. A double-click changes the tap at the same level, and Control + click sets 0 dB. |
+| 2 | **Middle of an aux knob** | Turns the send off and on. The level stays. |
+| 3 | **ON** | Turns the group on or off. All its channels follow. |
+| 4 | **INSERT** | Puts the insert of the group in the path, before the fader. It starts out. |
+| 5 | **SUB screen** | Shows the number of the group. Click it to add one more flow to the group. |
+| 6 | **M1 and M2** | Send the group to MASTER 1 (left) and MASTER 2 (right). Both start on. |
+| 7 | **Fader** | Sets the level of the group, from off to 15 dB of gain. Unity gain is at the −15 mark. A double-click goes to unity. |
+| 8 | **Meter** | Shows the level of the group, one bar for each channel of its sound. |
+| 9 | **OFF, READ, TOUCH, LATCH, WRITE** | Select what the automation does with this strip. OFF does not record or play. READ follows the take. TOUCH, the start mode, writes while you hold the fader. LATCH writes from the first move until the stop. WRITE replaces the take as it runs. |
+| 10 | **SAFE** | Protects the strip: playback never moves it. |
+| 11 | **TRIM** | Makes the mode keys write and play a trim offset in place of the move itself. |
+| 12 | **ALL** | Selects the kind of control that the mode keys set. Each push goes to the next kind: ALL, FADER, CUT, SOFT. |
+| 13 | **Tape** | Holds the name of the group. Click it to write, to colour it or to draw on it. |
+| 14 | **INSERT RETURN** | In the drawer under the bottom screw. Selects the flow that comes back into the insert of the group. |
+
+#### How to control a group of channels with one fader
+
+1. Go to the routing face of each channel.
+2. Push the SUB key of the group, and push M1 and M2 off.
+3. Come back to the SUMMING bucket.
+4. Write the name of the group on its tape.
+5. Move the fader of the group.
+
+**Result:** All the channels of the group go up and down together, and their own balance stays.
+
+#### How to compress a whole group
+
+1. Pick the flow wbs-faders-gins- with the group number as the source of the compressor.
+2. Push the bottom screw of the M473.
+3. Pick the output of the compressor at INSERT RETURN.
+4. Push INSERT until it lights.
+
+**Result:** The compressor works on the sum of the group.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| A channel is louder than you expect when the group is up. | The channel goes to the masters directly and also through the group. | On the channel, push M1 and M2 until they are dark. |
+| The group fader is up, but you hear nothing. | No channel has the SUB key of this group, or ON is off. | Push ON, and look at the SUB keys of the channels. |
+| The group is only on one side. | The channels use only one group of the pair. | Push the two SUB keys of the pair, and raise the two groups. |
+
+#### Good to know
+
+- The console has eight M473 modules, SUB 1 to SUB 8. For a stereo group, use an odd and an even number together.
+
+### M479 AUX Summing Module
+
+#### What it is for
+
+The M479 has the masters of four aux buses. Use it to set the level that leaves the console for an effect, a foldback or another user of the bus.
+
+#### How it works
+
+The aux sends of the channels and of the sub groups add up on their bus. The M479 sets the level of that sum, and the Audio Tap sends it out as a flow. One module has AUX 1 to AUX 4, and the other has AUX 5 to AUX 8. From top to bottom the highest number comes first. Each master starts on, at 0 dB.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **VU meter** | Shows the level of the bus. 0 VU is −20 dBFS. |
+| 2 | **ON** | Turns the bus on or off. |
+| 3 | **LEVEL** | Sets the level of the bus from off to +10 dB. A double-click sets 0 dB. |
+| 4 | **Tape** | Holds the name of the bus, such as the effect that it feeds. Click it to write. |
+
+#### How to feed an effect from an aux bus
+
+1. Push ON of AUX 1 until it lights.
+2. Double-click its LEVEL for 0 dB.
+3. Turn AUX 1 on each channel that needs the effect.
+4. Turn LEVEL until the effect gets the correct level.
+5. Write the name of the effect on the tape.
+
+**Result:** The needle shows the sum of the sends, and the effect gets it.
+
+#### How to stop one bus quickly
+
+1. Find the tape with the name of the bus.
+2. Push its ON key.
+
+**Result:** The lamp of the key is out, and the bus is silent. The sends of the channels do not change.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| The needle does not move. | No channel sends to the bus, or the sends are off. | Turn the knob of this aux on a channel, away from off. |
+| The needle moves, but the receiver is silent. | The receiver does not take the flow of this bus. | Pick the aux flow in the source list of the receiver. |
+
+### M470G GCA Master Module
+
+#### What it is for
+
+The M470G is a group fader without sound of its own. Use it to change the level of many channels together when they do not go to the same bus. The console has eight of them, GCA 1 to GCA 8.
+
+#### How it works
+
+No sound goes through a GCA master. It adds its gain to the fader of each channel that has its number on the GCA key. The sends after the fader follow it. The sends before the fader do not. At unity, the −15 mark, it changes nothing.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **ON** | Turns the whole GCA on or off. Off mutes each channel on it. It starts on. |
+| 2 | **Channel numbers** | Show the channels on this GCA. Push a number to take that channel off. The list shows NO CHANNELS when it is empty. |
+| 3 | **Fader** | Sets the gain that each channel of the GCA gets, from off to +15 dB. Unity gain is at the −15 mark. A double-click goes to unity. |
+| 4 | **Tape** | Holds the name of the GCA. Click it to write, to colour it or to draw on it. |
+
+#### How to control the guests with one fader
+
+1. Go to the FADERS bucket.
+2. Push GCA on each guest channel until it shows 1.
+3. Open the GCA bucket.
+4. Make sure that the numbers of the guests show on GCA 1.
+5. Move the fader of GCA 1.
+
+**Result:** All guests get louder or quieter together. Their own faders do not move.
+
+#### How to take one channel out of the group
+
+1. Find the number of the channel on the M470G.
+2. Push that number.
+
+**Result:** The number goes away, and the channel has only the level of its own fader.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| A channel is silent, but its fader is up and CH ON is lit. | Its GCA master is off or at the bottom. | Push ON and raise the fader of the GCA. |
+| A foldback does not follow the GCA. | The send is set to PRE, before the fader. | Set the send to POST on the routing face of the channel. |
+| The level of a channel jumps when you put it on a GCA. | The fader of the GCA is not at unity. | Double-click the fader of the GCA first. |
+<!-- /made:manual -->
+
 ## Front
 
 <!-- made:front -->
