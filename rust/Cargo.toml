@@ -15,6 +15,7 @@ serde_json = { version = "1", features = ["preserve_order"] }
 wbs-log = { git = "https://github.com/WardBeckSystems/Ward-Beck-Module-Core", rev = "90d1329ce39c98502886496b9df920c260bd554d" }
 wbs-plugin = { git = "https://github.com/WardBeckSystems/Ward-Beck-Module-Core", rev = "90d1329ce39c98502886496b9df920c260bd554d" }
 wbs-values = { git = "https://github.com/WardBeckSystems/Ward-Beck-Module-Core", rev = "90d1329ce39c98502886496b9df920c260bd554d" }
+wbs-tally = { git = "https://github.com/WardBeckSystems/Ward-Beck-Module-Core", rev = "90d1329ce39c98502886496b9df920c260bd554d" }
 wbs-mxl = { git = "https://github.com/WardBeckSystems/Ward-Beck-Module-Core", rev = "90d1329ce39c98502886496b9df920c260bd554d" }
 wbs-rackio = { git = "https://github.com/WardBeckSystems/Ward-Beck-Module-Core", rev = "90d1329ce39c98502886496b9df920c260bd554d" }
 

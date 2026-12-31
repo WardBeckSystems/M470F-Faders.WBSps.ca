@@ -11,6 +11,7 @@
     "gcas",
     "groups",
     "listen_clear",
+    "on_air",
     "outs",
     "pfl_point",
     "solo_in_place",
@@ -88,6 +89,10 @@
       "items": {
         "$ref": "#/definitions/TrackFeed"
       }
+    },
+    "on_air": {
+      "description": "Any channel or sub-group is on air (on_air.rs).",
+      "type": "boolean"
     }
   },
   "definitions": {
@@ -122,6 +127,7 @@
         "m1",
         "m2",
         "on",
+        "on_air",
         "pan",
         "pfl",
         "pull",
@@ -308,6 +314,10 @@
         "track_pan": {
           "description": "PAN TO TRACK: the channel PAN shares the signal between the odd and the even tracks.",
           "type": "boolean"
+        },
+        "on_air": {
+          "description": "On air: the channel has a source and its gain reaches MASTER, straight or through a sub-group (on_air.rs).",
+          "type": "boolean"
         }
       }
     },
@@ -371,6 +381,7 @@
         "m1",
         "m2",
         "on",
+        "on_air",
         "sub"
       ],
       "properties": {
@@ -456,6 +467,10 @@
             "type": "number",
             "format": "double"
           }
+        },
+        "on_air": {
+          "description": "On air: its signal reaches MASTER (on_air.rs).",
+          "type": "boolean"
         }
       }
     },

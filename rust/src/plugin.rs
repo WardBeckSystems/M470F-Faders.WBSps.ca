@@ -446,9 +446,20 @@ pub fn params() -> Vec<wbs_plugin::params::Parameter> {
     // New parameters go here, at the end: NMOS (Networked Media Open Specifications) IS-12 numbers them in this order.
     // The mode of SOLO can take signal off air (solo in place mutes the other strips), so it is marked `on_air`. A change
     // of the mode puts every SOLO key out, so an undo of it would not bring the console back: it is `without_undo`.
-    parameters.push(Parameter::boolean(MODULE, "faders/solo_in_place", "FADERS · SOLO IN PLACE").read(API_PATH, "/solo_in_place").write(API_PATH, r#"{"solo_in_place": $v}"#).on_air().without_undo());
+    parameters.push(Parameter::boolean(MODULE, "faders/solo_in_place", "FADERS · SOLO IN PLACE").read(API_PATH, "/solo_in_place").write(API_PATH, r#"{"solo_in_place": $v}"#).on_air().without_undo().two_presses("solo_mode"));
     let listen_points: Vec<&str> = crate::ListenPoint::ALL.iter().map(|point| point.name()).collect();
     parameters.push(Parameter::options(MODULE, "faders/pfl_point", "FADERS · PFL POINT", &listen_points).read(API_PATH, "/pfl_point").write(API_PATH, r#"{"pfl_point": $v}"#));
+    // "On air", worked out from the whole path (on_air.rs): read only. They do not have the mark `on_air` ("can take
+    // signal off air"): they say what is on air, they change nothing. The rack sets their tallies itself (`own_tally`).
+    for number in 1..=crate::STRIPS {
+        let (path, label) = crate::on_air::strip_tally(number);
+        parameters.push(Parameter::boolean(MODULE, path, label).read(API_PATH, format!("/channels/{}/on_air", number - 1)).own_tally());
+    }
+    for number in 1..=crate::GROUPS {
+        let (path, label) = crate::on_air::group_tally(number);
+        parameters.push(Parameter::boolean(MODULE, path, label).read(API_PATH, format!("/groups/{}/on_air", number - 1)).own_tally());
+    }
+    parameters.push(Parameter::boolean(MODULE, crate::on_air::ANY_TALLY.0, crate::on_air::ANY_TALLY.1).read(API_PATH, "/on_air").own_tally());
     parameters
 }
 
@@ -470,8 +481,27 @@ mod tests {
                 wbs_plugin::params::Kind::Enum(options) => serde_json::json!(options[0]),
                 _ => serde_json::json!(0),
             };
-            parameter.body(&probe).unwrap_or_else(|error| panic!("{error}"));
+            // A parameter that only reads (the on-air tallies) has no body.
+            if parameter.set.is_some() {
+                parameter.body(&probe).unwrap_or_else(|error| panic!("{error}"));
+            }
         }
+    }
+
+    /// One message turns solo in place on: the mark of two presses is for the pages, and the Tap asks nothing
+    /// (XTM issue 400: LOGIC and the control protocols act at once).
+    #[test]
+    fn one_message_sets_the_parameter_that_is_marked_for_two_presses() {
+        let parameters = super::params();
+        let marked: Vec<&wbs_plugin::params::Parameter> = parameters.iter().filter(|parameter| parameter.two_presses.is_some()).collect();
+        assert_eq!(marked.iter().map(|parameter| parameter.path.as_str()).collect::<Vec<_>>(), ["faders/solo_in_place"]);
+        let (route, body) = marked[0].body(&serde_json::json!(true)).unwrap();
+        assert_eq!(route, "/api/faders");
+        let parsed = crate::body::parse(body.as_object().unwrap()).unwrap();
+        assert!(matches!(parsed, crate::body::FadersPost::SoloMode(setting) if setting.solo_in_place), "the body of the one message is the whole change");
+        let mut state = crate::Rack::new();
+        crate::set_solo_mode(&mut state, true);
+        assert!(state.solo_in_place);
     }
 
     /// The listen keys, SOLO CLEAR and the mode of SOLO are not in the change log; the mode is marked on air; the two
@@ -487,8 +517,17 @@ mod tests {
             assert!(!of(path).without_undo, "{path} is a setting: an undo may set it back");
         }
         assert!(of("faders/solo_in_place").on_air && of("faders/3/solo").on_air && !of("faders/3/pfl").on_air && !of("faders/pfl_point").on_air);
-        let last_two: Vec<&str> = parameters[parameters.len() - 2..].iter().map(|parameter| parameter.path.as_str()).collect();
+        // The on-air tallies came after them (XTM issue 401): 128 channels, eight sub-groups and the console, the last.
+        let tallies = crate::STRIPS + crate::GROUPS + 1;
+        let last_two: Vec<&str> = parameters[parameters.len() - tallies - 2..parameters.len() - tallies].iter().map(|parameter| parameter.path.as_str()).collect();
         assert_eq!(last_two, ["faders/solo_in_place", "faders/pfl_point"]);
+        let on_air = &parameters[parameters.len() - tallies..];
+        assert_eq!((on_air[0].path.as_str(), on_air[crate::STRIPS].path.as_str(), on_air[tallies - 1].path.as_str()), ("faders/1/on_air", "faders/group/1/on_air", "faders/on_air"));
+        // They only read, they are no "can take signal off air" mark, and the rack sets their tallies itself.
+        assert!(on_air.iter().all(|parameter| parameter.set.is_none() && !parameter.on_air && parameter.own_tally && parameter.kind == wbs_plugin::params::Kind::Bool));
+        assert!(!of("faders/3/on").own_tally);
+        // The second press for solo in place belongs to the page (XTM issue 400): the mark names the row of the table.
+        assert_eq!(of("faders/solo_in_place").two_presses, Some("solo_mode"));
         assert_eq!(of("faders/pfl_point").kind, wbs_plugin::params::Kind::Enum(vec!["input".into(), "pre_eq".into(), "post_eq".into(), "pre_fader".into()]));
         let (_, body) = of("faders/pfl_point").body(&serde_json::json!("post_eq")).unwrap();
         assert_eq!(body, serde_json::json!({"pfl_point": "post_eq"}));

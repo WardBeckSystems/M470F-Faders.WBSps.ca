@@ -133,6 +133,8 @@ pub struct FaderChannel {
     pub tracks: Vec<usize>,
     /// PAN TO TRACK: the channel PAN shares the signal between the odd and the even tracks.
     pub track_pan: bool,
+    /// On air: the channel has a source and its gain reaches MASTER, straight or through a sub-group (on_air.rs).
+    pub on_air: bool,
 }
 
 /// One M473 sub-group: a flow of any width, its level and ON onto M1 / M2 (folded to stereo) and the four auxiliary sends. Why:
@@ -182,6 +184,8 @@ pub struct Group {
     pub auxiliary_sends: Vec<Auxiliary>,
     /// The peak of each channel, dBFS.
     pub dbfs: Vec<f64>,
+    /// On air: its signal reaches MASTER (on_air.rs).
+    pub on_air: bool,
 }
 
 /// An auxiliary master (M479). Why: the M479 face draws from it.
@@ -287,6 +291,8 @@ pub struct Faders {
     pub tracks: Vec<Track>,
     /// The eight direct track feeds (the strips of the M460 rack).
     pub track_feeds: Vec<TrackFeed>,
+    /// Any channel or sub-group is on air (on_air.rs).
+    pub on_air: bool,
 }
 
 /// One track bus (multitrack out). Why: the track keys and the track output controls draw from it.
