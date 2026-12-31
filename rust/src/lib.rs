@@ -138,7 +138,7 @@
 //! - POST /api/faders: `{aux_master: 1…8, level_db?, on?}`
 //! - POST /api/faders: `{pfl_point: "input"|"pre_eq"|"post_eq"|"pre_fader"}` (where PFL takes each strip; listen.rs);
 //!   GET gives `pfl_point`
-//! - POST /api/faders: `{solo_in_place: bool}` (the mode of SOLO); GET gives `solo_in_place`
+//! - POST /api/faders: `{solo_in_place: bool}` (the mode of SOLO; a change puts every SOLO key out); GET gives `solo_in_place`
 //! - POST /api/faders: `{gca: 1…8, level_db?, on?}` (a GCA (Group Control Amplifier) master, M470G); `{ch, gca: 0…8}`
 //!   puts a strip on a GCA
 //! - … `gcas: [{gca, level_db, on, strips: [ch]}] ×8`; each channel has `gca`: 0 (none) … 8
@@ -1030,6 +1030,17 @@ fn post_strip(body: ChannelSet) {
     }
 }
 
+/// Sets the mode of SOLO. A change of the mode puts every SOLO key out, under the same lock.
+///
+/// Why: a SOLO that was lit to hear a channel in the monitor would otherwise cut every other channel from MASTER and SUB at
+/// the moment solo in place goes on.
+fn set_solo_mode(state: &mut Rack, solo_in_place: bool) {
+    if state.solo_in_place != solo_in_place {
+        state.strips.iter_mut().for_each(|strip| strip.solo = false);
+        state.solo_in_place = solo_in_place;
+    }
+}
+
 /// Applies POST /api/faders: one sub-group (`group`), one AUXILIARY master (`aux_master`), or one strip (`ch`) or one of its
 /// AUXILIARY sends (`ch` + `aux`). Saves, then gives the status.
 ///
@@ -1038,7 +1049,7 @@ fn post_strip(body: ChannelSet) {
 pub fn post(body: &Map<String, Value>) -> Result<Value, String> {
     match body::parse(body)? {
         FadersPost::ListenPoint(setting) => lock(rack()).listen_point = setting.listen_point,
-        FadersPost::SoloMode(setting) => lock(rack()).solo_in_place = setting.solo_in_place,
+        FadersPost::SoloMode(setting) => set_solo_mode(&mut lock(rack()), setting.solo_in_place),
         FadersPost::Group(setting) => post_group(setting),
         FadersPost::GroupAuxiliary(setting) => apply_auxiliary_send(&mut lock(rack()).groups[setting.group - 1].auxiliary_sends[setting.auxiliary - 1], body::SendKeys { level_decibels: setting.level_decibels, before_fader: setting.before_fader, on: setting.on, pan: setting.pan, follow: setting.follow, rear: setting.rear }),
         FadersPost::AuxiliaryMaster(setting) => {
@@ -1125,6 +1136,22 @@ mod tests {
     use crate::store::{load_groups, load_into};
 
     /// Checks that the devices list has the 128 channels, the 8 sub-groups, then MASTER, PFL, AFL, SUB 1 … 8, AUXILIARY 1 … 8 and the 8 group control amplifiers.
+    /// A change of the SOLO mode puts every SOLO key out and keeps SOLO SAFE, PFL and AFL; the same mode again changes nothing.
+    #[test]
+    fn a_change_of_the_solo_mode_puts_solo_out() {
+        let mut state = crate::Rack::new();
+        let strip = &mut state.strips[2];
+        (strip.solo, strip.solo_safe, strip.after_fader_listen) = (true, true, true);
+        crate::set_solo_mode(&mut state, false);
+        assert!(state.strips[2].solo, "the same mode: the key stays");
+        crate::set_solo_mode(&mut state, true);
+        let strip = &state.strips[2];
+        assert!(state.solo_in_place && !strip.solo && strip.solo_safe && strip.after_fader_listen);
+        state.strips[2].solo = true;
+        crate::set_solo_mode(&mut state, false);
+        assert!(!state.solo_in_place && !state.strips[2].solo);
+    }
+
     #[test]
     fn devices_channels_groups_buses() {
         let listed = devices();
