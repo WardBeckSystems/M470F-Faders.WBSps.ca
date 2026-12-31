@@ -14,7 +14,7 @@
 import { test, before, after, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -48,6 +48,18 @@ const EDITOR = `<!doctype html><meta charset="utf-8"><script type="module">
     let timer = setInterval(look, 250);
     window.editor = { modes, writing, player, every(milliseconds) { clearInterval(timer); timer = setInterval(look, milliseconds); } };
   </script>`;
+
+/**
+ * The same two pages with the storage guard of the XTM (html/boot/storage-guard.js) and no ALLOW MEMORY: each window then
+ * keeps everything in a session of its own. The editor has its storage across the windows, as its main.ts does.
+ */
+const GUARD = `<script>${readFileSync(join(shell, 'html', 'boot', 'storage-guard.js'), 'utf8')}</script>`;
+const STRIPS_APART = STRIPS.replace('<meta charset="utf-8">', `<meta charset="utf-8">${GUARD}`);
+const EDITOR_APART = EDITOR.replace('<meta charset="utf-8">', `<meta charset="utf-8">${GUARD}`)
+  .replace('const look = linkStrips({ tracks: () => tracks }, player, localStorage);',
+    `const { acrossWindows, windowChannel, windowsApart } = await import(${JSON.stringify(`/${editorModule}/web/across-windows.ts`)});
+    const { STRIP_ENTRIES } = await import(${JSON.stringify(`/${editorModule}/web/strips.ts`)});
+    const look = linkStrips({ tracks: () => tracks }, player, acrossWindows(localStorage, STRIP_ENTRIES, windowChannel(), windowsApart));`);
 
 let vite, server, chrome, cache, browserContextId, strips, editor;
 const errors = [];
@@ -101,6 +113,8 @@ before(async () => {
   server = createServer((request, answer) => {
     if (request.url === '/strips-test') answer.writeHead(200, HEADERS).end(STRIPS);
     else if (request.url === '/editor-test') answer.writeHead(200, HEADERS).end(EDITOR);
+    else if (request.url === '/strips-apart') answer.writeHead(200, HEADERS).end(STRIPS_APART);
+    else if (request.url === '/editor-apart') answer.writeHead(200, HEADERS).end(EDITOR_APART);
     else if (request.url.startsWith('/api/')) answer.writeHead(404).end();
     else vite.middlewares(request, answer, () => answer.writeHead(404).end());
   });
@@ -189,6 +203,24 @@ test('WRITING stays while the editor is a hidden window, whose timers Chrome run
   await editor.read(`window.editor.writing.add('CH001/fader'); window.editor.every(1000)`);
   await strips.until(`${MARKED} === 'CH001'`, 'the mark');
   for (const end = Date.now() + 5000; Date.now() < end; await sleep(50)) assert.equal(await strips.read(MARKED), 'CH001');
+});
+
+test('without ALLOW MEMORY, the strips and an editor in a window of its own still follow each other', async () => {
+  const stripsApart = await openPage('/strips-apart', `window.built && document.querySelector('${keySelector('CH001', 'safe')}') !== null`);
+  const editorApart = await openPage('/editor-apart', 'window.editor !== undefined');
+  for (const page of [stripsApart, editorApart]) assert.equal(await page.read(`typeof window.wbsSessionOnly === 'function' && localStorage.getItem('wbs_storage_consent') !== 'allowed'`), true, 'the guard runs and memory is not allowed');
+  await stripsApart.read(`localStorage.setItem('xtm.test.apart', 'strips')`);
+  assert.equal(await editorApart.read(`localStorage.getItem('xtm.test.apart')`), null, 'each window has a storage of its own');
+  await sleep(400); // the editor looked one time
+  await stripsApart.read(`document.querySelector('${keySelector('CH001', 'read')}').click()`);
+  await editorApart.until(`window.editor.modes.get('CH001/fader') === 'read'`, 'READ of the strip in the editor');
+  await editorApart.read(`window.editor.modes.set('CH002/fader', 'latch')`);
+  await stripsApart.until(isLit('CH002', 'latch'), 'LATCH of the editor on the strip');
+  assert.equal(await stripsApart.read(isLit('CH001', 'read')), true, 'the press stays');
+  await editorApart.read(`window.editor.writing.add('CH001/fader')`);
+  await stripsApart.until(`${MARKED} === 'CH001'`, 'the WRITING mark');
+  // The pages with one storage heard the channel too, and took nothing from it.
+  assert.deepEqual(await stored(), {}, 'the windows that share a storage are left alone');
 });
 
 test('no script of the pages failed', () => assert.deepEqual(errors, []));
