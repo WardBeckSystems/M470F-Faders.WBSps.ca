@@ -156,6 +156,28 @@ export const NO_TAP_WHY = 'Start the Ward-Beck Audio Tap: it does the mixing';
  */
 const channelOn = (channel: FaderCh) => `<button type="button" class="wr-chon${channel.on ? ' lit' : ''}" data-mf-key="on" aria-pressed="${escapeMarkup(channel.on)}" aria-label="CH ON, channel ${channel.ch}" title="${faders.online ? `CH ON: channel ${channel.ch} on or off` : NO_TAP_WHY}"${faders.online ? '' : ' aria-disabled="true"'}><span>CH ON</span></button>`;
 
+/** Why the PFL and AFL keys do nothing with an Audio Tap that has no listen busses. */
+const NO_LISTEN_WHY = 'This Audio Tap has no PFL / AFL busses: update it';
+
+/**
+ * Gives the keys over the meter: SOLO, PFL (pre-fader listen), AFL (after-fader listen) and SOLO SAFE. A key is lit
+ * only while the TAP has the bus or the mode that it names. SOLO is red and reads SIP while solo in place is on.
+ */
+function listenKeys(channel: FaderCh): string {
+  const inPlace = faders.soloInPlace();
+  const solo = key('data-mf-key="solo"', !!channel.solo, inPlace ? 'red' : 'amber', inPlace ? 'SIP' : 'SOLO', inPlace
+    ? 'SOLO IN PLACE IS ON: while a channel is soloed, the masters and subs carry only the soloed and the SOLO SAFE channels'
+    : 'SOLO: the monitor hears the channel after its fader (the AFL bus); the masters and subs do not change');
+  const listen = (name: 'pfl' | 'afl', lit: boolean, colour: string, title: string) => {
+    const bus = faders.online && !!faders.s.buses[name];
+    const html = key(`data-mf-key="${name}"`, bus && lit, colour, name.toUpperCase(), bus || !faders.online ? title : NO_LISTEN_WHY);
+    return bus ? html : html.replace('<button ', '<button disabled ');
+  };
+  const safe = faders.online && faders.s.solo_in_place !== undefined;
+  const safeKey = key('data-mf-key="solo_safe"', safe && channel.solo_safe, 'green', 'S SAFE', safe || !faders.online ? 'SOLO SAFE: solo in place does not mute this channel' : 'This Audio Tap has no SOLO SAFE: update it');
+  return `<div class="mf-solo${inPlace ? ' mf-solo-in-place' : ''}">${solo}${listen('pfl', channel.pfl, 'amber', 'PFL: the monitor hears the channel before its fader')}${listen('afl', channel.afl, 'green', 'AFL: the monitor hears the channel after its fader, PAN kept')}${safe ? safeKey : safeKey.replace('<button ', '<button disabled ')}</div>`;
+}
+
 /** Gives the FADER page: the input selector, channel ON, SOLO, PAN · PUSH · PICK, the fader and the meter. */
 function faderPage(channel: FaderCh): string {
   return `<div class="mf-page mf-fader-page">
@@ -177,7 +199,7 @@ function faderPage(channel: FaderCh): string {
     </div>
     </div>
     <div class="mf-fm" data-strip-meter="${channel.ch}">
-      <div class="mf-solo">${key('data-mf-key="solo"', !!channel.solo, 'amber', 'SOLO', 'SOLO: while any channel is soloed, the masters and subs carry only the soloed ones')}</div>
+      ${listenKeys(channel)}
       ${automationKeys(channelIdentifier(channel.ch))}
       <div class="pgf mf-pg" style="--pos:${faderCapPosition(levelOf(channel))}">${FADER_SCALE}${FADER_SCALE.replace('class="pgf-scale"', 'class="pgf-scale pgf-scale-r"')}<i class="pgf-slot" aria-hidden="true"></i>${PG_CAP}
         <input type="range" class="pgf-range" data-mf="lvl" data-detents="${faderCapPosition(0).toFixed(3)}" min="0" max="1" step="0.001" value="${faderCapPosition(levelOf(channel)).toFixed(3)}" aria-label="${escapeMarkup(`${channel.ch} level`)}" title="${escapeMarkup(`Level ${faderMark(levelOf(channel))} (bottom = off; Ctrl + click or double-click: −15, unity)`)}"${faders.online ? '' : ' disabled'}></div>

@@ -239,7 +239,10 @@ M470F (FADER page):
 |---|---|
 | Input selector | The MXL flow of the channel. The outputs of the bucket are not in the list. A source that is gone shows its last name and GONE; its id is in the tooltip. |
 | CH ON | Turns the channel on and off (also the PRE sends). |
-| SOLO | Solo in place. |
+| SOLO | The monitor hears the channel after its fader (the AFL bus). In the solo in place mode (the key reads SIP, red) the masters and subs carry only the soloed and the SOLO SAFE channels. |
+| PFL | Pre-fader listen: the monitor hears the channel before its fader. |
+| AFL | After-fader listen: the monitor hears the channel after its fader, PAN kept. |
+| S SAFE | SOLO SAFE: solo in place does not mute this channel. |
 | PAN · PUSH · PICK | Left … right, closer … away, and the height. On a placed channel they move its position on the map. Double-click: centre. The API key of PICK is `pull`. |
 | Fader | +15 dB at the top, off (∞) at the bottom, with the P&G taper. Double-click: unity. |
 | Meter | The bars of the AMS-81 (micro POD-22), or one vertical VU in the Ward-Beck.ca and McCurdy.ca themes |
@@ -331,7 +334,7 @@ All the routes and fields:
 
 ```
 GET  /api/faders   {channels: [...] ×128, groups: [...] ×8, aux_masters: [...] ×8, gcas: [...] ×8, buses: {master, sub, aux}, outs: [...], error}
-POST /api/faders   {"ch": 1…128, "flow"?, "sens_db"?, "filt"?, "comp"?, "ins"?, "level_db"?, "pan"?, "push"?, "pull"?, "on"?, "solo"?, "m1"?, "m2"?, "subs"?, "gca"?: 0…8}
+POST /api/faders   {"ch": 1…128, "flow"?, "sens_db"?, "filt"?, "comp"?, "ins"?, "level_db"?, "pan"?, "push"?, "pull"?, "on"?, "solo"?, "solo_safe"?, "pfl"?, "afl"?, "m1"?, "m2"?, "subs"?, "gca"?: 0…8}
 POST /api/faders   {"ch": 1…128, "aux": 1…8, "level_db"?, "pre"?, "on"?}
 POST /api/faders   {"group": 1…8, "flow"?, "filt"?, "comp"?, "ins"?, "level_db"?, "on"?, "m1"?, "m2"?}
 POST /api/faders   {"group": 1…8, "aux": 1…8, "level_db"?, "pre"?, "on"?}
@@ -674,7 +677,12 @@ MIDI (Musical Instrument Digital Interface) 2.0: see [midi/README.md](midi/READM
 - The EQ of CH 1-8 is M462B.11 … .18, of 9-16 M462A.11 … .18, of 17-24 M462.11 … .18. CH 25-48 use the same models at
   .51 … .58. The COMPRESSOR of CH n is M466.n (CH 25-48: M466.51 … .74).
 - CH 49-128 use copy 100 + n of both, and the EQ model goes round by bank: M462B.149, M462A.157, M462.165 and on.
-- SOLO is solo in place: MASTER and SUB carry only the soloed strips. The AUX sends do not change.
+- SOLO has one mode for the console, set on the circuit board of the Cue/HP monitor module. MONITOR ONLY (the start):
+  SOLO feeds the AFL bus, and MASTER and SUB do not change. SOLO IN PLACE: MASTER and SUB carry only the soloed and the
+  SOLO SAFE strips. The AUX sends do not change.
+- PFL and AFL are two busses (`wbs-faders-pfl`, `wbs-faders-afl`). The monitor controller plays the one that is asked
+  for in place of its source. PFL takes each strip at one place for the whole console: INPUT, PRE EQ, POST EQ or PRE
+  FADER (the start). No programme output changes. PFL and AFL are not saved.
 
 ## Files
 

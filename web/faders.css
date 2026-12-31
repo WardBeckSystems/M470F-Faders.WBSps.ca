@@ -253,12 +253,22 @@ html.xtm-console-stacked #fadersStage .mf-fm > .mf-pg { right: 0; }
 .mf-pan-row.mf-pan3 > .mf-on-solo > .wr-chon { flex: none; width: min(100%, 64px); height: auto; aspect-ratio: 1; margin: 0; }
 .mf-pan-row.mf-pan3 > .mf-knobs3 { flex: none; margin-left: auto; }
 .mf-fm > .mf-solo { position: absolute; top: 0; left: calc(50% + 46px); z-index: 2; }
-.mf-fm > .mf-solo .mf-key { width: 30px; height: 24px; }
-.mf-fm > .mf-solo ~ .mf-bars { top: 30px; }
+/* SOLO, PFL, AFL and SOLO SAFE (the user, 2026-12-31: "Where there is a SOLO button there should be AFL and PFL").
+ * PFL and AFL stand side by side under SOLO, all low, so the automation keys and the meter still fit under them. */
+html body .mf-fm > .mf-solo:not(#wf):not(#wf) { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; width: 30px; }
+.mf-fm > .mf-solo > .mf-key[data-mf-key="solo"], .mf-fm > .mf-solo > .mf-key[data-mf-key="solo_safe"] { grid-column: 1 / -1; }
+html body .mf-fm > .mf-solo .mf-key:not(#wf):not(#wf):not(#wf) { width: 100%; height: 12px; min-width: 0; min-height: 0; padding: 0; margin: 0; font-size: 6px; line-height: 9px; letter-spacing: 0; }
+html body .mf-fm > .mf-solo .mf-key[data-mf-key="pfl"]:not(#wf):not(#wf):not(#wf), html body .mf-fm > .mf-solo .mf-key[data-mf-key="afl"]:not(#wf):not(#wf):not(#wf) { height: 11px; font-size: 5.5px; }
+html body .mf-fm > .mf-solo .mf-key[data-mf-key="solo_safe"]:not(#wf):not(#wf):not(#wf) { height: 9px; font-size: 5px; line-height: 7px; }
+html body .mf-fm > .mf-solo .mf-key > b:not(#wf):not(#wf) { position: static; display: block; margin: 0; padding: 0; font: inherit; letter-spacing: -0.02em; white-space: nowrap; transform: none; }
+html body .mf-fm > .mf-solo .mf-key:disabled:not(#wf):not(#wf):not(#wf) { opacity: 0.3; }
+/* Solo in place is on: it mutes programme buses, so the whole group has a red frame. */
+.mf-fm > .mf-solo.mf-solo-in-place { outline: 2px solid #dc2626; outline-offset: 1px; border-radius: 2px; }
+.mf-fm > .mf-solo ~ .mf-bars { top: 37px; }
 /* OFF, READ, TOUCH, LATCH, WRITE and SAFE under SOLO, and the meter under them (user, 2026-12-25). Each mode has its
  * colour (XTM (Ward-Beck XTM console) issue 348): OFF white, READ green, TOUCH amber, LATCH blue, WRITE red. SAFE is not a
  * mode and is violet. */
-.mf-fm > .mf-automation { position: absolute; top: 28px; left: calc(50% + 39px); z-index: 2; display: flex; flex-direction: column; gap: 2px; width: 44px; }
+.mf-fm > .mf-automation { position: absolute; top: 36px; left: calc(50% + 39px); z-index: 2; display: flex; flex-direction: column; gap: 2px; width: 44px; }
 .mf-fm > .mf-automation .mf-automation-key { width: 100%; height: 20px; min-width: 0; padding: 0; font-size: 0.55rem; }
 .mf-automation-key[data-mf-automation="off"] { --mf-mode: #f4f4f5; }
 .mf-automation-key[data-mf-automation="read"] { --mf-mode: #22c55e; }
@@ -278,12 +288,12 @@ html body .mf-fm > .mf-automation button.mf-automation-key:disabled:not(#wf):not
 /* At the right edge of the strip, clear of the fader's right-hand scale (user, 2026-12-25: "touch and all the automation
  * should be move right"). */
 html body[class*="theme-"] .mf-fm > .mf-solo { top: 0; bottom: auto; left: auto; right: -4px; }
-html body[class*="theme-"] .mf-fm > .mf-automation { left: auto; right: -4px; top: 28px; width: 30px; }
+html body[class*="theme-"] .mf-fm > .mf-automation { left: auto; right: -4px; top: 36px; width: 30px; }
 /* Small (user, 2026-12-25: "much smaller"). The three identifiers that match nothing outrank the key styles of every
  * theme, WIREFRAME's too, which otherwise made large grey blocks with no lettering. */
 html body .mf-fm > .mf-automation { align-items: center; gap: 1px; }
 html body .mf-fm > .mf-automation button.mf-automation-key:not(#wf):not(#wf):not(#wf) {
-  width: 30px; height: 8px !important; min-height: 0; padding: 0; margin: 0; font-size: 6px; line-height: 7px;
+  width: 30px; height: 7px !important; min-height: 0; padding: 0; margin: 0; font-size: 5.5px; line-height: 6px;
   border-width: 1px !important; border-radius: 2px !important; color: #fff; text-shadow: none; }
 html body .mf-fm > .mf-automation button.mf-automation-key[aria-pressed="true"]:not(#wf):not(#wf):not(#wf) { background: var(--mf-mode) !important; color: #000 !important; }
 /* A sub group's auxiliary knobs stand over the right side of its fader, so its keys go under them, in the column

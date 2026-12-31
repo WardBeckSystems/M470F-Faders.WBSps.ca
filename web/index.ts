@@ -240,7 +240,7 @@ export class FadersView {
         const now = !channel[keyName]; // set() changes c at once
         faders.set({ ch: channelNumber, [keyName]: now });
         if (keyName === 'on') announce(`Channel ${channelNumber} ${now ? 'on' : 'off'}`); // XTM#176: heard, not only seen
-      } else if (keyName === 'solo') faders.set({ ch: channelNumber, solo: !channel.solo });
+      } else if (keyName === 'solo' || keyName === 'solo_safe' || keyName === 'pfl' || keyName === 'afl') faders.set({ ch: channelNumber, [keyName]: !channel[keyName] });
       else if (keyName === 'ins') faders.set({ ch: channelNumber, ins: !channel.ins });
       else if (sub) { const subs = Array.from({ length: SUBS }, (_, subIndex) => !!channel.subs[subIndex]); subs[+sub[1] - 1] = !subs[+sub[1] - 1]; faders.set({ ch: channelNumber, subs }); }
       else if (auxiliaryOn) faders.set({ ch: channelNumber, aux: +auxiliaryOn[1], on: channel.aux[+auxiliaryOn[1] - 1].on === false });

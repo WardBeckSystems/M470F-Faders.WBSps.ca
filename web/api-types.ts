@@ -20,6 +20,10 @@ export interface Faders {
   /** The summing outputs now. */
   outs: SumOut[];
   error: string;
+  /** Where PFL (pre-fader listen) takes each strip. */
+  pfl_point: ListenPoint;
+  /** The mode of SOLO: true, solo in place (MASTER and SUB carry only the soloed and the safe strips); false, SOLO only feeds the monitor. */
+  solo_in_place: boolean;
 }
 
 /** One M470F channel. Why: the M470F draws itself from it. */
@@ -60,6 +64,12 @@ export interface FaderCh {
   on: boolean;
   /** SOLO in place. */
   solo: boolean;
+  /** SOLO SAFE: solo in place does not mute the channel. */
+  solo_safe: boolean;
+  /** PFL (pre-fader listen): the strip is on the PFL bus. */
+  pfl: boolean;
+  /** AFL (after-fader listen): the strip is on the AFL bus. */
+  afl: boolean;
   /** The assign to MASTER 1 (left). */
   m1: boolean;
   /** The assign to MASTER 2 (right). */
@@ -153,6 +163,10 @@ export interface Buses {
   sub: Bus;
   /** wbs-faders-aux, 4 channels. */
   aux: Bus;
+  /** wbs-faders-pfl, 2 channels: PFL (pre-fader listen). Absent until its flow is there. */
+  pfl?: Bus | null;
+  /** wbs-faders-afl, 2 channels: AFL (after-fader listen). Absent until its flow is there. */
+  afl?: Bus | null;
 }
 
 /** One transmitter of the rack and its levels. Why: the bus meters read it. */
@@ -174,8 +188,11 @@ export interface SumOut {
 /** The bus of a summing output. Why: the face tells SUB n from auxiliary n. */
 export type OutBus = "sub" | "aux";
 
+/** The place of the strip that PFL takes, one choice for the console. In the order of the signal. */
+export type ListenPoint = "input" | "pre_eq" | "post_eq" | "pre_fader";
+
 /** The POST /api/faders body: one strip, one send of a strip, one sub-group, one send of a sub-group or one auxiliary master. Why: `post` applies exactly one of them; `group` wins over `aux_master`, and that over `ch`. */
-export type FadersPost = ChSet | ChAuxSet | GroupSet | GroupAuxSet | AuxMasterSet | GcaSet;
+export type FadersPost = ChSet | ChAuxSet | GroupSet | GroupAuxSet | AuxMasterSet | GcaSet | ListenPointSet | SoloModeSet;
 
 /** A change to one M470F strip: `ch` and the keys that change. Why: the M470F keys, knobs and fader send it. */
 export interface ChSet {
@@ -205,6 +222,12 @@ export interface ChSet {
   on?: boolean;
   /** SOLO in place. */
   solo?: boolean;
+  /** SOLO SAFE: solo in place does not mute the channel. */
+  solo_safe?: boolean;
+  /** PFL (pre-fader listen). */
+  pfl?: boolean;
+  /** AFL (after-fader listen). */
+  afl?: boolean;
   /** The assign to MASTER 1 (left). */
   m1?: boolean;
   /** The assign to MASTER 2 (right). */
@@ -293,4 +316,16 @@ export interface GcaSet {
   /** The level, decibels (−80 = OFF … +15; 0 = unity, the −15 mark). */
   level_db?: number;
   on?: boolean;
+}
+
+/** The choice of the place that PFL (pre-fader listen) takes: `pfl_point`. Why: the monitor module's circuit board sends it. */
+export interface ListenPointSet {
+  /** Where PFL takes each strip. */
+  pfl_point: ListenPoint;
+}
+
+/** The mode of SOLO for the console: `solo_in_place`. Why: the monitor module's circuit board sends it. */
+export interface SoloModeSet {
+  /** true: solo in place. false: SOLO only feeds the monitor. */
+  solo_in_place: boolean;
 }

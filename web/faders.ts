@@ -113,7 +113,7 @@ export const OWN = ['wbs-faders-master', 'wbs-faders-sub', 'wbs-faders-aux'];
 /** Gives channel `ch` with the defaults of the TAP. Why: the face draws the rack before the first poll. */
 const freshChannel = (channel: number): FaderCh => ({
   ch: channel, stereo: false, flow: '', label: '', sens_db: 0, filt: true, comp: false, filt_module: '', comp_module: '', ins: false, ins_send: '', ins_ret: '', ins_label: '',
-  level_db: 0, pan: 0, push: 0, pull: 0, on: true, solo: false, m1: true, m2: true,
+  level_db: 0, pan: 0, push: 0, pull: 0, on: true, solo: false, solo_safe: false, pfl: false, afl: false, m1: true, m2: true,
   subs: Array(SUBS).fill(false), gca: 0, aux: Array.from({ length: 8 }, () => 0).map(() => ({ level_db: AUXILIARY_OFF, pre: false, on: true, pan: null, rear: 0 })), dbfs: [],
 });
 /** Gives a bus without levels. */
@@ -124,9 +124,12 @@ const freshGroup = (group: number): Group => ({
   level_db: 0, on: true, m1: true, m2: true, aux: Array.from({ length: 8 }, () => 0).map(() => ({ level_db: AUXILIARY_OFF, pre: false, on: true, pan: null, rear: 0 })), dbfs: [],
 });
 
+/** The reply as a TAP gives it: one from before the SOLO mode and the PFL point has neither. */
+type Reply = Omit<Faders, 'solo_in_place' | 'pfl_point'> & Partial<Pick<Faders, 'solo_in_place' | 'pfl_point'>>;
+
 /** The state of the console, its poll and its changes. Why: one client for all the racks of the console. */
 class FadersClient {
-  s: Faders = { channels: [], groups: [], aux_masters: [], gcas: [], buses: { master: freshBus(OWN[0]), sub: freshBus(OWN[1]), aux: freshBus(OWN[2]) }, outs: [], error: '' };
+  s: Reply = { channels: [], groups: [], aux_masters: [], gcas: [], buses: { master: freshBus(OWN[0]), sub: freshBus(OWN[1]), aux: freshBus(OWN[2]) }, outs: [], error: '' };
   /** True when the last poll got an answer from the TAP. */
   online = false;
   /** Goes up by 1 at each new state. Why: the views paint only after a change. */
@@ -146,6 +149,11 @@ class FadersClient {
   /** Polls only while `el` shows. Why: a hidden view must not load the TAP ("lazy off screen"). */
   watch(element: Element): void { this.timer.watch(element); }
 
+  /** Tells if solo in place is on. A TAP from before the SOLO mode has no other SOLO than in place. */
+  soloInPlace(): boolean {
+    return this.online && (this.s.solo_in_place ?? true);
+  }
+
   /** Gives channel `n`, or its defaults before the first poll. */
   ch(channelNumber: number): FaderCh {
     return this.s.channels.find((channel) => channel.ch === channelNumber) ?? freshChannel(channelNumber);
@@ -161,7 +169,7 @@ class FadersClient {
     this.busy = true;
     try {
       const reply: Partial<Faders> = await (await fetch(`${DAEMON}/api/faders`, { cache: 'no-store' })).json();
-      this.s = { channels: reply.channels ?? [], groups: reply.groups ?? [], aux_masters: reply.aux_masters ?? [], gcas: reply.gcas ?? [], buses: reply.buses ?? this.s.buses, outs: reply.outs ?? [], error: reply.error ?? '' };
+      this.s = { solo_in_place: reply.solo_in_place, pfl_point: reply.pfl_point, channels: reply.channels ?? [], groups: reply.groups ?? [], aux_masters: reply.aux_masters ?? [], gcas: reply.gcas ?? [], buses: reply.buses ?? this.s.buses, outs: reply.outs ?? [], error: reply.error ?? '' };
       this.online = true;
       this.stamp++;
     } catch {
@@ -173,8 +181,8 @@ class FadersClient {
     }
     if (this.polls++ % 4 === 0) await this.pollReturns();
     // Draw again only when a value other than the meters (and the fader in the hand) changed.
-    const shape = JSON.stringify([[this.ret.ch, this.ret.sg].map((returns) => returns.map((insertReturn) => [insertReturn.inputs, insertReturn.channels > 0])),this.s.channels.map((channel) => [channel.flow, channel.label, channel.on, channel.solo, channel.filt, channel.comp, channel.ins, channel.ins_label, channel.m1, channel.m2, channel.subs, channel.gca, channel.aux.map((send) => [send.pre, send.on])]),
-      this.s.groups.map((group) => [group.flow, group.label, group.channels, group.ins, group.ins_label, group.on, group.m1, group.m2, group.aux.map((send) => [send.pre, send.on])]), this.s.aux_masters.map((master) => master.on), this.s.error]);
+    const shape = JSON.stringify([[this.ret.ch, this.ret.sg].map((returns) => returns.map((insertReturn) => [insertReturn.inputs, insertReturn.channels > 0])),this.s.channels.map((channel) => [channel.flow, channel.label, channel.on, channel.solo, channel.solo_safe, channel.pfl, channel.afl, channel.filt, channel.comp, channel.ins, channel.ins_label, channel.m1, channel.m2, channel.subs, channel.gca, channel.aux.map((send) => [send.pre, send.on])]),
+      this.s.groups.map((group) => [group.flow, group.label, group.channels, group.ins, group.ins_label, group.on, group.m1, group.m2, group.aux.map((send) => [send.pre, send.on])]), this.s.aux_masters.map((master) => master.on), this.s.error, this.s.solo_in_place, !!this.s.buses.pfl, !!this.s.buses.afl]);
     if (shape !== this.shape) { this.shape = shape; this.emit(); }
   }
 
@@ -224,6 +232,8 @@ class FadersClient {
   set(body: FadersPost): void {
     if (!this.online) return;
     const post = () => void fetch(`${DAEMON}/api/faders`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => {});
+    // The settings of the console as a whole (the SOLO mode, the PFL point): the next poll shows them.
+    if ('solo_in_place' in body || 'pfl_point' in body) return post();
     if ('gca' in body && !('ch' in body)) {
       // a GCA master (M470G): {gca, level_db?, on?}
       const amplifier = this.s.gcas.find((amplifier) => amplifier.gca === body.gca);
