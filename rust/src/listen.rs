@@ -12,7 +12,9 @@
 //! SOLO goes onto AFL too while the console is not in the solo in place mode (`solo_in_place` off).
 //!
 //! Neither changes MASTER, SUB or AUXILIARY. Each bus is its own flow, written all the time (silence while no key is in).
-//! `listening_flow` names the bus that the monitor controller should play now.
+//! `listening_flow` names the bus that the monitor controller should play now. The monitor controller is a process of
+//! its own when the Tap runs split, so `publish` writes that name into `LISTEN_FILE`, in the folder of the MXL (Media
+//! eXchange Layer) rings, which every process of the Tap has.
 //!
 //! Why a separate file: the listen buses are one job, apart from the mix that goes to air.
 
@@ -70,6 +72,8 @@ impl ListenPoint {
 
 /// The two listen transmitters: flow id, label, channels. Why: the worker writes them, and GET and the devices list them.
 pub const LISTEN_OUTPUTS: [(&str, &str, usize); 2] = [("wbs-faders-pfl", "FADERS PFL", 2), ("wbs-faders-afl", "FADERS AFL", 2)];
+/// The file that names the listen bus to play ("" for none). The M475A (crate wbs-headphones) reads the same name.
+pub(crate) const LISTEN_FILE: &str = "wbs-console-listen";
 /// The place of the PFL bus in `LISTEN_OUTPUTS`.
 pub(crate) const BEFORE_FADER: usize = 0;
 /// The place of the AFL bus in `LISTEN_OUTPUTS`.
@@ -91,7 +95,7 @@ pub fn listening_flow() -> Option<&'static str> {
 
 /// Notes which bus has a key in. Why: the worker calls it for each block, so `listening_flow` names only a bus that is
 /// written now.
-pub(crate) fn note_listening(strips: &[Strip], solo_in_place: bool) {
+pub(crate) fn note_listening(strips: &[Strip], solo_in_place: bool) -> bool {
     let value = if strips.iter().any(|strip| strip.before_fader_listen) {
         BEFORE_FADER + 1
     } else if strips.iter().any(|strip| on_after_fader_bus(strip, solo_in_place)) {
@@ -99,7 +103,22 @@ pub(crate) fn note_listening(strips: &[Strip], solo_in_place: bool) {
     } else {
         0
     };
-    LISTENING.store(value as u8, Ordering::Relaxed);
+    LISTENING.swap(value as u8, Ordering::Relaxed) != value as u8
+}
+
+/// Writes the name of the listen bus into `LISTEN_FILE`, when it is not what the file says. Why: the opener thread calls
+/// it (it opens a file, which the worker must not).
+pub(crate) fn publish() {
+    let path = std::path::Path::new(&wbs_mxl::engine().shared_memory_base_folder()).join(LISTEN_FILE);
+    let name = listening_flow().unwrap_or_default();
+    if std::fs::read_to_string(&path).is_ok_and(|written| written == name) {
+        return;
+    }
+    // A reader never sees half a name: the file is made beside it, then renamed onto it.
+    let next = path.with_extension("next");
+    if let Err(error) = std::fs::write(&next, name).and_then(|()| std::fs::rename(&next, &path)) {
+        wbs_log::warn("faders", &format!("could not write {}: {error}", path.display()));
+    }
 }
 
 /// Tells if `strip` is on the AFL bus: its AFL key is in, or its SOLO while SOLO only feeds the monitor.

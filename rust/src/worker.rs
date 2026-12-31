@@ -376,7 +376,9 @@ impl Worker {
     /// masters, and the meters of the buses.
     fn mix(&mut self, block: Block) {
         let mut state = lock(rack());
-        note_listening(&state.strips, state.solo_in_place);
+        if note_listening(&state.strips, state.solo_in_place) {
+            self.opener.ask(); // its thread tells the monitor controller
+        }
         for channel in self.buses.iter_mut().flatten().chain(self.listen_buses.iter_mut().flatten()) {
             channel.clear();
             channel.resize(block.frame_count, 0.0);

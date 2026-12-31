@@ -70,6 +70,7 @@ impl Clerk for FadersClerk {
             crate::store::save(); // the name stays beside its flow for the day that the source is gone
         }
         sync_summing_outputs();
+        crate::listen::publish();
     }
 }
 

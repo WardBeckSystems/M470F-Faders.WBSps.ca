@@ -168,6 +168,11 @@ fn a_pass_writes_the_listen_flows_from_before_and_after_the_fader() {
             }
         }
         assert_eq!(crate::listening_flow(), heard);
+        worker.opener.ask();
+        worker.pass();
+        worker.opener.desk().look(Instant::now(), &mut FadersClerk);
+        let told = std::path::Path::new(&engine().shared_memory_base_folder()).join(crate::listen::LISTEN_FILE);
+        assert_eq!(std::fs::read_to_string(told).expect("the monitor controller is told"), heard.unwrap_or_default());
     }
     *lock(rack()) = crate::Rack::new();
 }
