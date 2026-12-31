@@ -159,6 +159,7 @@
 //! The Tap keeps the settings in faders.json beside the log.
 
 mod mix_manifest;
+mod input;
 mod inserts;
 mod auxiliary;
 pub mod before_fader_rule;
