@@ -44,12 +44,12 @@ const taped = (face: InsertFace, store: TapeStore, id: string, fallback: () => s
   const panel = face.panel!;
   // A channel equaliser: the ROUTER and FADER keys left of the LF gain, the other two corners of the triangle (user, 2026-12-10:
   // `"router and fader on the EQ"`, "it is a triangle now").
-  const navigation = channel ? [{ kind: 'html' as const, key: 'nav', at: [+(panel.w * 0.24).toFixed(2), inRowHeight(panel) + 20] as [number, number], w: +(panel.w * 0.36).toFixed(2) }] : [];
+  const navigation = channel ? [{ kind: 'html' as const, key: 'nav', at: [+(panel.width * 0.24).toFixed(2), inRowHeight(panel) + 20] as [number, number], width: +(panel.width * 0.36).toFixed(2) }] : [];
   return {
     ...face, tapes: store, tapeMaximum: 16,
-    panel: { ...panel, items: [...panel.items, { kind: 'html', key: 'tape', at: [panel.w / 2, inRowHeight(panel) + 9], w: panel.w - 8 }, ...navigation] },
+    panel: { ...panel, items: [...panel.items, { kind: 'html', key: 'tape', at: [panel.width / 2, inRowHeight(panel) + 9], width: panel.width - 8 }, ...navigation] },
     html: (state) => ({
-      ...(face.html?.(state) ?? {}), tape: maskingTape(store, id, fallback(), { cls: 'ir-tape' }),
+      ...(face.html?.(state) ?? {}), tape: maskingTape(store, id, fallback(), { className: 'ir-tape' }),
       ...(channel ? { nav: `<div class="ceq-nav"><button type="button" class="mf-turn" data-ceq-to="fadersroute" data-ceq-ch="${channel}" title="ROUTER: this channel's routing (M470R)">ROUTER</button><button type="button" class="mf-turn" data-ceq-to="faders" data-ceq-ch="${channel}" title="FADER: this channel's fader (M470F)">FADER</button></div>` } : {}),
     }),
   };

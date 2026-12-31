@@ -107,11 +107,11 @@
 //! The bodies, as their JSON (JavaScript Object Notation) keys are written on the wire:
 //! - GET  /api/faders:
 //!   `{channels: [{ch, stereo, flow, label, sens_db, filt, comp, filt_module, comp_module, ins,`
-//!   `ins_send, ins_ret, ins_label, level_db, pan, on, solo, m1, m2, subs: [8], aux: [{level_db, pre, on}] ×4, dbfs}] ×128,`
+//!   `ins_send, ins_ret, ins_label, level_db, pan, on, solo, m1, m2, subs: [8], aux: [{level_db, pre, on}] ×8, dbfs}] ×128,`
 //!   `groups, aux_masters, buses: {master|sub|aux: {flow, dbfs}}, outs: [{flow, label, bus: "sub"|"aux", n}], error}`
 //!   (`ins_label` is the label of the return, "" while nothing comes back; `outs` are the summing outputs now)
 //! - … `groups: [{group, flow, label, channels, filt, comp, filt_module, comp_module, ins, ins_send, ins_ret,`
-//!   `ins_label, level_db, on, m1, m2, aux: [{level_db, pre, on}] ×4, dbfs: [channels]}] ×8`
+//!   `ins_label, level_db, on, m1, m2, aux: [{level_db, pre, on}] ×8, dbfs: [channels]}] ×8`
 //! - … `aux_masters: [{level_db, on, talk}] ×8` (`talk`: the INTERCOM talk wbs-coms-aux<n> is read)
 //! - POST /api/faders: `{ch: 1…128, flow?, sens_db?, filt?, comp?, ins?, level_db?, pan?, push?, pull?, on?, solo?, m1?,`
 //!   `m2?, subs?: [bool ×8] | {"n": bool}}`
