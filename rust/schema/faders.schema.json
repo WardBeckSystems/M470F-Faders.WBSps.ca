@@ -57,7 +57,7 @@
       "type": "string"
     },
     "tracks": {
-      "description": "The 32 track busses (multitrack outs).",
+      "description": "The 32 track busses (multitrack outputs).",
       "type": "array",
       "items": {
         "$ref": "#/definitions/Track"
@@ -223,7 +223,7 @@
           }
         },
         "tracks": {
-          "description": "The track busses (multitrack outs) of the channel, 1 … 32.",
+          "description": "The track busses (multitrack outputs) of the channel, 1 … 32.",
           "type": "array",
           "items": {
             "type": "integer",

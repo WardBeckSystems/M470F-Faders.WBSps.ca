@@ -118,7 +118,7 @@
           "minimum": 0.0
         },
         "tracks": {
-          "description": "Track assigns to change: {\"n\": bool}, n 1 … 32.",
+          "description": "Track assigns to change: {\"n\": true or false}, n 1 … 32.",
           "type": "object",
           "additionalProperties": {
             "type": "boolean"
@@ -378,7 +378,7 @@
           "type": "string"
         },
         "tracks": {
-          "description": "Track assigns to change: {\"n\": bool}, n 1 … 32.",
+          "description": "Track assigns to change: {\"n\": true or false}, n 1 … 32.",
           "type": "object",
           "additionalProperties": {
             "type": "boolean"

@@ -7,7 +7,7 @@
 //!
 //! `parse` reads a body as loosely as `post` read it before: a switch takes any value (`wbs_values::is_switched_on`: the
 //! parameters of IS-07, IS-12 and LOGIC send 1 / 0 and "on"), a number is clamped to its range, and `subs` is
-//! `[bool ×8]` or `{"n": bool}`. The schema gives the strict form that the face sends. The test
+//! `[bool ×8]` or `{"n": true or false}`. The schema gives the strict form that the face sends. The test
 //! `typed_bodies_parse_back` sends each typed body through `parse`, so a key of the schema that `parse` does not read
 //! fails it.
 //!
@@ -91,7 +91,7 @@ pub struct ChannelSet {
     /// The GCA (Group Control Amplifier) of the strip: 1 … 8, 0 for none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub gca: Option<usize>,
-    /// Track assigns to change: {"n": bool}, n 1 … 32.
+    /// Track assigns to change: {"n": true or false}, n 1 … 32.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tracks: Option<BTreeMap<String, bool>>,
     /// PAN TO TRACK.
@@ -246,7 +246,7 @@ pub struct TrackFeedSet {
     /// The flow of the feed ("" for none). It cannot be an output of the rack.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub flow: Option<String>,
-    /// Track assigns to change: {"n": bool}, n 1 … 32.
+    /// Track assigns to change: {"n": true or false}, n 1 … 32.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tracks: Option<BTreeMap<String, bool>>,
 }
@@ -322,7 +322,7 @@ fn auxiliary_send_keys(body: &Map<String, Value>) -> Result<SendKeys, String> {
     Ok(SendKeys { level_decibels: number_at(body, "level_db", AUXILIARY_RANGE)?, before_fader: switch(body, "pre"), on: switch(body, "on"), pan: number_at(body, "pan", [-1.0, 1.0])?, follow: switch(body, "follow"), rear: number_at(body, "rear", [0.0, 1.0])? })
 }
 
-/// Reads the track assigns {"n": bool}. Why: a channel and a direct feed have the same.
+/// Reads the track assigns {"n": true or false}. Why: a channel and a direct feed have the same.
 fn track_assigns(body: &Map<String, Value>) -> Result<Option<BTreeMap<String, bool>>, String> {
     let Some(value) = body.get("tracks") else { return Ok(None) };
     let keyed = value.as_object().ok_or("tracks must be {n: bool}")?;
@@ -425,7 +425,7 @@ pub fn parse(body: &Map<String, Value>) -> Result<FadersPost, String> {
 }
 
 impl SubsSet {
-    /// Gives the SUB assigns `cur` with this change. Why: `{"n": bool}` changes one, the list changes the first eight.
+    /// Gives the SUB assigns `cur` with this change. Why: `{"n": true or false}` changes one, the list changes the first eight.
     pub fn applied(&self, mut current: [bool; SUBS]) -> [bool; SUBS] {
         match self {
             SubsSet::All(assigns) => assigns.iter().take(SUBS).enumerate().for_each(|(sub_index, assigned)| current[sub_index] = *assigned),

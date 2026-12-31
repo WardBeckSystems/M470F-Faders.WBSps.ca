@@ -1,5 +1,5 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
-//! The track busses of the rack: the multitrack outs (tape outs), TRACK 1 … 32. Their assigns, the direct feeds, the
+//! The track busses of the rack: the multitrack outputs (tape outputs), TRACK 1 … 32. Their assigns, the direct feeds, the
 //! output level and cut of each track, the mix onto them, their output flows and their settings in faders.json.
 //!
 //! Why a separate file: the console had no track busses. All of them is here, so that the other busses do not change.

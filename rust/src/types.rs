@@ -97,7 +97,7 @@ pub struct FaderChannel {
     pub auxiliary_sends: Vec<Auxiliary>,
     /// The peak of each channel of the strip, dBFS (−120 for silence).
     pub dbfs: Vec<f64>,
-    /// The track busses (multitrack outs) of the channel, 1 … 32.
+    /// The track busses (multitrack outputs) of the channel, 1 … 32.
     pub tracks: Vec<usize>,
     /// PAN TO TRACK: the channel PAN shares the signal between the odd and the even tracks.
     pub track_pan: bool,
@@ -237,7 +237,7 @@ pub struct Faders {
     #[serde(rename = "outs")]
     pub summing_outputs: Vec<SumOut>,
     pub error: String,
-    /// The 32 track busses (multitrack outs).
+    /// The 32 track busses (multitrack outputs).
     pub tracks: Vec<Track>,
     /// The eight direct track feeds (the strips of the M460 rack).
     pub track_feeds: Vec<TrackFeed>,

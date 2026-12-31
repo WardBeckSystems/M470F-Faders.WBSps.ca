@@ -7,7 +7,7 @@
 //!
 //! This file holds the state of the rack, its API (Application Programming Interface) and its start. Other files:
 //! - names.rs: the names of the insert modules and of the send and return flows.
-//! - tracks.rs: the track busses (multitrack outs), TRACK 1 … 32: assigns, levels, mix and outputs.
+//! - tracks.rs: the track busses (multitrack outputs), TRACK 1 … 32: assigns, levels, mix and outputs.
 //! - mix.rs: the gain laws, the fold to stereo and the sum onto the buses.
 //! - inserts.rs: the wiring of the inserts to the FILTERS and COMPRESSOR racks and to the ROUTER.
 //! - worker.rs: the thread that reads the inputs, mixes them and writes the buses.
@@ -307,7 +307,7 @@ pub struct Strip {
     pub group_control_amplifier: usize,
     /// The sends to AUXILIARY 1 … 8.
     pub auxiliary_sends: [AuxiliarySend; AUXILIARIES],
-    /// The track busses (multitrack outs) that the strip is assigned to.
+    /// The track busses (multitrack outputs) that the strip is assigned to.
     pub tracks: TrackSend,
     /// Where each send sits now: (pan, rear). The worker ramps from here.
     auxiliary_places: [(f64, f64); AUXILIARIES],
