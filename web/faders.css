@@ -465,3 +465,15 @@ html body .sg-mod .sg-fm > .mf-automation { left: auto; right: 30px; top: 34%; w
 .mf-auxpan button:focus-visible { outline: 2px solid var(--focus-ring, #38bdf8); }
 /* paired with the router rack (rack-pair.ts): neither half turns over to the other's face */
 .mf-paired [data-mf-key="page"] { opacity: 0.3; pointer-events: none; }
+
+/* GCA (Group Control Amplifier) hold and signs (XTM #440). A strip on a shut group is held: its cap is dim (the range is
+   read only, not disabled). The sign stands in a corner of the GCA key and of the strip's number on the M470G: a bar
+   while held, a triangle up or down while the sum of fader and master is past an end of the range. Steady and not
+   inverted: this is no fault. The colour is the group function's (#428), amber until that is there. */
+.pgf[data-group-held] .pgf-cap { opacity: 0.42; filter: saturate(0.4); }
+.pgf[data-group-held] .pgf-range { cursor: not-allowed; }
+[data-group-mark] { position: relative; }
+[data-group-mark]::after { position: absolute; top: -3px; right: -2px; min-width: 0.9em; padding: 0 1px; border-radius: 2px; background: #14171a; color: var(--function-group, #f59e0b); font: 900 0.5rem/1.1 'Helvetica Neue', Helvetica, Arial, sans-serif; text-align: center; pointer-events: none; }
+[data-group-mark="held"]::after { content: '\2014'; }
+[data-group-mark="above"]::after { content: '\25B2'; }
+[data-group-mark="below"]::after { content: '\25BC'; }

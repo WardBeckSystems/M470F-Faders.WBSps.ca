@@ -26,6 +26,8 @@ import { tapOrHold } from '../../src/core/tap-or-hold';
 
 import { pushRot } from '../../src/modules/elma-knob';
 import { announce } from '../../src/app/announce';
+import { footLine } from '../../src/app/foot-line';
+import { gcaSpoken } from './group-names';
 import { positionOf, faderModuleHtml, NO_TAP_WHY, setAuxiliaryPage, auxiliaryRotation, sensitivityRotation, names, levelOf, faderCapPosition, depthOf, panOf, pushOf, pullOf, placed, placedLive, followTap, movingAtTap, tapeStack, setTapeStack, stackSource, sendOfPosition, sendPosition, paintSendKnob } from './M470F';
 import { placement, placementLive, onPlacement, type PlaceLink } from '../../src/modules/venue/current';
 import { onState } from '../../src/state/statebase';
@@ -137,7 +139,7 @@ export class FadersView {
       const slider = (inputEvent.target as HTMLElement).closest<HTMLInputElement>('input[data-mf]');
       if (slider) this.send(slider, false);
     });
-    this.element.addEventListener('pointerdown', (pointerEvent) => { if ((pointerEvent.target as HTMLElement).closest('input[data-mf]')) this.held = true; });
+    this.element.addEventListener('pointerdown', (pointerEvent) => { if ((pointerEvent.target as HTMLElement).closest('input[data-mf]')) { this.held = true; this.refused.clear(); } });
     // On release: build again only if a build was held back while the fader moved (render() returned early).
     for (const eventName of ['pointerup', 'pointercancel'] as const) window.addEventListener(eventName, () => { if (this.held) { this.held = false; if (this.owed) this.render(); } });
     // A rack that is not on the screen is drawn again once when it shows, not at each change while it is hidden.
@@ -264,6 +266,8 @@ export class FadersView {
   private send(slider: HTMLInputElement, now: boolean): void {
     // The range of the fader is the position of the cap (0 … 1). The level comes from the P&G taper (faders.ts faderDb).
     const channelNumber = +slider.closest<HTMLElement>('[data-mf-mod]')!.dataset.mfMod!, keyName = slider.dataset.mf!, value = keyName === 'lvl' ? faderDecibels(+slider.value) : +slider.value;
+    // a strip on a shut GCA is held (XTM #440): the test comes before the drawing, the POST and the map
+    if (keyName === 'lvl' && this.refuse(slider, channelNumber, now)) return;
     if (keyName === 'lvl') slider.closest<HTMLElement>('.pgf')?.style.setProperty('--pos', slider.value);
     else if (keyName === 'push' || keyName === 'pull') slider.closest<HTMLElement>('.wr-pan')?.style.setProperty('--rot', `${pushRot(value)}deg`);
     else if (keyName === 'pan') slider.closest<HTMLElement>('.wr-pan')?.style.setProperty('--rot', `${value * 135}deg`);
@@ -285,6 +289,28 @@ export class FadersView {
     } else if (keyName === 'pull') { faders.set({ ch: channelNumber, pull: value }); placedLive(channelNumber)?.setHeight?.(positionOf(channelNumber), -value); }
     else if (auxiliaryMatch) faders.set({ ch: channelNumber, aux: +auxiliaryMatch[1], ...sendOfPosition(+slider.value) });
     else if (keyName === 'sens') faders.set({ ch: channelNumber, sens_db: value });
+  }
+
+  /** The strips whose fader was refused in this touch. Why: one foot line for each touch, and a group that opens during a refused drag does not make the cap jump to the finger. */
+  private refused = new Set<number>();
+  /**
+   * Refuses a move of the fader of a held strip (its GCA (Group Control Amplifier) master is off or almost off, XTM #440):
+   * the cap goes back to the level of the TAP, nothing is sent, and the first try of each touch says why at the foot.
+   * Gives true when the move was refused. Why: a member raised unheard is a surprise when the group returns.
+   */
+  private refuse(slider: HTMLInputElement, channelNumber: number, now: boolean): boolean {
+    const channel = faders.ch(channelNumber), first = !this.refused.has(channelNumber);
+    if (first && !faders.held(channel)) return false;
+    const at = faderCapPosition(channel.level_db).toFixed(3);
+    slider.value = at;
+    slider.closest<HTMLElement>('.pgf')?.style.setProperty('--pos', at);
+    if (first) {
+      this.refused.add(channelNumber);
+      footLine(`CH ${channelNumber}: ${gcaSpoken(channel.gca ?? 0)} is off. Its fader is held`, { key: { lettering: 'GCAS', name: 'GCAS: show the eight GCA masters', press: () => window.dispatchEvent(new CustomEvent('xtm-rack-swap', { detail: { from: this.rackKey, to: 'gca', page: 0 } })) } });
+    }
+    // a move without a hand on it (a key of the keyboard, a double-click) is one touch: the next one says why again
+    if (now && !this.held) this.refused.delete(channelNumber);
+    return true;
   }
 
   /** The placement that the rack follows. */

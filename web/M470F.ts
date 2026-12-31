@@ -36,6 +36,8 @@ import { channelInsertKeys, channelInsertReturns } from './insert-return';
 import { lostSource } from './lost-source';
 import { names, stackedTapes } from './tape-stack';
 import { escapeMarkup } from '../../src/core/escape-markup';
+import { gcaSpoken } from './group-names';
+import { groupMark, groupMarkWords } from './group-state';
 
 export { decibelsText as dB, key, winkKey, wink, winkRow } from './strip-keys';
 export { placedLive, placed, levelOf, panOf, pullOf, pushOf, depthOf, followTap, movingAtTap, positionOf, channelName as chName } from './placed';
@@ -178,8 +180,21 @@ function listenKeys(channel: FaderCh): string {
   return `<div class="mf-solo${inPlace ? ' mf-solo-in-place' : ''}">${solo}${listen('pfl', channel.pfl, 'amber', 'PFL: the monitor hears the channel before its fader')}${listen('afl', channel.afl, 'green', 'AFL: the monitor hears the channel after its fader, PAN kept')}${safe ? safeKey : safeKey.replace('<button ', '<button disabled ')}</div>`;
 }
 
+/** Gives why the fader of a held strip does not move: "GCA (Group Control Amplifier) 1 GUESTS is off. This fader is held until the group opens". */
+export const heldWords = (channel: FaderCh): string => groupMarkWords(channel, faders.masterOf(channel), gcaSpoken(channel.gca ?? 0));
+/**
+ * Gives the sign of a strip on its GCA key (XTM #440): the attribute that draws it in a corner (faders.css), and the
+ * words with the numbers for the title. No sign: both empty.
+ */
+function groupSign(channel: FaderCh): { attribute: string; words: string } {
+  const master = faders.masterOf(channel), mark = groupMark(channel, master);
+  return mark === 'none' ? { attribute: '', words: '' } : { attribute: ` data-group-mark="${mark}"`, words: groupMarkWords(channel, master, gcaSpoken(channel.gca ?? 0)) };
+}
+
 /** Gives the FADER page: the input selector, channel ON, SOLO, PAN · PUSH · PICK, the fader and the meter. */
 function faderPage(channel: FaderCh): string {
+  // a strip on a shut GCA is held (XTM #440): the cap is dim and read only, not disabled, so the keyboard still reaches it and hears why
+  const held = faders.held(channel);
   return `<div class="mf-page mf-fader-page">
     ${pick(channel)}
     <!-- CH ON to the left of the BAL / PAN knob, the knob still centred (user, 2026-12-08: "CH ON should be beside to
@@ -201,8 +216,8 @@ function faderPage(channel: FaderCh): string {
     <div class="mf-fm" data-strip-meter="${channel.ch}">
       ${listenKeys(channel)}
       ${automationKeys(channelIdentifier(channel.ch))}
-      <div class="pgf mf-pg" style="--pos:${faderCapPosition(levelOf(channel))}">${FADER_SCALE}${FADER_SCALE.replace('class="pgf-scale"', 'class="pgf-scale pgf-scale-r"')}<i class="pgf-slot" aria-hidden="true"></i>${PG_CAP}
-        <input type="range" class="pgf-range" data-mf="lvl" data-detents="${faderCapPosition(0).toFixed(3)}" min="0" max="1" step="0.001" value="${faderCapPosition(levelOf(channel)).toFixed(3)}" aria-label="${escapeMarkup(`${channel.ch} level`)}" title="${escapeMarkup(`Level ${faderMark(levelOf(channel))} (bottom = off; Ctrl + click or double-click: −15, unity)`)}"${faders.online ? '' : ' disabled'}></div>
+      <div class="pgf mf-pg"${held ? ' data-group-held' : ''} style="--pos:${faderCapPosition(levelOf(channel))}">${FADER_SCALE}${FADER_SCALE.replace('class="pgf-scale"', 'class="pgf-scale pgf-scale-r"')}<i class="pgf-slot" aria-hidden="true"></i>${PG_CAP}
+        <input type="range" class="pgf-range" data-mf="lvl" data-detents="${faderCapPosition(0).toFixed(3)}" min="0" max="1" step="0.001" value="${faderCapPosition(levelOf(channel)).toFixed(3)}" aria-label="${escapeMarkup(`${channel.ch} level`)}"${held ? ' aria-readonly="true"' : ''} title="${escapeMarkup(held ? `Level ${faderMark(levelOf(channel))}. ${heldWords(channel)}` : `Level ${faderMark(levelOf(channel))} (bottom = off; Ctrl + click or double-click: −15, unity)`)}"${faders.online ? '' : ' disabled'}></div>
       ${meterOf(channel, 'mf-bars')}
     </div>
   </div>`;
@@ -290,6 +305,7 @@ export function faderModuleHtml(channelNumber: number, route: boolean): string {
   const name = channel.stereo ? `ST ${channelNumber}` : channelName(channelNumber);
   const routeModel = channelNumber >= M460_FIRST_CHANNEL ? 'M460' : 'M470R';
   const insertReturn = channelInsertReturns(channel);
+  const sign = groupSign(channel);
   return `<section class="wbs-mod mf-mod${route ? ' mf-route' : ''}${faders.online ? '' : ' ir-idle'}${insertReturn.className}" data-mf-mod="${channelNumber}"${channelNumber > 1 && channelNumber % 8 === 1 ? ' data-rack-break="rack"' : ''} aria-label="${escapeMarkup(`${route ? `${routeModel} assignment` : 'M470F fader'} ${name}`)}">
     <!-- M470F the fader, M470R its routing page (user, 2026-12-06: "M470F … f Fader", "then the M470R") -->
     <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>${route ? routeModel : 'M470F'}</span></div>
@@ -308,7 +324,7 @@ export function faderModuleHtml(channelNumber: number, route: boolean): string {
     <!-- GCA (user, 2026-12-13: "we need 2 more buttons on the console... GCA,,,, this is assigning it to a GCA"): the
          assign steps the strip through GCA 1 … 8 and off (lit while on one); GCAS opens the M470G rack (SUMMING ▸ GCA) -->
     <div class="mf-foot-keys mf-foot-gca">
-      <button type="button" class="mf-turn mf-gca${channel.gca ? ' lit' : ''}" data-mf-key="gca" aria-pressed="${!!channel.gca}" title="${channel.gca ? `On GCA ${escapeMarkup(channel.gca)}: push for the next GCA (after 8: none)` : 'GCA: push to put this strip on GCA 1, again for the next'}"${faders.online ? '' : ' disabled'}>${channel.gca ? `GCA ${escapeMarkup(channel.gca)}` : 'GCA –'}</button>
+      <button type="button" class="mf-turn mf-gca${channel.gca ? ' lit' : ''}" data-mf-key="gca"${sign.attribute} aria-pressed="${!!channel.gca}" title="${channel.gca ? escapeMarkup(`${sign.words ? `${sign.words}. ` : ''}On GCA ${channel.gca}: push for the next GCA (after 8: none)`) : 'GCA: push to put this strip on GCA 1, again for the next'}"${faders.online ? '' : ' disabled'}>${channel.gca ? `GCA ${escapeMarkup(channel.gca)}` : 'GCA –'}</button>
       <button type="button" class="mf-turn" data-mf-key="gcas" title="GCAS: the eight M470G GCA masters (SUMMING ▸ GCA)">GCAS</button>
     </div>
     </div>

@@ -188,11 +188,11 @@ The Audio Tap mixes the sound on this computer. The source goes through the sens
 | 11 | **SAFE** | Protects the strip: playback never moves it. |
 | 12 | **TRIM** | Makes the mode keys write and play a trim offset in place of the move itself. |
 | 13 | **ALL** | Selects the kind of control that the mode keys set. Each push goes to the next kind: ALL, FADER, CUT, SEND, S.CUT, SOFT. |
-| 14 | **Fader** | Sets the level of the channel, from off at the bottom to 15 dB of gain at the top. Unity gain is at the −15 mark. A double-click or Control + click goes to unity. |
+| 14 | **Fader** | Sets the level of the channel, from off at the bottom to 15 dB of gain at the top. Unity gain is at the −15 mark. A double-click or Control + click goes to unity. While its GCA master is off or at the 70 mark or below, the fader is held: the cap is dim and does not move. |
 | 15 | **Meter** | Shows the level of the channel: bars or, in the Ward-Beck.ca and McCurdy.ca looks, a VU meter where 0 VU is −18 dBFS. |
 | 16 | **ROUTE** | Turns this strip to its routing face, the M470R. It does nothing while the bucket with the routing is also on the screen. |
 | 17 | **EQ** | Opens the equalizer of this channel. |
-| 18 | **GCA** | Puts the strip on a GCA master. Each push goes to the next one, 1 to 8, and then to none. The key shows the number and lights. |
+| 18 | **GCA** | Puts the strip on a GCA master. Each push goes to the next one, 1 to 8, and then to none. The key shows the number and lights. A sign in its corner shows a bar while the fader is held. It shows ▲ or ▼ while fader plus master is past the top or the bottom of the range. |
 | 19 | **GCAS** | Opens the bucket of the eight GCA masters. |
 | 20 | **Tape** | Holds the name of the channel. Click it to write (16 characters at most), to colour it or to draw on it. A new source puts a new tape on top. A click on an old strip at its left goes back to that source. |
 | 21 | **INSERT RETURN** | In the drawer under the bottom screw. Selects the flow that comes back into the insert of the channel. |
@@ -234,6 +234,7 @@ The Audio Tap mixes the sound on this computer. The source goes through the sens
 | The meter moves, but the channel is not in the mix. | Another channel is soloed in place, or no bus is selected. | Push SOLO CLEAR on a monitor module. Then push ROUTE and make sure that M1 and M2 are lit. |
 | The fader moves by itself. | The strip follows a take of the automation. | Push OFF or SAFE on the strip. |
 | The fader is up, but the channel is quiet or silent. | The channel is on a GCA master that is down or off. | Push GCAS and raise that master, or push GCA until no number shows. |
+| The fader does not move, and its cap is dim. | The channel is on a GCA master that is off or almost off, so the page holds the fader. | Push GCAS, then push ON and raise that master. Or push GCA until no number shows. |
 | The source screen shows GONE. | The sender of the flow stopped. | Start the sender again, or pick another flow. |
 
 #### Good to know
@@ -487,15 +488,15 @@ The M470G is a group fader without sound of its own. Use it to change the level 
 
 #### How it works
 
-No sound goes through a GCA master. It adds its gain to the fader of each channel that has its number on the GCA key. The sends after the fader follow it. The sends before the fader do not. At unity, the −15 mark, it changes nothing.
+No sound goes through a GCA master. It adds its gain to the fader of each channel that has its number on the GCA key. The sends after the fader follow it. The sends before the fader do not. At unity, the −15 mark, it changes nothing. While a master is off, or at the 70 mark or below, the pages hold the faders of its channels. A control surface, a recall and the automation can still move them.
 
 #### On the face
 
 | No. | Control | What it does |
 |---|---|---|
 | 1 | **ON** | Turns the whole GCA on or off. Off mutes each channel on it. It starts on. |
-| 2 | **Channel numbers** | Show the channels on this GCA. Push a number to take that channel off. The list shows NO CHANNELS when it is empty. |
-| 3 | **Fader** | Sets the gain that each channel of the GCA gets, from off to +15 dB. Unity gain is at the −15 mark. A double-click goes to unity. |
+| 2 | **Channel numbers** | Show the channels on this GCA. Push a number to take that channel off. The list shows NO CHANNELS when it is empty. A number carries the same sign as the GCA key of its strip. |
+| 3 | **Fader** | Sets the gain that each channel of the GCA gets, from off to +15 dB. Unity gain is at the −15 mark. A double-click goes to unity. The cap follows a move made in another window. |
 | 4 | **Tape** | Holds the name of the GCA. Click it to write, to colour it or to draw on it. |
 
 #### How to control the guests with one fader
@@ -522,6 +523,7 @@ No sound goes through a GCA master. It adds its gain to the fader of each channe
 | A channel is silent, but its fader is up and CH ON is lit. | Its GCA master is off or at the bottom. | Push ON and raise the fader of the GCA. |
 | A foldback does not follow the GCA. | The send is set to PRE, before the fader. | Set the send to POST on the routing face of the channel. |
 | The level of a channel jumps when you put it on a GCA. | The fader of the GCA is not at unity. | Double-click the fader of the GCA first. |
+| A number on the M470G shows ▲. | The fader of that channel plus the master is above +15 dB, the top of one fader. | Lower the master or the fader of the channel. |
 <!-- /made:manual -->
 
 ## Front

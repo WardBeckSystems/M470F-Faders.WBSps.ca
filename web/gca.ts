@@ -15,24 +15,27 @@
 import { patchRack } from '../../src/modules/rack-patch';
 import { PG_CAP, installPgDefinitions, pgCapAttribute } from '../../src/modules/pg-fader';
 import { shownFrames } from '../../src/modules/visible-loop';
-import { maskingTape, tapeStore, editTape, tapeBusy } from '../../src/modules/masking-tape';
+import { maskingTape, editTape, tapeBusy } from '../../src/modules/masking-tape';
 import { onState } from '../../src/state/statebase';
 import { faders, faderDecibels, faderPosition, faderMark } from './faders';
 import { faderCapPosition, FADER_SCALE, dB, chName } from './M470F';
 import { escapeMarkup } from '../../src/core/escape-markup';
+import { gcaNames, gcaName, gcaSpoken } from './group-names';
+import { groupMark, groupMarkWords } from './group-state';
 
 /** The number of GCA masters (the TAP's group control amplifiers). */
 export const GROUP_CONTROL_AMPLIFIERS = 8;
-/** The names of the group control amplifiers on their tapes, kept in this browser (in the .WBS too). */
-export const gcaNames = tapeStore('xtm.gca');
-/** Gives the name of GCA `n`: its tape, or GCA n. */
-export const gcaName = (amplifierNumber: number) => gcaNames.text[String(amplifierNumber)] || `GCA ${amplifierNumber}`;
+export { gcaNames, gcaName } from './group-names';
 
 /** Gives the HTML (HyperText Markup Language) of the M470G of GCA n. */
 export function m470gHtml(amplifierNumber: number): string {
   const amplifier = faders.gca(amplifierNumber);
   const strips = amplifier.strips.length
-    ? amplifier.strips.map((stripNumber) => `<button type="button" class="wbs-key gca-ch active" data-gca-off="${escapeMarkup(stripNumber)}" title="${escapeMarkup(`${chName(stripNumber)} is on ${gcaName(amplifierNumber)}: push to take it off`)}">${escapeMarkup(stripNumber)}</button>`).join('')
+    ? amplifier.strips.map((stripNumber) => {
+      // the sign of each strip on its number (XTM #440): held while this master is shut, or its sum past an end of the range
+      const strip = faders.ch(stripNumber), mark = groupMark(strip, amplifier), words = groupMarkWords(strip, amplifier, gcaSpoken(amplifierNumber));
+      return `<button type="button" class="wbs-key gca-ch active"${mark === 'none' ? '' : ` data-group-mark="${mark}"`} data-gca-off="${escapeMarkup(stripNumber)}" title="${escapeMarkup(`${chName(stripNumber)} is on ${gcaName(amplifierNumber)}: push to take it off${words ? `. ${words}` : ''}`)}">${escapeMarkup(stripNumber)}</button>`;
+    }).join('')
     : '<span class="gca-none">NO CHANNELS</span>';
   return `<section class="wbs-mod mf-mod sg-mod gca-mod${faders.online ? '' : ' ir-idle'}" data-gca-mod="${amplifierNumber}" aria-label="${escapeMarkup(`M470G GCA ${amplifierNumber}`)}">
     <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M470G</span></div>
@@ -81,7 +84,7 @@ export class GcaView {
       if (off) { faders.set({ ch: +off.dataset.gcaOff!, gca: 0 }); this.render(); return; }
       if ((clickEvent.target as HTMLElement).closest('[data-gca-key="on"]')) { faders.set({ gca: amplifierNumber, on: !faders.gca(amplifierNumber).on }); this.render(); }
     });
-    shownFrames(this.element, () => {});
+    shownFrames(this.element, () => this.paint());
     return this;
   }
 
@@ -93,6 +96,23 @@ export class GcaView {
     if (!now && time - (this.last.get(String(amplifierNumber)) ?? 0) < 66) return;
     this.last.set(String(amplifierNumber), time);
     faders.set({ gca: amplifierNumber, level_db: faderDecibels(+slider.value) });
+  }
+
+  /**
+   * Moves each cap to the level of the TAP in each frame while the rack shows, but not while a cap is in the hand.
+   *
+   * Why: a master moved in another window, by a recall or by automation stayed wrong here until something else changed
+   * (XTM #440): the redraw test of faders.ts leaves the levels out, as it does for the strips.
+   */
+  private paint(): void {
+    if (this.held) return;
+    this.element.querySelectorAll<HTMLElement>('[data-gca-mod]').forEach((module) => {
+      const fader = module.querySelector<HTMLElement>('.pgf'), slider = module.querySelector<HTMLInputElement>('input[data-gca]');
+      const at = faderCapPosition(faders.gca(+module.dataset.gcaMod!).level_db).toFixed(3);
+      if (!fader || fader.style.getPropertyValue('--pos') === at) return;
+      fader.style.setProperty('--pos', at);
+      if (slider) slider.value = at;
+    });
   }
 
   private render(): void {

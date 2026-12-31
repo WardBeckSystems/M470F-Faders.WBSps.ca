@@ -27,6 +27,8 @@ The command uses [test/module-test.json](test/module-test.json). It checks these
 | The XTM, headless, with a simulated Tap | A source that is gone shows its last known name and GONE on the M470F, the M470R and the M473, and GONE alone without a name. Before the list of flows comes, no source shows GONE. No module shows a hexadecimal flow id. |
 | The XTM, headless, with `--golden` | Each view above, with the Tap blocked in the page: the model, the number of keys, the lit keys and the dot-matrix text of each module, compared with `test/golden/<view>.json`. After a meant change of the face: `node tools/module-test.mjs Faders.WBSps.ca --no-rust --no-api --bless`, then commit the files. |
 | `test/automation-keys.test.mjs` | In headless Chrome, with an editor in a second page (the real strip link of AudioAutomation, tracks and player made in the test) and port 8467 blocked: OFF, READ, TOUCH, LATCH, WRITE, SAFE, TRIM and the kind key set the editor; a mode chosen in the editor lights the strip; WRITING comes, stays when a strip is drawn again and while the editor is a hidden window, and goes when the editor stops or closes. With the storage guard of the XTM and no ALLOW MEMORY, the strips and an editor in a window of its own (each with a storage of its own) still follow each other |
+| `test/group-state.test.mjs` | Without a browser: a GCA master is shut when its ON is off or at −55 dB or below; the sign of a strip is held, above (sum over +15 dB), below (sum at −80 dB or less while the fader is not off) or none; the words give the numbers |
+| `test/group-hold.test.mjs` | In headless Chrome with a stand-in Tap (`test/stand-in-tap.mjs`): a fader on a shut GCA sends nothing and stays at the Tap's level, by drag, keyboard and double-click; one foot line for each touch; a group that opens during a refused drag stays refused until release; a group shut during a drag stops it; CH ON still works; the signs and their titles; a master moved at the Tap moves the cap of its M470G; a Tap without `gcas` never holds |
 | `GET /api/faders` (only when the Tap answers on :8467) | A 200 JSON reply with the keys `channels`, `groups`, `aux_masters`, `buses` |
 
 Exit 0: each check passed or was skipped. A failure shows the reason below the summary table. The screenshot is in
@@ -44,6 +46,9 @@ Start the Audio Tap (`http://localhost:8467`) and open the XTM.
    again: the bucket comes back.
 5. Open CONSOLE → SUMMING. Select a bus on an M473. Make sure that M1 / M2, the AUX sends and its fader route it to the
    masters and the auxes.
+6. Put a channel on GCA 1 (its GCA key). Open the GCA masters (GCAS) in a second window and switch GCA 1 off. Make sure
+   that the channel's cap is dim, that it does not move, and that the foot of the window says why. Switch GCA 1 on:
+   the fader moves again. Raise the master and the fader to the top: the GCA key shows ▲.
 
 Last test by hand: not recorded.
 

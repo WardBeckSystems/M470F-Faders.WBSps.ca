@@ -97,7 +97,7 @@
         },
         {
           "name": "Fader",
-          "does": "Sets the level of the channel, from off at the bottom to 15 dB of gain at the top. Unity gain is at the −15 mark. A double-click or Control + click goes to unity.",
+          "does": "Sets the level of the channel, from off at the bottom to 15 dB of gain at the top. Unity gain is at the −15 mark. A double-click or Control + click goes to unity. While its GCA master is off or at the 70 mark or below, the fader is held: the cap is dim and does not move.",
           "match": [
             "[data-mf=\"lvl\"]"
           ]
@@ -127,7 +127,7 @@
         },
         {
           "name": "GCA",
-          "does": "Puts the strip on a GCA master. Each push goes to the next one, 1 to 8, and then to none. The key shows the number and lights.",
+          "does": "Puts the strip on a GCA master. Each push goes to the next one, 1 to 8, and then to none. The key shows the number and lights. A sign in its corner shows a bar while the fader is held. It shows ▲ or ▼ while fader plus master is past the top or the bottom of the range.",
           "match": [
             "[data-mf-key=\"gca\"]"
           ]
@@ -202,6 +202,11 @@
           "sign": "The fader is up, but the channel is quiet or silent.",
           "cause": "The channel is on a GCA master that is down or off.",
           "remedy": "Push GCAS and raise that master, or push GCA until no number shows."
+        },
+        {
+          "sign": "The fader does not move, and its cap is dim.",
+          "cause": "The channel is on a GCA master that is off or almost off, so the page holds the fader.",
+          "remedy": "Push GCAS, then push ON and raise that master. Or push GCA until no number shows."
         },
         {
           "sign": "The source screen shows GONE.",
@@ -817,7 +822,7 @@
       "model": "M470G",
       "name": "GCA Master Module",
       "purpose": "The M470G is a group fader without sound of its own. Use it to change the level of many channels together when they do not go to the same bus. The console has eight of them, GCA 1 to GCA 8.",
-      "works": "No sound goes through a GCA master. It adds its gain to the fader of each channel that has its number on the GCA key. The sends after the fader follow it. The sends before the fader do not. At unity, the −15 mark, it changes nothing.",
+      "works": "No sound goes through a GCA master. It adds its gain to the fader of each channel that has its number on the GCA key. The sends after the fader follow it. The sends before the fader do not. At unity, the −15 mark, it changes nothing. While a master is off, or at the 70 mark or below, the pages hold the faders of its channels. A control surface, a recall and the automation can still move them.",
       "controls": [
         {
           "name": "ON",
@@ -828,14 +833,14 @@
         },
         {
           "name": "Channel numbers",
-          "does": "Show the channels on this GCA. Push a number to take that channel off. The list shows NO CHANNELS when it is empty.",
+          "does": "Show the channels on this GCA. Push a number to take that channel off. The list shows NO CHANNELS when it is empty. A number carries the same sign as the GCA key of its strip.",
           "match": [
             ".gca-chs"
           ]
         },
         {
           "name": "Fader",
-          "does": "Sets the gain that each channel of the GCA gets, from off to +15 dB. Unity gain is at the −15 mark. A double-click goes to unity.",
+          "does": "Sets the gain that each channel of the GCA gets, from off to +15 dB. Unity gain is at the −15 mark. A double-click goes to unity. The cap follows a move made in another window.",
           "match": [
             "[data-gca=\"lvl\"]"
           ]
@@ -884,6 +889,11 @@
           "sign": "The level of a channel jumps when you put it on a GCA.",
           "cause": "The fader of the GCA is not at unity.",
           "remedy": "Double-click the fader of the GCA first."
+        },
+        {
+          "sign": "A number on the M470G shows ▲.",
+          "cause": "The fader of that channel plus the master is above +15 dB, the top of one fader.",
+          "remedy": "Lower the master or the fader of the channel."
         }
       ]
     }
