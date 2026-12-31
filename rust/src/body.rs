@@ -143,6 +143,9 @@ pub struct ChannelSet {
     /// The second input, the pick between the two inputs, the link of the trims and the fall back (second_input.rs).
     #[serde(flatten)]
     pub inputs: InputKeys,
+    /// The channel is in the set that REPLAY flips (replay.rs).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub replay_set: Option<bool>,
 }
 
 /// A change to one auxiliary send of a strip: `ch`, `aux` and the keys that change. Why: the M470A of the strip sends it.
@@ -329,6 +332,7 @@ pub enum FadersPost {
     Track(TrackOutputSet),
     #[serde(rename = "TrackFeed")]
     TrackFeed(TrackFeedSet),
+    Replay(crate::replay::ReplaySet),
 }
 
 /// Reads the number `k` from a POST body and clamps it to `r`. Gives None when the key is not there.
@@ -418,6 +422,9 @@ pub fn parse(body: &Map<String, Value>) -> Result<FadersPost, String> {
     if body.contains_key("listen_clear") {
         return Ok(FadersPost::ListenClear(ListenClearSet { listen_clear: switch(body, "listen_clear").unwrap_or_default() }));
     }
+    if body.contains_key("replay") {
+        return Ok(FadersPost::Replay(crate::replay::ReplaySet { replay: switch(body, "replay").unwrap_or_default() }));
+    }
     if body.contains_key("solo_in_place") {
         return Ok(FadersPost::SoloMode(SoloModeSet { solo_in_place: switch(body, "solo_in_place").unwrap_or_default() }));
     }
@@ -487,6 +494,7 @@ pub fn parse(body: &Map<String, Value>) -> Result<FadersPost, String> {
     let tracks = track_assigns(body)?;
     Ok(FadersPost::Channel(ChannelSet {
         inputs: input_keys(body, channel)?,
+        replay_set: switch(body, "replay_set"),
         tracks,
         track_pan: switch(body, "track_pan"),
         channel,

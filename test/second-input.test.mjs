@@ -34,6 +34,14 @@ test('the microphone is that of the input in use', () => {
   assert.deepEqual(microphoneStrips(null, 'not JSON'), { first: [], second: [] });
 });
 
+test('a strip on playback hears the playback flow and no microphone (XTM #430)', () => {
+  const microphones = microphoneStrips('{"4":{"maker":"A","model":"B"}}', null);
+  const strip = { ch: 4, flow: 'a', label: 'HOST', replay: true, replay_flow: 'wbs-sprockets-strip-4' };
+  assert.deepEqual([flowInUse(strip), labelInUse(strip), hearsMicrophone(strip, microphones)], ['wbs-sprockets-strip-4', 'PLAYBACK', false]);
+  strip.replay = false;
+  assert.deepEqual([flowInUse(strip), labelInUse(strip), hearsMicrophone(strip, microphones)], ['a', 'HOST', true]);
+});
+
 test('trims that are not linked move alone', () => {
   assert.deepEqual(linkedTrims([0, -4], 1, 6, false, LIMITS), [6, -4]);
   assert.deepEqual(linkedTrims([0, -4], 2, 6, false, LIMITS), [0, 6]);

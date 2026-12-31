@@ -460,6 +460,7 @@ pub fn params() -> Vec<wbs_plugin::params::Parameter> {
     parameters.push(Parameter::options(MODULE, "faders/pfl_point", "FADERS · PFL POINT", &listen_points).read(API_PATH, "/pfl_point").write(API_PATH, r#"{"pfl_point": $v}"#));
     parameters.extend(before_fader_rule_parameters());
     parameters.extend(crate::second_input::parameters());
+    parameters.extend(crate::replay::parameters());
     parameters
 }
 

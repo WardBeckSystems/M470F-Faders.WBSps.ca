@@ -35,6 +35,9 @@
     },
     {
       "$ref": "#/definitions/TrackFeedSet"
+    },
+    {
+      "$ref": "#/definitions/ReplaySet"
     }
   ],
   "definitions": {
@@ -155,6 +158,10 @@
         },
         "track_pan": {
           "description": "PAN TO TRACK.",
+          "type": "boolean"
+        },
+        "replay_set": {
+          "description": "The channel is in the set that REPLAY flips (replay.rs).",
           "type": "boolean"
         },
         "second": {
@@ -559,6 +566,19 @@
           "additionalProperties": {
             "type": "boolean"
           }
+        }
+      }
+    },
+    "ReplaySet": {
+      "description": "The REPLAY switch in a POST: `{\"replay\": true}`. Why: the REPLAY key, the parameter `faders/replay` and LOGIC send it.",
+      "type": "object",
+      "required": [
+        "replay"
+      ],
+      "properties": {
+        "replay": {
+          "description": "true: the strips of the set go to playback. false: every strip goes back to its inputs.",
+          "type": "boolean"
         }
       }
     }

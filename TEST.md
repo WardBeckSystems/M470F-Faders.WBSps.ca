@@ -29,6 +29,7 @@ The command uses [test/module-test.json](test/module-test.json). It checks these
 | `test/automation-keys.test.mjs` | In headless Chrome, with an editor in a second page (the real strip link of AudioAutomation, tracks and player made in the test) and port 8467 blocked: OFF, READ, TOUCH, LATCH, WRITE, SAFE, TRIM and the kind key set the editor; a mode chosen in the editor lights the strip; WRITING comes, stays when a strip is drawn again and while the editor is a hidden window, and goes when the editor stops or closes. With the storage guard of the XTM and no ALLOW MEMORY, the strips and an editor in a window of its own (each with a storage of its own) still follow each other |
 | `test/second-input.test.mjs` | The input in use of a strip, its source and its microphone, also with a reply of an older Tap. The linked SENS: the same step for both, and both stop when one reaches −20 or +20 dB |
 | The XTM, headless, with a simulated Tap that has second inputs | The IN 1 / IN 2 key on the M470F and the M470R: dim with no second source, IN 2 when picked, the warning sign when fallen back. The source screen shows the source of the input in use |
+| The XTM, headless, with a simulated Tap that has strips on playback | A channel on playback shows PLAYBACK on its source screen (M470F and M470R), and GONE when the recorder does not play (PLAYBACK GONE, or PBCK GONE on four letters). A channel that is only in the set shows its source |
 | `GET /api/faders` (only when the Tap answers on :8467) | A 200 JSON reply with the keys `channels`, `groups`, `aux_masters`, `buses` |
 
 Exit 0: each check passed or was skipped. A failure shows the reason below the summary table. The screenshot is in
@@ -60,6 +61,10 @@ Start the Audio Tap (`http://localhost:8467`) and open the XTM.
    IN 2 with a warning sign. Start the first flow: after 1 second the key shows IN 1. Pick input 2 from a control
    surface with no page open (`faders/<n>/input_pick`). Restart the Tap: the second source and the pick are still
    there. Take a snapshot, change both inputs, recall it: no click, and the pick is as in the snapshot.
+8. The REPLAY set (XTM #430; the switch itself is not built yet). `POST /api/faders {"ch": 5, "replay_set": true}`:
+   `GET` shows `replay: {"on": false, "strips": [5], "live": []}`. `POST {"replay": true}` is refused with its
+   reason, and nothing changes. `POST {"replay": false}` is taken. Restart the Tap: the set is still there. Take a
+   snapshot, change the set, recall the snapshot: the set did not change.
 
 Last test by hand: not recorded.
 

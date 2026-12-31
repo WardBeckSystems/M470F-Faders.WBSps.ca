@@ -103,10 +103,17 @@ impl Strip {
     pub fn input_in_use(&self) -> usize {
         if self.inputs.pick == 2 || self.inputs.fell_back { 2 } else { 1 }
     }
-    /// Gives the flow that is heard ("" for none): the flow of the input in use. Why: the signal path, the devices, the
-    /// mix manifest and the on-air tally name this flow, not always `flow`.
+    /// Gives the flow that is heard ("" for none): the playback flow of a strip on playback (replay.rs), else the flow of
+    /// the input in use. Why: the signal path, the devices, the mix manifest and the on-air tally name this flow, not
+    /// always `flow`.
     pub fn source(&self) -> &str {
-        if self.input_in_use() == 2 { &self.inputs.second.flow } else { &self.flow }
+        if self.playback.on {
+            &self.playback.flow
+        } else if self.input_in_use() == 2 {
+            &self.inputs.second.flow
+        } else {
+            &self.flow
+        }
     }
     /// Tells if one of the two inputs has a flow. Why: the inserts of a strip are wired while it has a source, so a pick
     /// never wires an insert again.
@@ -123,7 +130,13 @@ impl Strip {
 /// Gives the flow that is heard from a channel of the status (GET /api/faders). A status from before the second input
 /// has `flow` only. Why: the signal path and the mix manifest read the status.
 pub(crate) fn source_of(channel: &Value) -> &str {
-    let heard = if channel["input_in_use"].as_u64() == Some(2) { &channel["second"]["flow"] } else { &channel["flow"] };
+    let heard = if channel["replay"].as_bool() == Some(true) {
+        &channel["replay_flow"]
+    } else if channel["input_in_use"].as_u64() == Some(2) {
+        &channel["second"]["flow"]
+    } else {
+        &channel["flow"]
+    };
     heard.as_str().unwrap_or("")
 }
 

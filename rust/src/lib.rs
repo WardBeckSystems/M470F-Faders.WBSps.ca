@@ -143,6 +143,10 @@
 //!   of a strip, second_input.rs; input 2 with no source is an error). GET gives on each channel `input`, `input_in_use`,
 //!   `second: {flow, label, sens_db}`, `trims_linked`, `fall_back`, `input_dbfs: [[…], […]]` and `inputs_on_air: [bool ×2]`;
 //!   `flow`, `label` and `sens_db` stay input 1
+//! - POST /api/faders: `{replay: bool}` (REPLAY, replay.rs: the strips of the set go to the playback of the recorder, or
+//!   all go back to their inputs; on is refused with its reason until the mix can play the playback flows) and
+//!   `{ch: 1…128, replay_set: bool}` (the strip is in the set). GET gives `replay: {on, strips, live}` and on each
+//!   channel `replay_set`, `replay` and `replay_flow`
 //! - POST /api/faders: `{pfl_point: "input"|"pre_eq"|"post_eq"|"pre_fader"}` (where PFL takes each strip; listen.rs);
 //!   GET gives `pfl_point`
 //! - POST /api/faders: `{solo_in_place: bool}` (the mode of SOLO; a change puts every SOLO key out); GET gives `solo_in_place`
@@ -173,6 +177,7 @@ mod mix;
 mod names;
 pub mod on_air;
 mod plugin;
+pub mod replay;
 pub mod second_input;
 mod store;
 mod tracks;
@@ -393,6 +398,8 @@ pub struct Strip {
     sensitivity_gain: f64,
     /// Its second input, the pick between the two, and the fall back (second_input.rs).
     pub inputs: second_input::Inputs,
+    /// REPLAY: in the set, and on playback now (replay.rs).
+    pub playback: replay::Playback,
     /// The fader with its GCA is open (on_air.rs `stays_open`; `before_fader_rule::update_open_faders` sets it).
     pub fader_is_open: bool,
 }
@@ -439,6 +446,7 @@ impl Strip {
             coefficients: [0.0; COEFFICIENT_COUNT],
             sensitivity_gain: 1.0,
             inputs: second_input::Inputs::new(),
+            playback: replay::Playback::default(),
             fader_is_open: true,
         }
     }
@@ -634,6 +642,8 @@ struct Rack {
     groups: Vec<Group>,
     bus_peak: [Vec<f32>; 3],
     outputs: [Option<Arc<MxlFlow>>; 3],
+    /// REPLAY is on (replay.rs). Never saved: after a restart every strip is live.
+    replay_on: bool,
     /// The mode of SOLO: solo in place (true), or SOLO only feeds the monitor.
     solo_in_place: bool,
     /// The place of each strip that PFL takes, one choice for the console.
@@ -661,7 +671,7 @@ impl Rack {
     ///
     /// Why: `rack` starts with it, and the tests of the reply build their own rack with it.
     fn new() -> Rack {
-        Rack { auxiliary_masters: [AUXILIARY_MASTER_START; AUXILIARIES], group_control_amplifiers: [GROUP_CONTROL_AMPLIFIER_START; GROUP_CONTROL_AMPLIFIERS], auxiliary_gains: [1.0; AUXILIARIES], strips: (0..STRIPS).map(|_| Strip::new()).collect(), groups: (0..GROUPS).map(|_| Group::new()).collect(), bus_peak: Default::default(), outputs: Default::default(), solo_in_place: SOLO_IN_PLACE_AT_START, listen_point: Default::default(), listen_outputs: Default::default(), listen_peak: Default::default(), summing_outputs: Default::default(), sends: (0..STRIPS + GROUPS).map(|_| Default::default()).collect(), tracks: tracks::TrackDesk::new(), error: String::new() }
+        Rack { auxiliary_masters: [AUXILIARY_MASTER_START; AUXILIARIES], group_control_amplifiers: [GROUP_CONTROL_AMPLIFIER_START; GROUP_CONTROL_AMPLIFIERS], auxiliary_gains: [1.0; AUXILIARIES], strips: (0..STRIPS).map(|_| Strip::new()).collect(), groups: (0..GROUPS).map(|_| Group::new()).collect(), bus_peak: Default::default(), outputs: Default::default(), replay_on: false, solo_in_place: SOLO_IN_PLACE_AT_START, listen_point: Default::default(), listen_outputs: Default::default(), listen_peak: Default::default(), summing_outputs: Default::default(), sends: (0..STRIPS + GROUPS).map(|_| Default::default()).collect(), tracks: tracks::TrackDesk::new(), error: String::new() }
     }
 }
 
@@ -704,7 +714,7 @@ fn reply(state: &Rack) -> types::Faders {
                 equaliser_module: insert_module(strip_index, 0), compressor_module: insert_module(strip_index, 1), insert: strip.point, insert_send: insert_send_flow(strip_index), insert_return: insert_return_flow(strip_index), insert_label: strip.insert_label.clone(),
                 before_equaliser_insert: strip.before_equaliser, before_equaliser_send: before_equaliser_send_flow(strip_index), before_equaliser_return: before_equaliser_return_flow(strip_index), before_equaliser_label: strip.before_equaliser_label.clone(),
                 after_fader_insert: strip.after_fader, after_fader_send: after_fader_send_flow(strip_index), after_fader_return: after_fader_return_flow(strip_index), after_fader_label: strip.after_fader_label.clone(),
-                level_decibels: strip.level_decibels, pan: strip.pan, push: strip.push, pull: strip.pull, on: strip.on, solo: strip.solo, solo_safe: strip.solo_safe, before_fader_listen: strip.before_fader_listen, after_fader_listen: strip.after_fader_listen, master_1: strip.master_1, master_2: strip.master_2, subs: strip.subs.to_vec(), gca: strip.group_control_amplifier, auxiliary_sends: auxiliary_replies(&strip.auxiliary_sends), dbfs: levels, tracks: strip.tracks.assigned.numbers(), track_pan: strip.tracks.pan, fader_open: strip.fader_is_open, inputs: second_input::reply(strip),
+                level_decibels: strip.level_decibels, pan: strip.pan, push: strip.push, pull: strip.pull, on: strip.on, solo: strip.solo, solo_safe: strip.solo_safe, before_fader_listen: strip.before_fader_listen, after_fader_listen: strip.after_fader_listen, master_1: strip.master_1, master_2: strip.master_2, subs: strip.subs.to_vec(), gca: strip.group_control_amplifier, auxiliary_sends: auxiliary_replies(&strip.auxiliary_sends), dbfs: levels, tracks: strip.tracks.assigned.numbers(), track_pan: strip.tracks.pan, fader_open: strip.fader_is_open, inputs: second_input::reply(strip), playback: replay::reply(strip),
             }
         })
         .collect();
@@ -745,7 +755,7 @@ fn reply(state: &Rack) -> types::Faders {
     let widths = auxiliary_widths(&state.groups);
     let auxiliary_masters = state.auxiliary_masters.iter().zip(&TALK).zip(widths).map(|((master, talk), channels)| types::AuxiliaryMaster { level_decibels: master.level_decibels, on: master.on, talk: talk.load(Ordering::Relaxed), channels, before_fader_rule: master.before_fader_rule }).collect();
     let group_control_amplifiers = state.group_control_amplifiers.iter().enumerate().map(|(amplifier_index, amplifier)| types::Gca { gca: amplifier_index + 1, level_decibels: amplifier.level_decibels, on: amplifier.on, strips: state.strips.iter().enumerate().filter(|(_, strip)| strip.group_control_amplifier == amplifier_index + 1).map(|(strip_index, _)| strip_index + 1).collect() }).collect();
-    types::Faders { channels, groups, auxiliary_masters, group_control_amplifiers, buses: types::Buses { master: bus(0), sub: bus(1), auxiliary: bus(2), before_fader_listen: listen_bus(listen::BEFORE_FADER), after_fader_listen: listen_bus(listen::AFTER_FADER) }, summing_outputs, error: state.error.clone(), listen_point: state.listen_point, solo_in_place: state.solo_in_place, listen_clear: any_listen_key(&state.strips), tracks: tracks::replies(state), track_feeds: tracks::feed_replies(state) }
+    types::Faders { channels, groups, auxiliary_masters, group_control_amplifiers, buses: types::Buses { master: bus(0), sub: bus(1), auxiliary: bus(2), before_fader_listen: listen_bus(listen::BEFORE_FADER), after_fader_listen: listen_bus(listen::AFTER_FADER) }, summing_outputs, error: state.error.clone(), listen_point: state.listen_point, solo_in_place: state.solo_in_place, listen_clear: any_listen_key(&state.strips), tracks: tracks::replies(state), track_feeds: tracks::feed_replies(state), replay: replay::status(state.replay_on, &state.strips) }
 }
 
 /// Gives the devices of the rack (GET /api/plugins): the 128 M470F channels, the eight M473 sub-groups, then the
@@ -1131,8 +1141,10 @@ pub fn post(body: &Map<String, Value>) -> Result<Value, String> {
         FadersPost::ChannelAuxiliary(setting) => apply_auxiliary_send(&mut lock(rack()).strips[setting.channel - 1].auxiliary_sends[setting.auxiliary - 1], body::SendKeys { level_decibels: setting.level_decibels, before_fader: setting.before_fader, on: setting.on, pan: setting.pan, follow: setting.follow, rear: setting.rear }),
         FadersPost::Channel(setting) => {
             second_input::refuse_empty_pick(&lock(rack()).strips[setting.channel - 1], &setting.inputs)?;
+            replay::apply_set(&mut lock(rack()).strips[setting.channel - 1], setting.replay_set);
             post_strip(setting)
         }
+        FadersPost::Replay(setting) => replay::switch(&setting)?,
         FadersPost::Track(setting) => {
             let mut state = lock(rack());
             let master = &mut state.tracks.masters[setting.track - 1];
@@ -1175,6 +1187,7 @@ pub fn start() {
     }
     restore();
     wbs_rackio::manifest::register("faders", mix_manifest::manifests);
+    wbs_rackio::manifest::register_anc("faders", replay::strips_for_the_recorder);
     REVISION.fetch_add(1, Ordering::AcqRel);
     std::thread::Builder::new().name("faders".into()).spawn(worker).ok();
     // Wire the saved inserts (and the sends of the INSERT points) to their modules again, 2 s later, when the racks are up.

@@ -118,6 +118,7 @@ const freshChannel = (channel: number): FaderCh => ({
   level_db: 0, pan: 0, push: 0, pull: 0, on: true, solo: false, solo_safe: false, pfl: false, afl: false, m1: true, m2: true, tracks: [], track_pan: false,
   subs: Array(SUBS).fill(false), gca: 0, aux: Array.from({ length: 8 }, () => 0).map(() => ({ level_db: AUXILIARY_OFF, pre: false, on: true, pan: null, rear: 0 })), dbfs: [], fader_open: true,
   input: 1, input_in_use: 1, second: { flow: '', label: '', sens_db: 0 }, trims_linked: false, fall_back: false, input_dbfs: [[], []], inputs_on_air: [false, false],
+  replay_set: false, replay: false, replay_flow: '',
 });
 /** Puts the track and SUB assigns of a POST on a channel as the TAP will: a TAP without the track busses has no list. */
 function applyAssigns(channel: FaderCh, tracks?: Record<string, boolean>, subs?: boolean[] | Record<string, boolean>): void {
@@ -134,7 +135,7 @@ const freshGroup = (group: number): Group => ({
 });
 
 /** The reply as a TAP gives it: one from before the SOLO mode and the PFL point has neither. */
-type Reply = Omit<Faders, 'solo_in_place' | 'pfl_point' | 'listen_clear'> & Partial<Pick<Faders, 'solo_in_place' | 'pfl_point' | 'listen_clear'>>;
+type Reply = Omit<Faders, 'solo_in_place' | 'pfl_point' | 'listen_clear' | 'replay'> & Partial<Pick<Faders, 'solo_in_place' | 'pfl_point' | 'listen_clear' | 'replay'>>;
 
 /** The state of the console, its poll and its changes. Why: one client for all the racks of the console. */
 class FadersClient {
@@ -178,7 +179,7 @@ class FadersClient {
     this.busy = true;
     try {
       const reply: Partial<Faders> = await (await fetch(`${DAEMON}/api/faders`, { cache: 'no-store' })).json();
-      this.s = { solo_in_place: reply.solo_in_place, pfl_point: reply.pfl_point, channels: reply.channels ?? [], groups: reply.groups ?? [], aux_masters: reply.aux_masters ?? [], gcas: reply.gcas ?? [], buses: reply.buses ?? this.s.buses, outs: reply.outs ?? [], error: reply.error ?? '', tracks: reply.tracks ?? [], track_feeds: reply.track_feeds ?? [] };
+      this.s = { solo_in_place: reply.solo_in_place, pfl_point: reply.pfl_point, channels: reply.channels ?? [], groups: reply.groups ?? [], aux_masters: reply.aux_masters ?? [], gcas: reply.gcas ?? [], buses: reply.buses ?? this.s.buses, outs: reply.outs ?? [], error: reply.error ?? '', tracks: reply.tracks ?? [], track_feeds: reply.track_feeds ?? [], replay: reply.replay };
       this.online = true;
       this.stamp++;
     } catch {
@@ -190,7 +191,7 @@ class FadersClient {
     }
     if (this.polls++ % 4 === 0) await this.pollReturns();
     // Draw again only when a value other than the meters (and the fader in the hand) changed.
-    const shape = JSON.stringify([Object.values(this.ret).map((returns) => returns.map((insertReturn) => [insertReturn.inputs, insertReturn.channels > 0])),this.s.channels.map((channel) => [channel.flow, channel.label, channel.on, channel.solo, channel.solo_safe, channel.pfl, channel.afl, channel.filt, channel.comp, channel.ins, channel.ins_label, channel.ins_pre_eq, channel.ins_pre_eq_label, channel.ins_post, channel.ins_post_label, channel.m1, channel.m2, channel.subs, channel.gca, channel.fader_open, channel.input, channel.input_in_use, channel.second?.flow, channel.second?.label, channel.trims_linked, channel.fall_back, channel.aux.map((send) => [send.pre, send.on])]),
+    const shape = JSON.stringify([Object.values(this.ret).map((returns) => returns.map((insertReturn) => [insertReturn.inputs, insertReturn.channels > 0])),this.s.channels.map((channel) => [channel.flow, channel.label, channel.on, channel.solo, channel.solo_safe, channel.pfl, channel.afl, channel.filt, channel.comp, channel.ins, channel.ins_label, channel.ins_pre_eq, channel.ins_pre_eq_label, channel.ins_post, channel.ins_post_label, channel.m1, channel.m2, channel.subs, channel.gca, channel.fader_open, channel.input, channel.input_in_use, channel.second?.flow, channel.second?.label, channel.trims_linked, channel.fall_back, channel.replay, channel.replay_flow, channel.aux.map((send) => [send.pre, send.on])]),
       this.s.groups.map((group) => [group.flow, group.label, group.channels, group.ins, group.ins_label, group.on, group.m1, group.m2, group.fader_open, group.aux.map((send) => [send.pre, send.on])]), this.s.aux_masters.map((master) => [master.on, master.pre_rule]), this.s.error, this.s.solo_in_place, !!this.s.buses.pfl, !!this.s.buses.afl]);
     if (shape !== this.shape) { this.shape = shape; this.emit(); }
   }
@@ -284,7 +285,7 @@ class FadersClient {
       post();
       return;
     }
-    const owner: { aux: Aux[] } | undefined = 'group' in body ? this.s.groups.find((group) => group.group === body.group) : this.s.channels.find((channel) => channel.ch === body.ch);
+    const owner: { aux: Aux[] } | undefined = 'group' in body ? this.s.groups.find((group) => group.group === body.group) : 'ch' in body ? this.s.channels.find((channel) => channel.ch === body.ch) : undefined;
     // Send only what this TAP has. An older TAP (12 channels, no sub-groups) answers 500 to the rest, and a drag sends one each frame.
     if (!owner) return;
     if ('aux' in body) {

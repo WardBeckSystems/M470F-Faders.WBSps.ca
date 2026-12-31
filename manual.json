@@ -8,7 +8,7 @@
       "controls": [
         {
           "name": "Source screen",
-          "does": "Selects the flow of the channel, for the input that the IN 1 / IN 2 key shows. When the source goes away, the screen keeps its last name and shows GONE.",
+          "does": "Selects the flow of the channel, for the input that the IN 1 / IN 2 key shows. When the source goes away, the screen keeps its last name and shows GONE. PLAYBACK with a striped edge on the module: REPLAY has put the channel on the recording, and it does not play its input. The screen is then no selector.",
           "match": [
             ".mf-pick",
             "[data-mf-ch]"
@@ -219,6 +219,11 @@
           "sign": "The key shows IN 2 with a warning sign.",
           "cause": "FALL BACK is on, and input 1 was silent for 3 seconds. The channel plays input 2. It goes back by itself after input 1 has sound for 1 second.",
           "remedy": "Find why input 1 is silent. Push the key to stay on input 2, or set FALL BACK off on the circuit board."
+        },
+        {
+          "sign": "The source screen shows PLAYBACK, and the module has a striped edge.",
+          "cause": "REPLAY is on, and the channel is in its set. It plays the recording of the recorder, not its microphone. This is no fault. GONE on the screen: the recorder does not play, and the channel is silent.",
+          "remedy": "Set REPLAY off to bring every channel back to its input."
         }
       ],
       "notes": [
@@ -435,7 +440,7 @@
         },
         {
           "name": "Source screen",
-          "does": "Selects the flow of the channel, for the input that the IN 1 / IN 2 key shows.",
+          "does": "Selects the flow of the channel, for the input that the IN 1 / IN 2 key shows. PLAYBACK with a striped edge on the module: REPLAY has put the channel on the recording, and it does not play its input. The screen is then no selector.",
           "match": [
             ".mf-pick"
           ]
@@ -634,6 +639,11 @@
           "sign": "The key shows IN 2 with a warning sign.",
           "cause": "FALL BACK is on, and input 1 was silent for 3 seconds. The channel plays input 2. It goes back by itself after input 1 has sound for 1 second.",
           "remedy": "Find why input 1 is silent. Push the key to stay on input 2, or set FALL BACK off on the circuit board."
+        },
+        {
+          "sign": "The source screen shows PLAYBACK, and the module has a striped edge.",
+          "cause": "REPLAY is on, and the channel is in its set. It plays the recording of the recorder, not its microphone. This is no fault. GONE on the screen: the recorder does not play, and the channel is silent.",
+          "remedy": "Set REPLAY off to bring every channel back to its input."
         }
       ]
     },

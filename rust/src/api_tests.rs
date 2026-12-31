@@ -32,6 +32,10 @@ fn json_before(state: &Rack) -> Value {
             for (key, value) in inputs.as_object().into_iter().flatten() {
                 channel[key.as_str()] = value.clone();
             }
+            // The keys of REPLAY (replay.rs).
+            channel["replay_set"] = json!(strip.playback.in_set);
+            channel["replay"] = json!(strip.playback.on);
+            channel["replay_flow"] = json!(strip.playback.flow);
             channel
         })
         .collect();
@@ -60,7 +64,7 @@ fn json_before(state: &Rack) -> Value {
         .collect();
     let auxiliary_masters: Vec<Value> = state.auxiliary_masters.iter().zip(&TALK).map(|(master, talk)| json!({"level_db": master.level_decibels, "on": master.on, "talk": talk.load(Ordering::Relaxed), "channels": 2, "pre_rule": master.before_fader_rule.word()})).collect();
     let group_control_amplifiers: Vec<Value> = state.group_control_amplifiers.iter().enumerate().map(|(amplifier_index, amplifier)| json!({"gca": amplifier_index + 1, "level_db": amplifier.level_decibels, "on": amplifier.on, "strips": state.strips.iter().enumerate().filter(|(_, strip)| strip.group_control_amplifier == amplifier_index + 1).map(|(strip_index, _)| strip_index + 1).collect::<Vec<_>>()})).collect();
-    json!({"channels": channels, "groups": groups, "aux_masters": auxiliary_masters, "gcas": group_control_amplifiers, "buses": {"master": bus(0), "sub": bus(1), "aux": bus(2)}, "outs": summing_outputs, "error": state.error, "pfl_point": state.listen_point.name(), "solo_in_place": state.solo_in_place, "listen_clear": state.strips.iter().any(|strip| strip.solo || strip.before_fader_listen || strip.after_fader_listen), "tracks": crate::tracks::replies(state), "track_feeds": crate::tracks::feed_replies(state)})
+    json!({"channels": channels, "groups": groups, "aux_masters": auxiliary_masters, "gcas": group_control_amplifiers, "buses": {"master": bus(0), "sub": bus(1), "aux": bus(2)}, "outs": summing_outputs, "error": state.error, "pfl_point": state.listen_point.name(), "solo_in_place": state.solo_in_place, "listen_clear": state.strips.iter().any(|strip| strip.solo || strip.before_fader_listen || strip.after_fader_listen), "tracks": crate::tracks::replies(state), "track_feeds": crate::tracks::feed_replies(state), "replay": {"on": state.replay_on, "strips": state.strips.iter().enumerate().filter(|(_, strip)| strip.playback.in_set).map(|(strip_index, _)| strip_index + 1).collect::<Vec<_>>(), "live": []}})
 }
 
 /// Checks that the typed reply is the same JSON text (keys, order, numbers) as before, for a new rack and a changed one.
@@ -87,6 +91,7 @@ fn same_json_as_before() {
     let inputs = &mut state.strips[2].inputs;
     (inputs.second.flow, inputs.second.label, inputs.second.sensitivity_decibels) = ("wbs-spare".into(), "SPARE".into(), -4.0);
     (inputs.pick, inputs.trims_linked, inputs.fall_back, inputs.peaks) = (2, true, true, [vec![0.5], vec![0.25]]);
+    state.strips[4].playback.in_set = true;
     state.bus_peak[0] = vec![1.0, 0.1];
     state.error = "an error".into();
     let (now, before) = text(&state);
@@ -127,9 +132,10 @@ fn typed_bodies_parse_back() {
     use body::*;
     let subs = |change| ChannelSet { channel: 48, subs: Some(change), ..Default::default() };
     let bodies = [
-        FadersPost::Channel(ChannelSet { channel: 3, flow: Some("wbs-test".into()), level_decibels: Some(-6.5), pan: Some(-0.5), push: Some(0.25), pull: Some(0.75), sensitivity_decibels: Some(4.0), equaliser: Some(true), compressor: Some(false), insert: Some(true), before_equaliser_insert: Some(true), after_fader_insert: Some(false), on: Some(false), solo: Some(true), solo_safe: None, before_fader_listen: None, after_fader_listen: None, master_1: Some(false), master_2: Some(true), subs: None, gca: None, stereo: Some(true), tracks: Some([("3".to_string(), true)].into()), track_pan: Some(true), inputs: second_input::InputKeys { second: Some(second_input::SecondInputSet { flow: Some("wbs-spare".into()), sensitivity_decibels: Some(-4.0) }), input: Some(2), trims_linked: Some(true), fall_back: Some(false) } }),
+        FadersPost::Channel(ChannelSet { channel: 3, flow: Some("wbs-test".into()), level_decibels: Some(-6.5), pan: Some(-0.5), push: Some(0.25), pull: Some(0.75), sensitivity_decibels: Some(4.0), equaliser: Some(true), compressor: Some(false), insert: Some(true), before_equaliser_insert: Some(true), after_fader_insert: Some(false), on: Some(false), solo: Some(true), solo_safe: None, before_fader_listen: None, after_fader_listen: None, master_1: Some(false), master_2: Some(true), subs: None, gca: None, stereo: Some(true), tracks: Some([("3".to_string(), true)].into()), track_pan: Some(true), replay_set: Some(true), inputs: second_input::InputKeys { second: Some(second_input::SecondInputSet { flow: Some("wbs-spare".into()), sensitivity_decibels: Some(-4.0) }), input: Some(2), trims_linked: Some(true), fall_back: Some(false) } }),
         FadersPost::Track(TrackOutputSet { track: 32, level_decibels: Some(-3.0), on: Some(false) }),
         FadersPost::TrackFeed(TrackFeedSet { feed: 8, flow: Some("wbs-test".into()), tracks: Some([("1".to_string(), false)].into()) }),
+        FadersPost::Replay(crate::replay::ReplaySet { replay: true }),
         FadersPost::Channel(subs(SubsSet::All(vec![true, false, true, false, false, false, false, true]))),
         FadersPost::Channel(subs(SubsSet::Some([("4".to_string(), true)].into_iter().collect()))),
         FadersPost::ChannelAuxiliary(ChannelAuxiliarySet { channel: 1, auxiliary: 4, level_decibels: Some(5.0), before_fader: Some(true), on: Some(false), pan: None, follow: Some(true), rear: Some(1.0) }),

@@ -30,6 +30,8 @@ export interface Faders {
   tracks: Track[];
   /** The eight direct track feeds (the strips of the M460 rack). */
   track_feeds: TrackFeed[];
+  /** REPLAY: on or off, the set, and the strips of the set that stay live. */
+  replay: ReplayReply;
 }
 
 /** One M470F channel. Why: the M470F draws itself from it. */
@@ -123,6 +125,12 @@ export interface FaderCh {
   input_dbfs: number[][];
   /** Input 1 and input 2 on air: true only for the input in use of a strip that is on air. */
   inputs_on_air: boolean[];
+  /** The channel is in the set that REPLAY flips. */
+  replay_set: boolean;
+  /** The channel is on playback now: its source is `replay_flow`, not an input. */
+  replay: boolean;
+  /** The playback flow while `replay` ("" while live). */
+  replay_flow: string;
 }
 
 /** One auxiliary send of a strip or a sub-group. Why: the auxiliary keys and knobs of the M470A and the M473 draw from it. */
@@ -272,8 +280,26 @@ export interface TrackFeed {
   tracks: number[];
 }
 
+/** REPLAY of the console in the GET reply: `replay`. */
+export interface ReplayReply {
+  /** REPLAY is on: the strips of the set are on playback, or named in `live`. */
+  on: boolean;
+  /** The channels of the set, 1 … 128. */
+  strips: number[];
+  /** The channels of the set that stay live while REPLAY is on, each with its cause. */
+  live: LiveStrip[];
+}
+
+/** A strip of the set that stays live, with the cause. */
+export interface LiveStrip {
+  /** The channel number, 1 … 128. */
+  strip: number;
+  /** Why it is not on playback, in words for the operator. */
+  cause: string;
+}
+
 /** The POST /api/faders body: one strip, one send of a strip, one sub-group, one send of a sub-group or one auxiliary master. Why: `post` applies exactly one of them; `group` wins over `aux_master`, and that over `ch`. */
-export type FadersPost = ChSet | ChAuxSet | GroupSet | GroupAuxSet | AuxMasterSet | GcaSet | ListenPointSet | SoloModeSet | ListenClearSet | TrackSet | TrackFeedSet;
+export type FadersPost = ChSet | ChAuxSet | GroupSet | GroupAuxSet | AuxMasterSet | GcaSet | ListenPointSet | SoloModeSet | ListenClearSet | TrackSet | TrackFeedSet | ReplaySet;
 
 /** A change to one M470F strip: `ch` and the keys that change. Why: the M470F keys, knobs and fader send it. */
 export interface ChSet {
@@ -325,6 +351,8 @@ export interface ChSet {
   tracks?: Record<string, boolean>;
   /** PAN TO TRACK. */
   track_pan?: boolean;
+  /** The channel is in the set that REPLAY flips (replay.rs). */
+  replay_set?: boolean;
   /** Input 2: its flow and its SENSITIVITY. */
   second?: SecondInputSet;
   /** The input to hear: 1 or 2. Input 2 with no source is an error, and changes nothing. */
@@ -459,4 +487,10 @@ export interface TrackFeedSet {
   flow?: string;
   /** Track assigns to change: {"n": true or false}, n 1 … 32. */
   tracks?: Record<string, boolean>;
+}
+
+/** The REPLAY switch in a POST: `{"replay": true}`. Why: the REPLAY key, the parameter `faders/replay` and LOGIC send it. */
+export interface ReplaySet {
+  /** true: the strips of the set go to playback. false: every strip goes back to its inputs. */
+  replay: boolean;
 }

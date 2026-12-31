@@ -17,26 +17,29 @@
 
 import { announce } from '../../src/app/announce';
 import { faders, SENSITIVITY_MINIMUM, SENSITIVITY_MAXIMUM, type FaderCh } from './faders';
-import { linkedTrims } from './input-in-use';
+import { linkedTrims, onPlayback } from './input-in-use';
 
 /** Tells if the TAP of this channel has the second input. Why: an older TAP has no `second` in its reply. */
 export const hasSecondInput = (channel: FaderCh): boolean => (channel as Partial<FaderCh>).second !== undefined;
 /** Gives the input that is heard, which the key names: 2 when it is picked, or when the strip fell back to it. */
 export const shownInput = (channel: FaderCh): 1 | 2 => (hasSecondInput(channel) && channel.input_in_use === 2 ? 2 : 1);
-/** Gives the flow, the last known name and the SENSITIVITY of the input that the key names. */
-export const shownFlow = (channel: FaderCh): string => (shownInput(channel) === 2 ? channel.second.flow : channel.flow);
+export { onPlayback };
+/** Gives the flow that the source window stands for: the playback flow of a strip on playback, else the flow of the input that the key names. */
+export const shownFlow = (channel: FaderCh): string => (onPlayback(channel) ? channel.replay_flow : shownInput(channel) === 2 ? channel.second.flow : channel.flow);
+/** Gives the last known name and the SENSITIVITY of the input that the key names. */
 export const shownLabel = (channel: FaderCh): string => (shownInput(channel) === 2 ? channel.second.label : channel.label);
 export const shownSensitivity = (channel: FaderCh): number => (shownInput(channel) === 2 ? channel.second.sens_db : channel.sens_db) ?? 0;
 /** Tells if the strip fell back to input 2: input 1 is picked, and input 2 is heard. */
 export const fellBack = (channel: FaderCh): boolean => hasSecondInput(channel) && channel.input === 1 && channel.input_in_use === 2;
 
 /**
- * Gives the key IN 1 / IN 2 of a strip ('' with a TAP from before the second input).
+ * Gives the key IN 1 / IN 2 of a strip ('' with a TAP from before the second input, and '' with no TAP: the key is
+ * made when the TAP first answers, so the launch of the console builds no control that nobody can use yet).
  *
  * `data-input`: the input that is heard. `data-second`: "none" with no second source (dim). `data-state="watch"`: fallen back.
  */
 export function inputKey(channel: FaderCh): string {
-  if (!hasSecondInput(channel)) return '';
+  if (!faders.online || !hasSecondInput(channel)) return '';
   const shown = shownInput(channel), none = !channel.second.flow, watch = fellBack(channel);
   const title = !faders.online ? 'Start the Ward-Beck Audio Tap: it does the mixing'
     : none ? 'INPUT 2 has no source: push to open the board of this strip and give it one'

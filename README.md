@@ -176,7 +176,7 @@ The Audio Tap mixes the sound on this computer. The source goes through the sens
 
 | No. | Control | What it does |
 |---|---|---|
-| 1 | **Source screen** | Selects the flow of the channel, for the input that the IN 1 / IN 2 key shows. When the source goes away, the screen keeps its last name and shows GONE. |
+| 1 | **Source screen** | Selects the flow of the channel, for the input that the IN 1 / IN 2 key shows. When the source goes away, the screen keeps its last name and shows GONE. PLAYBACK with a striped edge on the module: REPLAY has put the channel on the recording, and it does not play its input. The screen is then no selector. |
 | 2 | **IN 1 / IN 2** | Shows which of the two inputs of the channel is heard. Push it to fade to the other input in 10 milliseconds. The EQ, the dynamics, the fader and the routes stay. The source screen and SENS then show that input. The key is dim while input 2 has no source: push it to open the circuit board, and select the source of INPUT 2 there. IN 2 with a warning sign: FALL BACK changed to input 2 because input 1 is silent. With an older Audio Tap the key is not there. |
 | 3 | **CH ON** | Turns the channel on or off. Off also stops the aux sends that are set to PRE. It starts on. |
 | 4 | **PAN** | Moves the sound from left to right. On a stereo source it is the balance, and it shows BAL. A double-click centres it. |
@@ -238,6 +238,7 @@ The Audio Tap mixes the sound on this computer. The source goes through the sens
 | The fader is up, but the channel is quiet or silent. | The channel is on a GCA master that is down or off. | Push GCAS and raise that master, or push GCA until no number shows. |
 | The source screen shows GONE. | The sender of the flow stopped. | Start the sender again, or pick another flow. |
 | The key shows IN 2 with a warning sign. | FALL BACK is on, and input 1 was silent for 3 seconds. The channel plays input 2. It goes back by itself after input 1 has sound for 1 second. | Find why input 1 is silent. Push the key to stay on input 2, or set FALL BACK off on the circuit board. |
+| The source screen shows PLAYBACK, and the module has a striped edge. | REPLAY is on, and the channel is in its set. It plays the recording of the recorder, not its microphone. This is no fault. GONE on the screen: the recorder does not play, and the channel is silent. | Set REPLAY off to bring every channel back to its input. |
 
 #### Good to know
 
@@ -325,7 +326,7 @@ It is the same channel as the M470F, seen from the other side. The Audio Tap tak
 |---|---|---|
 | 1 | **M1 and M2** | Send the channel to MASTER 1 (left) and MASTER 2 (right). Both start on. |
 | 2 | **SUB 1 to SUB 8** | Send the channel to the sub groups. They work in pairs: an odd number takes the left share of PAN, an even number the right. They start off. |
-| 3 | **Source screen** | Selects the flow of the channel, for the input that the IN 1 / IN 2 key shows. |
+| 3 | **Source screen** | Selects the flow of the channel, for the input that the IN 1 / IN 2 key shows. PLAYBACK with a striped edge on the module: REPLAY has put the channel on the recording, and it does not play its input. The screen is then no selector. |
 | 4 | **IN 1 / IN 2** | Shows which of the two inputs of the channel is heard. Push it to fade to the other input in 10 milliseconds. The EQ, the dynamics, the fader and the routes stay. The source screen and SENS then show that input. The key is dim while input 2 has no source: push it to open the circuit board, and select the source of INPUT 2 there. IN 2 with a warning sign: FALL BACK changed to input 2 because input 1 is silent. With an older Audio Tap the key is not there. |
 | 5 | **Meter** | Shows the level of the channel. |
 | 6 | **SENS** | Sets the input sensitivity from −20 to +20 dB in five turns. It starts at 0 dB, and a double-click sets it back. It is the sensitivity of the input that the IN 1 / IN 2 key shows. |
@@ -391,6 +392,7 @@ It is the same channel as the M470F, seen from the other side. The Audio Tap tak
 | The channel is only on one side. | Only M1 or only M2 is lit. | Push the other master key. |
 | The aux send stops when you pull the fader down. | The knob is on the POST side. | Double-click the knob: it goes to PRE at the same level. |
 | The key shows IN 2 with a warning sign. | FALL BACK is on, and input 1 was silent for 3 seconds. The channel plays input 2. It goes back by itself after input 1 has sound for 1 second. | Find why input 1 is silent. Push the key to stay on input 2, or set FALL BACK off on the circuit board. |
+| The source screen shows PLAYBACK, and the module has a striped edge. | REPLAY is on, and the channel is in its set. It plays the recording of the recorder, not its microphone. This is no fault. GONE on the screen: the recorder does not play, and the channel is silent. | Set REPLAY off to bring every channel back to its input. |
 
 ### M473 Submaster Module
 
@@ -780,7 +782,7 @@ All of them, with their values now: `GET /api/params`.
 Crate [`wbs-faders`](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tree/main/rust/src)
 
 <details>
-<summary>120 public items</summary>
+<summary>126 public items</summary>
 
 | Public item | What it does |
 |---|---|
@@ -823,11 +825,17 @@ Crate [`wbs-faders`](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tr
 | `fn stays_open(was_open: bool, level_decibels: f64) -> bool` (`on_air`) | Tells if a fader at `level_decibels` is open: open from −75 decibels, closed below −78 decibels, and between the two it stays as it was (`was_open`). |
 | `fn strip_is_on_air(strip: &crate::Strip) -> bool` (`on_air`) | Tells if a strip is on air, in the simple form until the rule of #401 is here: it has a source that is heard, CHANNEL ON is in, its fader with its GCA (Group … |
 | `fn plug()` | Plugs the faders into the host: the route, the signal path, the parameters and the start. |
+| `fn playback_flow(number: usize) -> String` (`replay`) | Gives the name of the playback flow of strip `number` (1 … 128), as the recorder writes it. |
+| `struct Playback` (`replay`) | REPLAY on one strip. |
+| `struct PlaybackReply` (`replay`) | REPLAY of one channel in the GET reply. |
+| `struct LiveStrip` (`replay`) | A strip of the set that stays live, with the cause. |
+| `struct ReplayReply` (`replay`) | REPLAY of the console in the GET reply: `replay`. |
+| `struct ReplaySet` (`replay`) | The REPLAY switch in a POST: `{"replay": true}`. |
 | `struct SecondInput` (`second_input`) | The second input of a strip: its flow, the last known name of the flow, and its own SENSITIVITY. |
 | `struct Inputs` (`second_input`) | What a strip keeps for its two inputs. |
 | `fn new() -> Inputs` (`second_input`, `Inputs`) | Makes the inputs of a new strip: no second source, input 1 picked, no link, no fall back. |
 | `fn input_in_use(&self) -> usize` (`second_input`, `Strip`) | Gives the input that is heard: 2 when it is picked, or when the strip fell back to it; else 1. |
-| `fn source(&self) -> &str` (`second_input`, `Strip`) | Gives the flow that is heard ("" for none): the flow of the input in use. |
+| `fn source(&self) -> &str` (`second_input`, `Strip`) | Gives the flow that is heard ("" for none): the playback flow of a strip on playback (replay.rs), else the flow of the input in use. |
 | `fn has_source(&self) -> bool` (`second_input`, `Strip`) | Tells if one of the two inputs has a flow. |
 | `fn inputs_on_air(&self) -> [bool; 2]` (`second_input`, `Strip`) | Tells for each input if it is on air: the input in use of a strip that is on air (on_air.rs). |
 | `struct SecondInputSet` (`second_input`) | The second input in a POST: `{"ch": 3, "second": {"flow": "wbs-mic-b", "sens_db": -4}}`. |
@@ -910,7 +918,7 @@ Crate [`wbs-faders`](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tr
 ### Face
 
 <details>
-<summary>126 exports</summary>
+<summary>127 exports</summary>
 
 | Export | File | What it is |
 |---|---|---|
@@ -969,8 +977,9 @@ Crate [`wbs-faders`](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tr
 | `class FadersView` | [web/index.ts](web/index.ts) | The FADERS or FADER ROUTE bucket view. |
 | `const MICROPHONE_KEYS` | [web/input-in-use.ts](web/input-in-use.ts) | The storage key of the microphones picked on each input, by the number of the strip (mic-panel.ts). |
 | `const inputInUse` | [web/input-in-use.ts](web/input-in-use.ts) | Gives the input that the strip hears now. |
-| `const flowInUse` | [web/input-in-use.ts](web/input-in-use.ts) | Gives the flow that the strip hears now ('' for none). |
-| `const labelInUse` | [web/input-in-use.ts](web/input-in-use.ts) | Gives the name of the flow that the strip hears now ('' for none). |
+| `const onPlayback` | [web/input-in-use.ts](web/input-in-use.ts) | Tells if the strip is on playback: it plays the recording, not an input. |
+| `const flowInUse` | [web/input-in-use.ts](web/input-in-use.ts) | Gives the flow that the strip hears now ('' for none): the playback flow, else the flow of the input in use. |
+| `const labelInUse` | [web/input-in-use.ts](web/input-in-use.ts) | Gives the name of the flow that the strip hears now ('' for none): PLAYBACK for a strip on playback. |
 | `microphoneStrips(first, second)` | [web/input-in-use.ts](web/input-in-use.ts) | Gives the strips with a microphone picked on each input, from the two stored texts (null: nothing stored). |
 | `const hearsMicrophone` | [web/input-in-use.ts](web/input-in-use.ts) | Tells if the input that the strip hears now has a microphone picked. |
 | `linkedTrims(trims, input, value, linked, limits)` | [web/input-in-use.ts](web/input-in-use.ts) | Gives the two trims after input `input` moves to `value`: with LINK, the other trim moves by the same step, and both stop when either reaches an end of … |
@@ -1015,8 +1024,8 @@ Crate [`wbs-faders`](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tr
 | `withParts(base, more)` | [web/second-input-board.ts](web/second-input-board.ts) | Gives the board of a strip with the parts of `more` before its own: both draw, both listen, both paint. |
 | `const hasSecondInput` | [web/second-input.ts](web/second-input.ts) | Tells if the TAP of this channel has the second input. |
 | `const shownInput` | [web/second-input.ts](web/second-input.ts) | Gives the input that is heard, which the key names: 2 when it is picked, or when the strip fell back to it. |
-| `const shownFlow` | [web/second-input.ts](web/second-input.ts) | Gives the flow, the last known name and the SENSITIVITY of the input that the key names. |
-| `const shownLabel` | [web/second-input.ts](web/second-input.ts) | – |
+| `const shownFlow` | [web/second-input.ts](web/second-input.ts) | Gives the flow that the source window stands for: the playback flow of a strip on playback, else the flow of the input that the key names. |
+| `const shownLabel` | [web/second-input.ts](web/second-input.ts) | Gives the last known name and the SENSITIVITY of the input that the key names. |
 | `const shownSensitivity` | [web/second-input.ts](web/second-input.ts) | – |
 | `const fellBack` | [web/second-input.ts](web/second-input.ts) | Tells if the strip fell back to input 2: input 1 is picked, and input 2 is heard. |
 | `inputKey(channel)` | [web/second-input.ts](web/second-input.ts) | Gives the key IN 1 / IN 2 of a strip ('' with a TAP from before the second input). |
@@ -1045,7 +1054,7 @@ Crate [`wbs-faders`](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tr
 
 `data-*` handles (the code looks for them): `data-am-name`, `data-am-rule`, `data-am-vu`, `data-automation`, `data-ceq-ch`, `data-ceq-to`, `data-close`, `data-dm-ink`, `data-dm-state`, `data-follow`, `data-gca`, `data-gca-key`, `data-gca-mod`, `data-gca-off`, `data-ir-face`, `data-ir-rx-screw`, `data-meter-ch`, `data-mf`, `data-mf-automation`, `data-mf-auxpage`, `data-mf-back`, `data-mf-back-flow`, `data-mf-bank`, `data-mf-ch`, `data-mf-eq`, `data-mf-eq-up`, `data-mf-insret`, `data-mf-key`, `data-mf-mod`, `data-mf-name`, `data-mf-shell`, `data-mic-step`, `data-mic-val`, `data-mtape`, `data-pan`, `data-pan-says`, `data-rack-across`, `data-rack-to`, `data-rb-turn`, `data-rear`, `data-rule`, `data-sg-group`, `data-si`, `data-si-board`, `data-si-level`, `data-si-sens`, `data-step`, `data-stereo`, `data-strip-meter`, `data-tap`, `data-vu-w`, `data-wink-at`, `data-writing`.
 
-`data-*` marks (the face writes them; the XTM's shell or CSS reads them): `data-cut`, `data-detents`, `data-dm-cols`, `data-dm-rows`, `data-dm-split`, `data-gca-name`, `data-input`, `data-on`, `data-rack-break`, `data-rack-seen`, `data-second`, `data-sg-name`, `data-state`, `data-title`, `data-turns`.
+`data-*` marks (the face writes them; the XTM's shell or CSS reads them): `data-cut`, `data-detents`, `data-dm-cols`, `data-dm-rows`, `data-dm-split`, `data-flow-pick`, `data-gca-name`, `data-input`, `data-on`, `data-rack-break`, `data-rack-seen`, `data-replay`, `data-second`, `data-sg-name`, `data-state`, `data-title`, `data-turns`.
 <!-- /made:hooks -->
 
 ## Build with it

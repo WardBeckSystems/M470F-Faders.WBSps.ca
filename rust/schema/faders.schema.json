@@ -13,6 +13,7 @@
     "listen_clear",
     "outs",
     "pfl_point",
+    "replay",
     "solo_in_place",
     "track_feeds",
     "tracks"
@@ -88,6 +89,14 @@
       "items": {
         "$ref": "#/definitions/TrackFeed"
       }
+    },
+    "replay": {
+      "description": "REPLAY: on or off, the set, and the strips of the set that stay live.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/ReplayReply"
+        }
+      ]
     }
   },
   "definitions": {
@@ -132,6 +141,9 @@
         "pfl",
         "pull",
         "push",
+        "replay",
+        "replay_flow",
+        "replay_set",
         "second",
         "sens_db",
         "solo",
@@ -361,6 +373,18 @@
           "items": {
             "type": "boolean"
           }
+        },
+        "replay_set": {
+          "description": "The channel is in the set that REPLAY flips.",
+          "type": "boolean"
+        },
+        "replay": {
+          "description": "The channel is on playback now: its source is `replay_flow`, not an input.",
+          "type": "boolean"
+        },
+        "replay_flow": {
+          "description": "The playback flow while `replay` (\"\" while live).",
+          "type": "string"
         }
       }
     },
@@ -855,6 +879,57 @@
             "format": "uint",
             "minimum": 0.0
           }
+        }
+      }
+    },
+    "ReplayReply": {
+      "description": "REPLAY of the console in the GET reply: `replay`.",
+      "type": "object",
+      "required": [
+        "live",
+        "on",
+        "strips"
+      ],
+      "properties": {
+        "on": {
+          "description": "REPLAY is on: the strips of the set are on playback, or named in `live`.",
+          "type": "boolean"
+        },
+        "strips": {
+          "description": "The channels of the set, 1 … 128.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint",
+            "minimum": 0.0
+          }
+        },
+        "live": {
+          "description": "The channels of the set that stay live while REPLAY is on, each with its cause.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/LiveStrip"
+          }
+        }
+      }
+    },
+    "LiveStrip": {
+      "description": "A strip of the set that stays live, with the cause.",
+      "type": "object",
+      "required": [
+        "cause",
+        "strip"
+      ],
+      "properties": {
+        "strip": {
+          "description": "The channel number, 1 … 128.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        },
+        "cause": {
+          "description": "Why it is not on playback, in words for the operator.",
+          "type": "string"
         }
       }
     }

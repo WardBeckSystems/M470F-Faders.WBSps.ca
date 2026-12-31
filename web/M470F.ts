@@ -33,8 +33,8 @@ import { decibelsText, key, winkKey, wink, winkRow } from './strip-keys';
 import { levelOf, panOf, pullOf, pushOf, channelName } from './placed';
 import { automationKeys, channelIdentifier } from './automation-keys';
 import { channelInsertKeys, channelInsertReturns } from './insert-return';
-import { lostSource } from './lost-source';
-import { inputKey, shownFlow, shownInput, shownLabel, shownSensitivity } from './second-input';
+import { lostSource, sourceGone } from './lost-source';
+import { inputKey, onPlayback, shownFlow, shownInput, shownLabel, shownSensitivity } from './second-input';
 import { names, stackedTapes } from './tape-stack';
 import { escapeMarkup } from '../../src/core/escape-markup';
 
@@ -154,11 +154,24 @@ const FADER_MARKS: [number, string][] = [0, -5, -10, -15, -20, -30, -40, -50, -6
 /** Gives the scale of the fader (its marks). Why: the M470F and the M473 show the same scale. */
 export const FADER_SCALE = `<span class="pgf-scale" aria-hidden="true">${FADER_MARKS.map(([decibels, text]) => `<b style="--at:${faderCapPosition(decibels)}"${text === '∞' ? ' class="pgf-inf"' : ''}>${text}</b>`).join('')}</span>`;
 /** Gives the red input selector, two lines of `cols` letters: any MXL flow, but not the outputs of the rack. */
+/**
+ * Gives the source window of a strip on playback (REPLAY, XTM #430): it says PLAYBACK, so that nobody takes the strip
+ * for a live microphone. It is no selector: the inputs of the strip stay as they are, and come back with REPLAY off.
+ * GONE on the second line: the recorder does not play (the strip is silent, and still on playback).
+ */
+function playbackWindow(channel: FaderCh, flow: string, columns: number): string {
+  // Four letters wide (M470R): PLAY over BACK, and PBCK over GONE.
+  const gone = sourceGone(flow), words = !gone ? 'PLAYBACK' : columns === 4 ? 'PBCKGONE' : 'PLAYBACK GONE';
+  const title = `PLAYBACK: this strip plays the recording (${flow}), not its input. REPLAY off brings its input back`;
+  return `<select class="ir-rx-pick mf-pick" data-flow-pick data-replay="true" data-mf-ch="${channel.ch}" data-dm-cols="${columns}" data-dm-rows="2"${columns === 4 ? ' data-dm-split="chars"' : ''} aria-label="${escapeMarkup(`Channel ${channel.ch} is on playback`)}" title="${escapeMarkup(title)}" disabled><option value="${escapeMarkup(flow)}" selected>${escapeMarkup(words)}</option></select>`;
+}
+
 function pick(channel: FaderCh, columns = 8): string {
   // Every flow, the console's own outputs too: the POOL MANAGER bars the ones this channel feeds (user, 2026-12-14:
   // "the console should be able to see any output - only condition no feedback possibilities").
   // The window shows the input that the key IN 1 / IN 2 names (second-input.ts): input 2 while it is heard.
   const flowShown = shownFlow(channel);
+  if (onPlayback(channel)) return playbackWindow(channel, flowShown, columns);
   const { attribute: attribute, options: options } = flowOptions('faders-ch', () => false, flowShown, { title: (flow) => `${flow.domain} · ${flow.channels} ch · ${flow.id}` });
   const lost = lostSource(flowShown, shownLabel(channel), columns);
   const name = `${channel.stereo ? `ST ${channel.ch}` : channelName(channel.ch)}${shownInput(channel) === 2 ? ' input 2' : ''}`;

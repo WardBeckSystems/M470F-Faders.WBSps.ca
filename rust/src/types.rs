@@ -138,6 +138,9 @@ pub struct FaderChannel {
     /// The two inputs: `input`, `input_in_use`, `second`, `trims_linked`, `fall_back`, `input_dbfs`, `inputs_on_air`.
     #[serde(flatten)]
     pub inputs: crate::second_input::InputsReply,
+    /// REPLAY of the channel: `replay_set`, `replay`, `replay_flow`.
+    #[serde(flatten)]
+    pub playback: crate::replay::PlaybackReply,
 }
 
 /// One M473 sub-group: a flow of any width, its level and ON onto M1 / M2 (folded to stereo) and the four auxiliary sends. Why:
@@ -298,6 +301,8 @@ pub struct Faders {
     pub tracks: Vec<Track>,
     /// The eight direct track feeds (the strips of the M460 rack).
     pub track_feeds: Vec<TrackFeed>,
+    /// REPLAY: on or off, the set, and the strips of the set that stay live.
+    pub replay: crate::replay::ReplayReply,
 }
 
 /// One track bus (multitrack out). Why: the track keys and the track output controls draw from it.

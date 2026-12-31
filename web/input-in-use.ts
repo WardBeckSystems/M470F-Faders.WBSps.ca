@@ -6,6 +6,9 @@
  * input in use: input 2 while it is picked, or while the strip fell back to it. A reply of an Audio Tap from before
  * the second input has no `input_in_use`: then it is input 1.
  *
+ * A strip on playback (REPLAY, XTM #430: `replay` true) hears no input: its source is the playback flow of the
+ * recorder, its name is PLAYBACK, and no microphone of it is live.
+ *
  * Why a separate file: it has no import and reads no state, so a view, a tool and a test can all use it.
  * Used by: src/views/onair/onair-state.ts, src/views/onair/onair-feed.ts, src/views/xtm/lib/pool-manager.ts,
  * src/core/placement-console.ts, second-input.ts, test/second-input.test.mjs.
@@ -17,6 +20,9 @@ export interface StripInputs {
   label?: string;
   input_in_use?: number;
   second?: { flow?: string; label?: string };
+  /** On playback now, and the playback flow (an older Audio Tap has neither). */
+  replay?: boolean;
+  replay_flow?: string;
 }
 
 /** The storage key of the microphones picked on each input, by the number of the strip (mic-panel.ts). */
@@ -24,10 +30,12 @@ export const MICROPHONE_KEYS: Record<1 | 2, string> = { 1: 'xtm.faders.mics', 2:
 
 /** Gives the input that the strip hears now. */
 export const inputInUse = (strip: StripInputs): 1 | 2 => (strip.input_in_use === 2 && strip.second ? 2 : 1);
-/** Gives the flow that the strip hears now ('' for none). */
-export const flowInUse = (strip: StripInputs): string => (inputInUse(strip) === 2 ? strip.second!.flow : strip.flow) ?? '';
-/** Gives the name of the flow that the strip hears now ('' for none). */
-export const labelInUse = (strip: StripInputs): string => (inputInUse(strip) === 2 ? strip.second!.label : strip.label) ?? '';
+/** Tells if the strip is on playback: it plays the recording, not an input. */
+export const onPlayback = (strip: StripInputs): boolean => strip.replay === true;
+/** Gives the flow that the strip hears now ('' for none): the playback flow, else the flow of the input in use. */
+export const flowInUse = (strip: StripInputs): string => (onPlayback(strip) ? strip.replay_flow : inputInUse(strip) === 2 ? strip.second!.flow : strip.flow) ?? '';
+/** Gives the name of the flow that the strip hears now ('' for none): PLAYBACK for a strip on playback. */
+export const labelInUse = (strip: StripInputs): string => (onPlayback(strip) ? 'PLAYBACK' : inputInUse(strip) === 2 ? strip.second!.label : strip.label) ?? '';
 
 /** The numbers of the strips with a microphone picked, for each input. */
 export interface MicrophoneStrips { first: readonly number[]; second: readonly number[] }
@@ -40,9 +48,9 @@ export function microphoneStrips(first: string | null, second: string | null): M
   return { first: numbers(first), second: numbers(second) };
 }
 
-/** Tells if the input that the strip hears now has a microphone picked. */
+/** Tells if the input that the strip hears now has a microphone picked. A strip on playback hears no microphone. */
 export const hearsMicrophone = (strip: StripInputs & { 'ch': number }, microphones: MicrophoneStrips): boolean =>
-  (inputInUse(strip) === 2 ? microphones.second : microphones.first).includes(strip.ch);
+  !onPlayback(strip) && (inputInUse(strip) === 2 ? microphones.second : microphones.first).includes(strip.ch);
 
 /**
  * Gives the two trims after input `input` moves to `value`: with LINK, the other trim moves by the same step, and both
