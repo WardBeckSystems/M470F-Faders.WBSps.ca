@@ -48,6 +48,22 @@ export interface FaderCh {
   ins_ret: string;
   /** What comes back on the INSERT return ("" for nothing). */
   ins_label: string;
+  /** The `PRE EQ INSERT` point is in (after SENSITIVITY, before the EQUALISER). */
+  ins_pre_eq: boolean;
+  /** The flow of the `PRE EQ INSERT` send. */
+  ins_pre_eq_send: string;
+  /** The ROUTER return of the `PRE EQ INSERT` point (`PRE EQ INS CH n`). */
+  ins_pre_eq_ret: string;
+  /** What comes back on the `PRE EQ INSERT` return ("" for nothing). */
+  ins_pre_eq_label: string;
+  /** The POST FADER INSERT point is in (after the fader, before the PAN and the assigns). */
+  ins_post: boolean;
+  /** The flow of the POST FADER INSERT send. */
+  ins_post_send: string;
+  /** The ROUTER return of the POST FADER INSERT point (`POST INS CH n`). */
+  ins_post_ret: string;
+  /** What comes back on the POST FADER INSERT return ("" for nothing). */
+  ins_post_label: string;
   /** The fader, decibels (−80 = OFF … +15; 0 = unity, the −15 mark). */
   level_db: number;
   /** PAN: −1 left … +1 right. */
@@ -201,6 +217,10 @@ export interface ChSet {
   comp?: boolean;
   /** The INSERT point in or out. */
   ins?: boolean;
+  /** The `PRE EQ INSERT` point in or out. */
+  ins_pre_eq?: boolean;
+  /** The POST FADER INSERT point in or out. */
+  ins_post?: boolean;
   /** Channel ON. */
   on?: boolean;
   /** SOLO in place. */
