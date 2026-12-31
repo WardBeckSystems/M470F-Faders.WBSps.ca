@@ -10,10 +10,11 @@
 //! `worker` from `start`.
 
 use crate::auxiliary::{add_send, as_surround, mono_fold, send_matrix, SendMatrix, WIDEST};
-use crate::clerk::{summing_outputs_are_right, FadersClerk, FIRST_RETURN, FIRST_TALK, INPUTS, PLACES, RETURNS, TALKS};
+use crate::clerk::{summing_outputs_are_right, FadersClerk, FIRST_FEED, FIRST_RETURN, FIRST_TALK, INPUTS, PLACES, RETURNS, TALKS};
 use crate::inserts::Slot;
 use crate::listen::{add_listen, listen_gains, note_listening, LISTEN_OUTPUTS};
 use crate::mix::fold_frame;
+use crate::tracks::{TrackBusses, FEEDS};
 use crate::{apply, auxiliary_widths, rack, sensitivity_to_gain, AuxiliarySend, Rack, Strip, AFTER_FADER_SLOT, AUXILIARIES, BEFORE_FADER_ORDER, BEFORE_FADER_SLOT, COEFFICIENT_COUNT, FIRST_AUXILIARY_COEFFICIENT, INSERT_SLOTS, OUTPUTS, RAMP_SECONDS, RATE, REVISION, STRIPS, SUBS, TALK};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
@@ -253,6 +254,9 @@ struct Worker {
     /// the auxiliary busses from the matrix"). The auxiliary 1 … 4 crosspoints of COMS, wbs-coms-aux<n>, are added into each auxiliary
     /// before its M479.
     talk: Vec<Input>,
+    /// The direct feeds of the track busses, and the 32 track busses of the block (tracks.rs).
+    feeds: Vec<Input>,
+    tracks: TrackBusses,
     /// The pace: 2 milliseconds while sound comes in or goes out, 20 milliseconds once all was silent for 4 s (Ward-Beck-Audio-Tap#38).
     /// Why: with nothing routed the bucket mixed silence 450 times a second, 11 % of one core on an idle Tap.
     pace: Pace,
@@ -284,6 +288,8 @@ impl Worker {
             auxiliaries: (0..AUXILIARIES).map(|_| AuxiliaryBus { buffers: Buffers::new(WIDEST), width: 2 }).collect(),
             workspace: Workspace { rows: Vec::with_capacity(MAXIMUM_BLOCK), signal: Buffers::new(2), surround: Buffers::new(WIDEST), before: Buffers::new(2), levels: samples(), faded: Buffers::new(2), silence: Buffers::new(1) },
             talk: inputs(TALKS),
+            feeds: inputs(FEEDS),
+            tracks: TrackBusses::new(),
             pace: Pace::new(now, Duration::from_millis(2), MIXER_REST),
         }
     }
@@ -291,9 +297,10 @@ impl Worker {
     /// Takes the inputs that were opened since the last pass, each from its head.
     fn take_opened(&mut self) {
         let now = (self.clocks.now)();
-        let Worker { opener, inputs, returns, talk, .. } = self;
+        let Worker { opener, inputs, returns, talk, feeds, .. } = self;
         opener.meet(|place, reader| {
             let input = match place {
+                FIRST_FEED.. => &mut feeds[place - FIRST_FEED],
                 FIRST_TALK.. => {
                     TALK[place - FIRST_TALK].store(true, Ordering::Relaxed);
                     &mut talk[place - FIRST_TALK]
@@ -312,7 +319,7 @@ impl Worker {
         }
         let now = (self.clocks.now)();
         self.pace.wake(now); // a change by the user runs at the short pace at once
-        let Worker { opener, inputs, returns, return_names, .. } = self;
+        let Worker { opener, inputs, returns, return_names, feeds, .. } = self;
         let mut follow = |place: usize, input: &mut Input, wanted: &str| {
             if opener.source(place) != wanted {
                 if let Some(reader) = std::mem::replace(input, Input::new(now)).reader {
@@ -331,6 +338,9 @@ impl Worker {
             let is_wired = Slot::of(return_index / INSERT_SLOTS).wired(&state, return_index % INSERT_SLOTS);
             follow(FIRST_RETURN + return_index, input, if is_wired { name } else { "" });
         }
+        for (feed_index, (input, feed)) in feeds.iter_mut().zip(&state.tracks.feeds).enumerate() {
+            follow(FIRST_FEED + feed_index, input, &feed.flow);
+        }
         drop(state);
         opener.ask(); // the error text follows the settings
     }
@@ -338,12 +348,12 @@ impl Worker {
     /// Gives the readers of the flows that were made again back before a read, and wants the new ones.
     fn release_replaced(&mut self) {
         let now = (self.clocks.now)();
-        let Worker { opener, inputs, returns, talk, .. } = self;
-        for (place, input) in inputs.iter_mut().chain(returns).chain(talk).enumerate() {
+        let Worker { opener, inputs, returns, talk, feeds, .. } = self;
+        for (place, input) in inputs.iter_mut().chain(returns).chain(talk).chain(feeds).enumerate() {
             if let Some(reader) = input.give_up_replaced() {
                 *input = Input::new(now);
                 opener.again(place, reader, now);
-                if place >= FIRST_TALK {
+                if (FIRST_TALK..FIRST_FEED).contains(&place) {
                     TALK[place - FIRST_TALK].store(false, Ordering::Relaxed);
                 }
             }
@@ -352,7 +362,11 @@ impl Worker {
 
     /// Asks for the summing outputs that are due. Why: a flow is made with files, so the opener thread makes it.
     fn ask_for_summing_outputs(&mut self) {
-        if !summing_outputs_are_right(&lock(rack())) {
+        let is_right = {
+            let state = lock(rack());
+            summing_outputs_are_right(&state) && crate::tracks::outputs_are_right(&state)
+        };
+        if !is_right {
             self.opener.ask();
         }
     }
@@ -404,6 +418,7 @@ impl Worker {
             bus.buffers.silent(width, block.frame_count);
         }
         self.workspace.silence.silent(1, block.frame_count);
+        self.tracks.clear(block.frame_count);
         self.mix_strips(&mut state, block);
         self.mix_groups(&mut state, block);
         self.add_talk(block.frame_count);
@@ -417,6 +432,7 @@ impl Worker {
         for (bus, held) in self.listen_buses.iter().zip(&mut state.listen_peak) {
             held_peaks(held, bus, 1.0);
         }
+        self.mix_tracks(&mut state, block.frame_count);
     }
 
     /// The strips: the gains ramped, SENSITIVITY, the inserts, the meter, and onto the buses.
@@ -427,7 +443,7 @@ impl Worker {
         let listen_point = state.listen_point;
         let Rack { strips, sends, group_control_amplifiers: gcas, .. } = state;
         let now = (self.clocks.now)();
-        let Worker { inputs, returns, buses, auxiliaries, listen_buses, workspace, step, .. } = self;
+        let Worker { inputs, returns, buses, auxiliaries, listen_buses, workspace, tracks, step, .. } = self;
         for (strip_index, input) in inputs.iter().take(STRIPS).enumerate() {
             let (strip, input) = (&mut strips[strip_index], input.block_or(workspace.silence.first(1)));
             let amplifier_gain = crate::group_control_amplifier_gain(gcas, strip);
@@ -470,6 +486,7 @@ impl Worker {
             apply(&after[0], &after[width - 1], &workspace.rows, buses);
             let listen_targets = listen_gains(strip, amplifier_gain, solo_in_place);
             add_listen([&before[0], &before[width - 1]], [&after[0], &after[width - 1]], &mut strip.listen_gains, &listen_targets, *step, listen_buses);
+            tracks.add_strip(after, &mut strip.tracks, after_gain, strip.pan, *step);
             send_to_auxiliaries(after, Sends { sends: &strip.auxiliary_sends, tap, places: &mut strip.auxiliary_places, pan: strip.pan }, &workspace.rows, &mut workspace.levels, auxiliaries);
         }
     }
@@ -534,6 +551,16 @@ impl Worker {
         }
     }
 
+    /// The direct feeds onto the track busses, then the level and CUT of each track, and the meters.
+    fn mix_tracks(&mut self, state: &mut Rack, frame_count: usize) {
+        let Worker { feeds, tracks, step, .. } = self;
+        for (input, feed) in feeds.iter_mut().zip(&mut state.tracks.feeds) {
+            tracks.add_feed(input.take(frame_count), feed, *step);
+        }
+        tracks.apply_masters(&mut state.tracks, *step);
+        held_peaks(&mut state.tracks.peak, tracks.channels(), 1.0);
+    }
+
     /// The talk of the INTERCOM into each auxiliary (before its master).
     fn add_talk(&mut self, frame_count: usize) {
         let Worker { talk, auxiliaries, workspace, .. } = self;
@@ -556,6 +583,7 @@ impl Worker {
         }
         // Under the lock: the opener thread takes a flow out under it before it closes the flow (clerk.rs).
         let state = lock(rack());
+        self.tracks.write(&state.tracks, place);
         for (output_index, output_slot) in state.summing_outputs.iter().enumerate() {
             let Some(summing_flow) = output_slot else { continue };
             let bus = if output_index < SUBS { std::slice::from_ref(&self.buses[1][output_index]) } else { self.auxiliaries[output_index - SUBS].channels() };
@@ -572,7 +600,7 @@ impl BlockWorker for Worker {
     /// Starts from now, with each input at its head. Why: what came while the Tap slept is old audio.
     fn resume(&mut self) {
         self.lead.reset((self.clocks.now)());
-        for input in self.inputs.iter_mut().chain(self.returns.iter_mut()).chain(self.talk.iter_mut()) {
+        for input in self.inputs.iter_mut().chain(self.returns.iter_mut()).chain(self.talk.iter_mut()).chain(self.feeds.iter_mut()) {
             if let Some(reader) = &mut input.reader {
                 reader.start_at_head();
             }
@@ -594,7 +622,7 @@ impl BlockWorker for Worker {
         };
         self.mix(block);
         // Sound in a strip, a sub-group or out on a bus keeps the short pace (the talk and the returns end on a bus).
-        let heard = self.inputs.iter().any(|input| loud(input.block())) || self.buses.iter().any(|bus| loud64(bus));
+        let heard = self.inputs.iter().chain(&self.feeds).any(|input| loud(input.block())) || self.buses.iter().any(|bus| loud64(bus));
         self.write_outputs(block.place);
         self.pace.after(heard, (self.clocks.now)())
     }
@@ -651,6 +679,8 @@ fn set_fader_place(strip: &mut Strip, any_solo: bool, amplifier_gain: f64, solo_
             let targets = listen_gains(strip, amplifier_gain, solo_in_place);
             strip.listen_gains[1..].copy_from_slice(&targets[1..]);
         }
+        // The track gains have the fader in them too.
+        strip.tracks.snap(if strip.after_fader { 1.0 } else { post_gain }, strip.pan);
     }
     targets
 }

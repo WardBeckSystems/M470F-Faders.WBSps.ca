@@ -78,6 +78,9 @@ fn hop(flow: &str) -> Option<wbs_plugin::path::Hop> {
 /// Why: `hop` gives it the status now. The tests give their own status.
 fn hop_in(status: &Value, flow: &str) -> Option<wbs_plugin::path::Hop> {
     use wbs_plugin::path::Hop;
+    if let Some(hop) = crate::tracks::path(status, flow) {
+        return Some(hop);
+    }
     // An insert send: the input of the strip (or the output of the equaliser, into the COMPRESSOR), after SENSITIVITY.
     if let Some(rest) = flow.strip_prefix("wbs-faders-") {
         // An INSERT point send: the strip or group after its equaliser and COMPRESSOR, out to the ROUTER.
@@ -237,7 +240,7 @@ fn listen_hop(status: &Value, key: &str, where_taken: &str) -> Option<wbs_plugin
         if !(on(&channel[key]) || by_solo) || channel["flow"].as_str().unwrap_or("").is_empty() {
             continue;
         }
-        hop = hop.flow(strip_out(channel));
+        hop = hop.flow(if key == "pfl" { strip_listened(channel, status["pfl_point"].as_str().unwrap_or("pre_fader")) } else { strip_out(channel) });
         names.push(format!("CH {}", channel["ch"].as_u64().unwrap_or(0)));
     }
     let bus = key.to_uppercase();
@@ -245,6 +248,17 @@ fn listen_hop(status: &Value, key: &str, where_taken: &str) -> Option<wbs_plugin
         return Some(hop.step(format!("{bus}: no key in")).idle());
     }
     Some(hop.step(format!("{} {where_taken} onto FADERS {bus}", names.join(", "))))
+}
+
+/// Gives the flow that PFL (pre-fader listen) hears of a strip, at the place `point`. Why: PFL takes nothing after that place.
+fn strip_listened(channel: &Value, point: &str) -> String {
+    let flow = channel["flow"].as_str().unwrap_or("").to_string();
+    match point {
+        "input" => flow,
+        "pre_eq" => strip_input(channel),
+        "post_eq" => crate::after_inserts(strip_index_of(channel), &strip_input(channel), [on(&channel["filt"]), false]),
+        _ => strip_before_fader(channel),
+    }
 }
 
 /// Tells if a JSON (JavaScript Object Notation) key is true. Why: the status keeps each switch as a JSON boolean.
@@ -327,7 +341,7 @@ fn strip_before_fader(channel: &Value) -> String {
 /// reaches its fader.
 ///
 /// Why: the path walks on from there (the hops of the modules give the rest).
-fn strip_out(channel: &Value) -> String {
+pub(crate) fn strip_out(channel: &Value) -> String {
     if comes_back(channel, "ins_post") { crate::after_fader_return_flow(strip_index_of(channel)) } else { strip_before_fader(channel) }
 }
 

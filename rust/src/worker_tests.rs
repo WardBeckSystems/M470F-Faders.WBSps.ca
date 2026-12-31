@@ -177,8 +177,10 @@ fn a_pass_writes_the_listen_flows_from_before_and_after_the_fader() {
     *lock(rack()) = crate::Rack::new();
 }
 
-/// Each PFL (pre-fader listen) place takes the strip from its own place, sample by sample: the EQUALISER, the COMPRESSOR
-/// and the INSERT point each give back a level of their own, and AFL (after-fader listen) always has the last one.
+/// The inserts, the PFL (pre-fader listen) places, AFL (after-fader listen) and a track together, sample by sample. Every
+/// insert gives back a level of its own. Each PFL place takes the strip from its own place. AFL, the track and MASTER take
+/// what comes back from the POST FADER INSERT, with no second fader. Another strip soloed in place mutes MASTER, not the
+/// track and not the listen busses.
 #[test]
 fn each_listen_place_takes_the_strip_from_its_own_place() {
     if alone(module_path!(), "each_listen_place_takes_the_strip_from_its_own_place", &[]) {
@@ -198,23 +200,35 @@ fn each_listen_place_takes_the_strip_from_its_own_place() {
     worker.pass();
     worker.opener.desk().look(Instant::now(), &mut FadersClerk);
     worker.pass();
-    let sends: [Arc<MxlFlow>; 3] = std::array::from_fn(|slot| source_flow(&format!("wbs-faders-test-send-{slot}"), 1));
-    let returns: [Arc<MxlFlow>; 3] = std::array::from_fn(|slot| source_flow(&format!("wbs-faders-test-return-{slot}"), 1));
+    let sends: [Arc<MxlFlow>; INSERT_SLOTS] = std::array::from_fn(|slot| source_flow(&format!("wbs-faders-test-send-{slot}"), 1));
+    let returns: [Arc<MxlFlow>; INSERT_SLOTS] = std::array::from_fn(|slot| source_flow(&format!("wbs-faders-test-return-{slot}"), 1));
     for slot in 0..INSERT_SLOTS {
         lock(rack()).sends[0][slot] = Some(sends[slot].clone());
         worker.returns[slot].reader = opened(&returns[slot]);
     }
     let input = 0.5;
-    let levels = [0.125, 0.25, 0.0625];
-    let cases = [(ListenPoint::Input, input), (ListenPoint::BeforeEqualiser, input), (ListenPoint::AfterEqualiser, levels[0]), (ListenPoint::BeforeFader, levels[2])];
-    for (point, heard_before) in cases {
+    // By slot: EQUALISER, COMPRESSOR, INSERT, PRE EQ INSERT, POST FADER INSERT.
+    let levels = [0.125, 0.25, 0.0625, 0.375, 0.75];
+    let fader = crate::fader_gain(-6.0);
+    let (left, _right) = crate::pan_law(0.0);
+    let places = [(ListenPoint::Input, input), (ListenPoint::BeforeEqualiser, levels[3]), (ListenPoint::AfterEqualiser, levels[0]), (ListenPoint::BeforeFader, levels[2])];
+    let cases = [false, true].into_iter().flat_map(|soloed| [false, true].into_iter().flat_map(move |after_fader| places.into_iter().map(move |(point, heard_before)| (soloed, after_fader, point, heard_before))));
+    for (soloed, after_fader, point, heard_before) in cases {
         {
             let mut state = lock(rack());
             state.listen_point = point;
+            state.solo_in_place = true;
+            state.strips[1].solo = soloed;
             let strip = &mut state.strips[0];
-            (strip.inserts, strip.point) = ([true, true], true);
+            strip.level_decibels = -6.0;
+            (strip.inserts, strip.point, strip.before_equaliser, strip.after_fader) = ([true, true], true, true, after_fader);
             (strip.before_fader_listen, strip.after_fader_listen) = (true, true);
-            strip.listen_gains = crate::listen::listen_gains(strip, 1.0, false);
+            strip.tracks.assigned.put(0, true);
+            // Every gain is where it goes: no ramp in this block.
+            strip.coefficients = strip.coefficients_after_fader(soloed, if after_fader { 1.0 } else { fader });
+            strip.after_fader_gain = after_fader.then_some(fader);
+            strip.listen_gains = crate::listen::listen_gains(strip, 1.0, true);
+            strip.tracks.settle(if after_fader { 1.0 } else { fader }, strip.pan);
         }
         worker.lead.reset(Instant::now());
         worker.clock = wbs_mxl::ClockedWriter::default();
@@ -226,13 +240,17 @@ fn each_listen_place_takes_the_strip_from_its_own_place() {
         source.write_planar(&[vec![input; FRAMES]]);
         std::thread::sleep(Duration::from_millis(30));
         worker.pass();
+        let what = format!("PFL at {}, POST FADER INSERT {after_fader}, another soloed {soloed}", point.name());
         let last = |flow: &MxlFlow| {
             let length = flow.buffer_length;
             f64::from(flow.read_planar((flow.write_head() + length - 1) % length, 1)[0][0])
         };
-        assert!((last(&worker.listen_transmitters[0]) - heard_before).abs() < 1e-6, "PFL at {}: {} not {heard_before}", point.name(), last(&worker.listen_transmitters[0]));
-        let (left, _right) = crate::pan_law(0.0);
-        assert!((last(&worker.listen_transmitters[1]) - levels[2] * left).abs() < 1e-6, "AFL with PFL at {}", point.name());
+        let after = if after_fader { levels[4] } else { levels[2] * fader };
+        assert_near(last(&worker.listen_transmitters[0]), heard_before, &format!("PFL: {what}"));
+        assert_near(last(&worker.listen_transmitters[1]), after * left, &format!("AFL: {what}"));
+        assert_near(last(&worker.transmitters[0]), if soloed { 0.0 } else { after * left }, &format!("MASTER: {what}"));
+        let track = worker.tracks.channels()[0].last().copied().expect("a block");
+        assert_near(track, after, &format!("TRACK 1: {what}"));
     }
     *lock(rack()) = crate::Rack::new();
 }

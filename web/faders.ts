@@ -115,9 +115,15 @@ export const OWN = ['wbs-faders-master', 'wbs-faders-sub', 'wbs-faders-aux'];
 const freshChannel = (channel: number): FaderCh => ({
   ch: channel, stereo: false, flow: '', label: '', sens_db: 0, filt: true, comp: false, filt_module: '', comp_module: '', ins: false, ins_send: '', ins_ret: '', ins_label: '',
   ins_pre_eq: false, ins_pre_eq_send: '', ins_pre_eq_ret: '', ins_pre_eq_label: '', ins_post: false, ins_post_send: '', ins_post_ret: '', ins_post_label: '',
-  level_db: 0, pan: 0, push: 0, pull: 0, on: true, solo: false, solo_safe: false, pfl: false, afl: false, m1: true, m2: true,
+  level_db: 0, pan: 0, push: 0, pull: 0, on: true, solo: false, solo_safe: false, pfl: false, afl: false, m1: true, m2: true, tracks: [], track_pan: false,
   subs: Array(SUBS).fill(false), gca: 0, aux: Array.from({ length: 8 }, () => 0).map(() => ({ level_db: AUXILIARY_OFF, pre: false, on: true, pan: null, rear: 0 })), dbfs: [],
 });
+/** Puts the track and SUB assigns of a POST on a channel as the TAP will: a TAP without the track busses has no list. */
+function applyAssigns(channel: FaderCh, tracks?: Record<string, boolean>, subs?: boolean[] | Record<string, boolean>): void {
+  if (Array.isArray(subs)) channel.subs = subs;
+  else for (const [number, on] of Object.entries(subs ?? {})) channel.subs[Number(number) - 1] = on;
+  for (const [number, on] of Object.entries(channel.tracks ? tracks ?? {} : {})) channel.tracks = [...channel.tracks.filter((track) => track !== Number(number)), ...(on ? [Number(number)] : [])];
+}
 /** Gives a bus without levels. */
 const freshBus = (flow: string): Bus => ({ flow, dbfs: [] });
 /** Gives sub-group `group` with the defaults of the TAP. */
@@ -131,7 +137,7 @@ type Reply = Omit<Faders, 'solo_in_place' | 'pfl_point'> & Partial<Pick<Faders, 
 
 /** The state of the console, its poll and its changes. Why: one client for all the racks of the console. */
 class FadersClient {
-  s: Reply = { channels: [], groups: [], aux_masters: [], gcas: [], buses: { master: freshBus(OWN[0]), sub: freshBus(OWN[1]), aux: freshBus(OWN[2]) }, outs: [], error: '' };
+  s: Reply = { channels: [], groups: [], aux_masters: [], gcas: [], buses: { master: freshBus(OWN[0]), sub: freshBus(OWN[1]), aux: freshBus(OWN[2]) }, outs: [], error: '', tracks: [], track_feeds: [] };
   /** True when the last poll got an answer from the TAP. */
   online = false;
   /** Goes up by 1 at each new state. Why: the views paint only after a change. */
@@ -171,7 +177,7 @@ class FadersClient {
     this.busy = true;
     try {
       const reply: Partial<Faders> = await (await fetch(`${DAEMON}/api/faders`, { cache: 'no-store' })).json();
-      this.s = { solo_in_place: reply.solo_in_place, pfl_point: reply.pfl_point, channels: reply.channels ?? [], groups: reply.groups ?? [], aux_masters: reply.aux_masters ?? [], gcas: reply.gcas ?? [], buses: reply.buses ?? this.s.buses, outs: reply.outs ?? [], error: reply.error ?? '' };
+      this.s = { solo_in_place: reply.solo_in_place, pfl_point: reply.pfl_point, channels: reply.channels ?? [], groups: reply.groups ?? [], aux_masters: reply.aux_masters ?? [], gcas: reply.gcas ?? [], buses: reply.buses ?? this.s.buses, outs: reply.outs ?? [], error: reply.error ?? '', tracks: reply.tracks ?? [], track_feeds: reply.track_feeds ?? [] };
       this.online = true;
       this.stamp++;
     } catch {
@@ -245,6 +251,16 @@ class FadersClient {
       post();
       return;
     }
+    if ('track' in body) {
+      // the output of a track: {track, level_db?, on?}
+      const track = this.s.tracks.find((candidate) => candidate.track === body.track);
+      if (!track) return; // A TAP without the track busses.
+      { const { track: _omittedTrack, ...rest } = body; Object.assign(track, rest); }
+      this.stamp++;
+      post();
+      return;
+    }
+    if ('feed' in body) return; // The M460 rack sends its own (m460-circuit.ts).
     if ('aux_master' in body) {
       const master = this.s.aux_masters[body.aux_master - 1];
       if (!master) return; // A TAP without the M479 masters.
@@ -262,7 +278,12 @@ class FadersClient {
       Object.assign(owner.aux[auxiliary - 1], keys);
       // FOLLOW: the send's own PAN goes, as the TAP does it
       if ((keys as { follow?: boolean }).follow) owner.aux[auxiliary - 1].pan = null;
-    } else Object.assign(owner, body);
+    } else {
+      // the assigns come as {n: true or false}: the rack keeps lists
+      const { tracks, subs, ...keys } = body as typeof body & { tracks?: Record<string, boolean>; subs?: boolean[] | Record<string, boolean> };
+      Object.assign(owner, keys);
+      applyAssigns(owner as FaderCh, tracks, subs);
+    }
     this.stamp++;
     post();
   }

@@ -12,7 +12,9 @@
     "groups",
     "outs",
     "pfl_point",
-    "solo_in_place"
+    "solo_in_place",
+    "track_feeds",
+    "tracks"
   ],
   "properties": {
     "channels": {
@@ -67,6 +69,20 @@
     "solo_in_place": {
       "description": "The mode of SOLO: true, solo in place (MASTER and SUB carry only the soloed and the safe strips); false, SOLO only feeds the monitor.",
       "type": "boolean"
+    },
+    "tracks": {
+      "description": "The 32 track busses (multitrack outputs).",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Track"
+      }
+    },
+    "track_feeds": {
+      "description": "The eight direct track feeds (the strips of the M460 rack).",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/TrackFeed"
+      }
     }
   },
   "definitions": {
@@ -109,7 +125,9 @@
         "solo",
         "solo_safe",
         "stereo",
-        "subs"
+        "subs",
+        "track_pan",
+        "tracks"
       ],
       "properties": {
         "ch": {
@@ -272,6 +290,19 @@
             "type": "number",
             "format": "double"
           }
+        },
+        "tracks": {
+          "description": "The track busses (multitrack outputs) of the channel, 1 … 32.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint",
+            "minimum": 0.0
+          }
+        },
+        "track_pan": {
+          "description": "PAN TO TRACK: the channel PAN shares the signal between the odd and the even tracks.",
+          "type": "boolean"
         }
       }
     },
@@ -633,6 +664,77 @@
           ]
         }
       ]
+    },
+    "Track": {
+      "description": "One track bus (multitrack out). Why: the track keys and the track output controls draw from it.",
+      "type": "object",
+      "required": [
+        "channels",
+        "dbfs",
+        "level_db",
+        "on",
+        "track"
+      ],
+      "properties": {
+        "track": {
+          "description": "TRACK 1 … 32.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        },
+        "level_db": {
+          "description": "The output level, decibels (−60 = OFF … +10).",
+          "type": "number",
+          "format": "double"
+        },
+        "on": {
+          "description": "false: the track output is cut.",
+          "type": "boolean"
+        },
+        "dbfs": {
+          "description": "The peak of the track, dBFS.",
+          "type": "number",
+          "format": "double"
+        },
+        "channels": {
+          "description": "The channels on the track.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint",
+            "minimum": 0.0
+          }
+        }
+      }
+    },
+    "TrackFeed": {
+      "description": "One direct track feed: a flow at unity gain onto tracks. Why: an M460 strip is not a channel of the rack.",
+      "type": "object",
+      "required": [
+        "feed",
+        "flow",
+        "tracks"
+      ],
+      "properties": {
+        "feed": {
+          "description": "Feed 1 … 8.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        },
+        "flow": {
+          "type": "string"
+        },
+        "tracks": {
+          "description": "Its tracks, 1 … 32.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint",
+            "minimum": 0.0
+          }
+        }
+      }
     }
   }
 }

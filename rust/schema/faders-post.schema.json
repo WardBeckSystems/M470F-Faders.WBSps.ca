@@ -26,6 +26,12 @@
     },
     {
       "$ref": "#/definitions/SoloModeSet"
+    },
+    {
+      "$ref": "#/definitions/TrackSet"
+    },
+    {
+      "$ref": "#/definitions/TrackFeedSet"
     }
   ],
   "definitions": {
@@ -136,6 +142,17 @@
           "type": "integer",
           "format": "uint",
           "minimum": 0.0
+        },
+        "tracks": {
+          "description": "Track assigns to change: {\"n\": true or false}, n 1 … 32.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "boolean"
+          }
+        },
+        "track_pan": {
+          "description": "PAN TO TRACK.",
+          "type": "boolean"
         }
       }
     },
@@ -407,6 +424,54 @@
         "solo_in_place": {
           "description": "true: solo in place. false: SOLO only feeds the monitor.",
           "type": "boolean"
+        }
+      }
+    },
+    "TrackSet": {
+      "description": "A change to the output of one track: `track` 1 … 32. Why: the track output level and CUT send it.",
+      "type": "object",
+      "required": [
+        "track"
+      ],
+      "properties": {
+        "track": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        },
+        "level_db": {
+          "description": "The output level, decibels (−60 = OFF … +10).",
+          "type": "number",
+          "format": "double"
+        },
+        "on": {
+          "description": "false: CUT.",
+          "type": "boolean"
+        }
+      }
+    },
+    "TrackFeedSet": {
+      "description": "A change to one direct track feed: `feed` 1 … 8. Why: the track keys of the M460 rack send it.",
+      "type": "object",
+      "required": [
+        "feed"
+      ],
+      "properties": {
+        "feed": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        },
+        "flow": {
+          "description": "The flow of the feed (\"\" for none). It cannot be an output of the rack.",
+          "type": "string"
+        },
+        "tracks": {
+          "description": "Track assigns to change: {\"n\": true or false}, n 1 … 32.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "boolean"
+          }
         }
       }
     }
