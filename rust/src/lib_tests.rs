@@ -54,7 +54,7 @@ fn devices_channels_groups_buses() {
     assert_eq!(listed.iter().find(|device| device.id == "aux2").unwrap().writes[0], "wbs-faders-aux");
 }
 
-/// Checks that a GCA names the flows of its strips once and the buses that they feed, and nothing without a strip.
+/// Checks that a GCA (Group Control Amplifier) names the flows of its strips once and the buses that they feed, and nothing without a strip.
 #[test]
 fn an_amplifier_names_the_flows_of_its_strips() {
     let mut state = Rack::new();
