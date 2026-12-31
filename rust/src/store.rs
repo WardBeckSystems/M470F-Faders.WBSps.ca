@@ -77,7 +77,8 @@ pub(crate) fn saved(strips: &[Strip], groups: &[Group], masters: &[AuxiliaryMast
 /// Writes the settings of the rack to faders.json. Why: the rack must come back the same after a restart.
 pub(crate) fn save() {
     let settings = {
-        let state = lock(rack());
+        // The audio thread waits for this lock: it is held for the copy only.
+        let state = lock(rack()).clone();
         let mut settings = saved(&state.strips, &state.groups, &state.auxiliary_masters);
         // the GCA (Group Control Amplifier) masters (M470G), only when one is not as new
         if state.group_control_amplifiers.iter().any(|amplifier| *amplifier != GROUP_CONTROL_AMPLIFIER_START) {

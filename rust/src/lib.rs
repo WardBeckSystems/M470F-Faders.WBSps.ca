@@ -501,6 +501,7 @@ pub(crate) fn group_control_amplifier_gain(amplifiers: &[GroupControlAmplifier; 
 }
 
 /// The state of the whole rack. Why: the API, the save, the inserts and the worker share it under one lock.
+#[derive(Clone)]
 struct Rack {
     auxiliary_masters: [AuxiliaryMaster; AUXILIARIES],
     /// The GCA masters (M470G).
@@ -551,7 +552,8 @@ fn peaks_in_decibels(peaks: &[f32]) -> Vec<f64> {
 /// Why: the face polls it, and the signal path and the parameters read it.
 pub fn status() -> Value {
     // The audio thread waits for this lock: it is held for the copy only, and the text is built after that.
-    let reply = reply(&lock(rack()));
+    let state = lock(rack()).clone();
+    let reply = reply(&state);
     serde_json::to_value(reply).unwrap_or_default()
 }
 
@@ -608,12 +610,14 @@ fn reply(state: &Rack) -> types::Faders {
 /// Gives the devices of the rack (GET /api/plugins): the 128 M470F channels, the eight M473 sub-groups, then the
 /// buses MASTER, SUB 1 … 8, AUXILIARY 1 … 8 (with its M479), then the eight M470G group control amplifiers.
 ///
-/// Why: the host lists each device of each plugin. It is fast: it only reads the rack under its lock.
+/// Why: the host lists each device of each plugin. It is fast: it only reads a copy of the rack.
 pub fn devices() -> Vec<wbs_plugin::Device> {
-    devices_of(&lock(rack()))
+    // The audio thread waits for this lock: it is held for the copy only.
+    let state = lock(rack()).clone();
+    devices_of(&state)
 }
 
-/// Gives the devices of the rack `state`. Why: `devices` calls it under the lock.
+/// Gives the devices of the rack `state`. Why: `devices` calls it with a copy.
 fn devices_of(state: &Rack) -> Vec<wbs_plugin::Device> {
     use wbs_plugin::Device;
     let sends = |slot: usize| -> Vec<String> { state.sends.get(slot).map(|slot_sends| slot_sends.iter().flatten().map(|flow| flow.flow_id.clone()).collect()).unwrap_or_default() };
