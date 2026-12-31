@@ -31,6 +31,7 @@ import { installPgDefinitions } from '../../src/modules/pg-fader';
 import { editTape, tapeBusy } from '../../src/modules/masking-tape';
 import { microphoneExtra, loadMicrophones, anyMicrophone } from './mic-panel';
 import { boardSource, openBoardOf } from '../../src/modules/board-parts';
+import { routingExtra, withMicrophone } from './routing-circuit';
 import { channelsHtml, channelsClick, consoleViews, bankOf, BANK, banksPerRow, setBanksAvailable } from '../../src/modules/channels-bank';
 import { bankInUse, SHOWS_EVENT } from '../../src/core/shows';
 import { m526Html } from '../../SUB MODULE - Status.WBSps.ca/web/m526';
@@ -117,7 +118,7 @@ export class FadersView {
       root: this.element,
       of: (module) => {
         const channelNumber = +(module.dataset.mfMod ?? 0), route = module.classList.contains('mf-route');
-        return channelNumber ? { id: `${route ? 'm470r' : 'm470f'}${channelNumber > 1 ? `.${channelNumber}` : ''}`, model: route ? 'M470R' : 'M470F', copy: channelNumber, open: async () => ({ ...(route ? microphoneExtra(channelNumber) : { parts: () => ({}) }), stages: ['SENS', 'EQ', 'COMP', 'INSERT', '*'], levels: () => this.boardLevels(channelNumber) }) } : null;
+        return channelNumber ? { id: `${route ? 'm470r' : 'm470f'}${channelNumber > 1 ? `.${channelNumber}` : ''}`, model: route ? 'M470R' : 'M470F', copy: channelNumber, open: async () => ({ ...(route ? withMicrophone(routingExtra(channelNumber), microphoneExtra(channelNumber), () => this.microphoneAsked === channelNumber, () => { this.microphoneAsked = 0; }) : routingExtra(channelNumber)), stages: ['SENS', 'EQ', 'COMP', 'INSERT', '*'], levels: () => this.boardLevels(channelNumber) }) } : null;
       },
       find: (id) => {
         const match = /^m470([rf])(?:\.(\d+))?$/.exec(id);
@@ -201,7 +202,7 @@ export class FadersView {
       const module = key?.closest<HTMLElement>('[data-mf-mod]');
       if (!key || !module) return;
       const channelNumber = +module.dataset.mfMod!, keyName = key.dataset.mfKey!, channel = faders.ch(channelNumber);
-      if (keyName === 'mic') { openBoardOf(module); return; } // TRANSDUCER: the microphone, on the circuit board.
+      if (keyName === 'mic') { this.microphoneAsked = channelNumber; openBoardOf(module); return; } // TRANSDUCER: the microphone, on the circuit board.
       if (keyName === 'gcas') { window.dispatchEvent(new CustomEvent('xtm-rack-swap', { detail: { from: this.rackKey, to: 'gca', page: 0 } })); return; }
       if (keyName === 'gca') { if (faders.online) faders.set({ ch: channelNumber, gca: ((channel.gca ?? 0) + 1) % 9 }); this.render(); return; }
       if (keyName === 'eq' && this.paired && !this.routeRack && CONSOLE_EQUALISER_FACES[channelNumber - 1]) {
@@ -296,6 +297,8 @@ export class FadersView {
     }
     this.renderSoon();
   }
+  /** The channel whose TRANSDUCER key asked for its board (0: none): the board then opens on the microphone. */
+  private microphoneAsked = 0;
   /** The frame request of the next build (0: none). */
   private soon = 0;
   /** Builds once in the next frame, for all requests (a placement change made three: its pick, its poll, the statebase). */

@@ -20,6 +20,10 @@ export interface Faders {
   /** The summing outputs now. */
   outs: SumOut[];
   error: string;
+  /** The 32 track busses (multitrack outputs). */
+  tracks: Track[];
+  /** The eight direct track feeds (the strips of the M460 rack). */
+  track_feeds: TrackFeed[];
 }
 
 /** One M470F channel. Why: the M470F draws itself from it. */
@@ -72,6 +76,10 @@ export interface FaderCh {
   aux: Aux[];
   /** The peak of each channel of the strip, dBFS (−120 for silence). */
   dbfs: number[];
+  /** The track busses (multitrack outputs) of the channel, 1 … 32. */
+  tracks: number[];
+  /** PAN TO TRACK: the channel PAN shares the signal between the odd and the even tracks. */
+  track_pan: boolean;
 }
 
 /** One auxiliary send of a strip or a sub-group. Why: the auxiliary keys and knobs of the M470A and the M473 draw from it. */
@@ -174,8 +182,31 @@ export interface SumOut {
 /** The bus of a summing output. Why: the face tells SUB n from auxiliary n. */
 export type OutBus = "sub" | "aux";
 
+/** One track bus (multitrack out). Why: the track keys and the track output controls draw from it. */
+export interface Track {
+  /** TRACK 1 … 32. */
+  track: number;
+  /** The output level, decibels (−60 = OFF … +10). */
+  level_db: number;
+  /** false: the track output is cut. */
+  on: boolean;
+  /** The peak of the track, dBFS. */
+  dbfs: number;
+  /** The channels on the track. */
+  channels: number[];
+}
+
+/** One direct track feed: a flow at unity gain onto tracks. Why: an M460 strip is not a channel of the rack. */
+export interface TrackFeed {
+  /** Feed 1 … 8. */
+  feed: number;
+  flow: string;
+  /** Its tracks, 1 … 32. */
+  tracks: number[];
+}
+
 /** The POST /api/faders body: one strip, one send of a strip, one sub-group, one send of a sub-group or one auxiliary master. Why: `post` applies exactly one of them; `group` wins over `aux_master`, and that over `ch`. */
-export type FadersPost = ChSet | ChAuxSet | GroupSet | GroupAuxSet | AuxMasterSet | GcaSet;
+export type FadersPost = ChSet | ChAuxSet | GroupSet | GroupAuxSet | AuxMasterSet | GcaSet | TrackSet | TrackFeedSet;
 
 /** A change to one M470F strip: `ch` and the keys that change. Why: the M470F keys, knobs and fader send it. */
 export interface ChSet {
@@ -213,6 +244,10 @@ export interface ChSet {
   subs?: SubsSet;
   /** The GCA (Group Control Amplifier) of the strip: 1 … 8, 0 for none. */
   gca?: number;
+  /** Track assigns to change: {"n": true or false}, n 1 … 32. */
+  tracks?: Record<string, boolean>;
+  /** PAN TO TRACK. */
+  track_pan?: boolean;
 }
 
 /** The SUB assigns of a strip in a POST. Why: the face sends all eight; the parameter registry sets one at a time. */
@@ -293,4 +328,22 @@ export interface GcaSet {
   /** The level, decibels (−80 = OFF … +15; 0 = unity, the −15 mark). */
   level_db?: number;
   on?: boolean;
+}
+
+/** A change to the output of one track: `track` 1 … 32. Why: the track output level and CUT send it. */
+export interface TrackSet {
+  track: number;
+  /** The output level, decibels (−60 = OFF … +10). */
+  level_db?: number;
+  /** false: CUT. */
+  on?: boolean;
+}
+
+/** A change to one direct track feed: `feed` 1 … 8. Why: the track keys of the M460 rack send it. */
+export interface TrackFeedSet {
+  feed: number;
+  /** The flow of the feed ("" for none). It cannot be an output of the rack. */
+  flow?: string;
+  /** Track assigns to change: {"n": true or false}, n 1 … 32. */
+  tracks?: Record<string, boolean>;
 }
