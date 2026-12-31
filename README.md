@@ -685,6 +685,7 @@ MIDI (Musical Instrument Digital Interface) 2.0: see [midi/README.md](midi/READM
 | `rust/src/mix.rs` | The gain laws, the pan law, the fold to stereo and the sum onto the buses |
 | `rust/src/inserts.rs` | The wiring of the inserts to the FILTERS and COMPRESSOR racks (over `/api/racks`) and to the ROUTER |
 | `rust/src/worker.rs` | The worker thread: it reads the inputs and the returns, mixes, and writes the buses |
+| `rust/src/clerk.rs` | The work around the inputs on the opener thread: the names, the error text, the save, and the summing outputs that come and go |
 | `rust/src/store.rs` | The settings in `faders.json`, with the loads of older files |
 | `rust/src/plugin.rs` | The plugin for the Tap host: the route, the signal path and the parameters |
 | `rust/build.rs` | Writes the endpoint catalogue of the plugin |

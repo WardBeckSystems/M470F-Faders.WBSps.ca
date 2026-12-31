@@ -6,7 +6,7 @@
 //!
 //! The channel order of 5.1 is left, right, centre, LFE (Low-Frequency Effects), left surround, right surround.
 
-use crate::mix::{fold, pan_law};
+use crate::mix::{fold_frame, pan_law};
 
 /// The channels of the widest AUXILIARY bus (5.1).
 pub const WIDEST: usize = 6;
@@ -60,14 +60,15 @@ pub fn send_matrix(source_width: usize, bus_width: usize, pan: f64, rear: f64) -
     matrix
 }
 
-/// Gives a source wider than stereo as 5.1: 4.0 keeps its surrounds as surrounds, and a wider one gives its first six.
-pub fn as_surround(source: &[Vec<f64>], frame_count: usize) -> Vec<Vec<f64>> {
-    let at = |channel: usize| source.get(channel).cloned().unwrap_or_else(|| vec![0.0; frame_count]);
-    if source.len() < WIDEST {
-        let silent = || vec![0.0; frame_count];
-        vec![at(0), at(1), silent(), silent(), at(2), at(3)]
-    } else {
-        (0..WIDEST).map(at).collect()
+/// Writes a source wider than stereo as 5.1 into the six silent channels of `surround`: 4.0 keeps its surrounds as
+/// surrounds, and a wider one gives its first six.
+pub fn as_surround<Sample: Copy + Into<f64>>(source: &[Vec<Sample>], surround: &mut [Vec<f64>]) {
+    let from: [Option<usize>; WIDEST] = if source.len() < WIDEST { [Some(0), Some(1), None, None, Some(2), Some(3)] } else { std::array::from_fn(Some) };
+    for (surround_samples, source_channel) in surround.iter_mut().zip(from) {
+        let Some(source_samples) = source_channel.and_then(|channel| source.get(channel)) else { continue };
+        for (surround_sample, source_sample) in surround_samples.iter_mut().zip(source_samples) {
+            *surround_sample = (*source_sample).into();
+        }
     }
 }
 
@@ -88,10 +89,12 @@ pub fn add_send(source: &[Vec<f64>], bus: &mut [Vec<f64>], from: &SendMatrix, to
     }
 }
 
-/// Gives the mono fold of a bus, for its channel of wbs-faders-aux. A centre source keeps its level.
-pub fn mono_fold(bus: &[Vec<f64>], frame_count: usize) -> Vec<f64> {
-    let (left, right) = fold(bus, frame_count);
-    left.iter().zip(&right).map(|(left, right)| (left + right) * std::f64::consts::FRAC_1_SQRT_2).collect()
+/// Writes the mono fold of a bus into `mono`, for its channel of wbs-faders-aux. A centre source keeps its level.
+pub fn mono_fold(bus: &[Vec<f64>], mono: &mut [f64]) {
+    for (frame_index, sample) in mono.iter_mut().enumerate() {
+        let (left, right) = fold_frame(bus, frame_index);
+        *sample = (left + right) * std::f64::consts::FRAC_1_SQRT_2;
+    }
 }
 
 /// The widths, the matrices and the widened buses.
@@ -110,7 +113,9 @@ mod tests {
             let matrix = send_matrix(1, bus_width, pan, rear);
             let mut bus = vec![vec![0.0]; bus_width];
             add_send(&[vec![1.0]], &mut bus, &matrix, &matrix, &[1.0]);
-            assert!((mono_fold(&bus, 1)[0] - 1.0).abs() < 1e-12, "{bus_width}: {bus:?}");
+            let mut mono = [0.0];
+            mono_fold(&bus, &mut mono);
+            assert!((mono[0] - 1.0).abs() < 1e-12, "{bus_width}: {bus:?}");
         }
         let hard_left = send_matrix(1, 2, -1.0, 0.0);
         assert!((hard_left[0][0] - 1.0).abs() < 1e-12 && hard_left[1][0].abs() < 1e-12);
@@ -124,7 +129,8 @@ mod tests {
         assert_eq!((stereo[0][0], stereo[1][1], stereo[0][1]), (1.0, 1.0, 0.0));
         let surround = send_matrix(6, 6, 0.0, 0.0);
         assert!((0..WIDEST).all(|channel| surround[channel][channel] == 1.0));
-        let quad = as_surround(&[vec![1.0], vec![2.0], vec![3.0], vec![4.0]], 1);
+        let mut quad = vec![vec![0.0]; WIDEST];
+        as_surround(&[vec![1.0f32], vec![2.0], vec![3.0], vec![4.0]], &mut quad);
         assert_eq!((quad.len(), quad[2][0], quad[4][0], quad[5][0]), (6, 0.0, 3.0, 4.0));
     }
 }

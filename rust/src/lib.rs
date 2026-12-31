@@ -130,6 +130,7 @@
 mod mix_manifest;
 mod inserts;
 mod auxiliary;
+mod clerk;
 mod mix;
 mod names;
 mod plugin;
