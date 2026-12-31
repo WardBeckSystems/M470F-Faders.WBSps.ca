@@ -102,10 +102,15 @@
         "comp_module",
         "dbfs",
         "fader_open",
+        "fall_back",
         "filt",
         "filt_module",
         "flow",
         "gca",
+        "input",
+        "input_dbfs",
+        "input_in_use",
+        "inputs_on_air",
         "ins",
         "ins_label",
         "ins_post",
@@ -127,13 +132,15 @@
         "pfl",
         "pull",
         "push",
+        "second",
         "sens_db",
         "solo",
         "solo_safe",
         "stereo",
         "subs",
         "track_pan",
-        "tracks"
+        "tracks",
+        "trims_linked"
       ],
       "properties": {
         "ch": {
@@ -313,6 +320,47 @@
         "fader_open": {
           "description": "The fader with its GCA is open (open from −75 decibels, closed below −78): the PRE rule of an M479 reads it.",
           "type": "boolean"
+        },
+        "input": {
+          "description": "The input that is picked: 1 or 2.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        },
+        "input_in_use": {
+          "description": "The input that is heard: 2 when it is picked, or when the strip fell back to it.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        },
+        "second": {
+          "$ref": "#/definitions/SecondInputReply"
+        },
+        "trims_linked": {
+          "description": "The face moves both SENSITIVITY trims together.",
+          "type": "boolean"
+        },
+        "fall_back": {
+          "description": "FALL BACK: input 2 is heard while input 1 is silent.",
+          "type": "boolean"
+        },
+        "input_dbfs": {
+          "description": "The peak of each channel of input 1 and of input 2 after its SENSITIVITY, dBFS (empty lists without a second input).",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          }
+        },
+        "inputs_on_air": {
+          "description": "Input 1 and input 2 on air: true only for the input in use of a strip that is on air.",
+          "type": "array",
+          "items": {
+            "type": "boolean"
+          }
         }
       }
     },
@@ -349,6 +397,30 @@
         },
         "rear": {
           "description": "In a 5.1 bus: 0 front … 1 surrounds.",
+          "type": "number",
+          "format": "double"
+        }
+      }
+    },
+    "SecondInputReply": {
+      "description": "Input 2 of a channel in the GET reply.",
+      "type": "object",
+      "required": [
+        "flow",
+        "label",
+        "sens_db"
+      ],
+      "properties": {
+        "flow": {
+          "description": "The MXL (Media eXchange Layer) flow of input 2 (\"\" for none).",
+          "type": "string"
+        },
+        "label": {
+          "description": "The last known name of that flow.",
+          "type": "string"
+        },
+        "sens_db": {
+          "description": "The SENSITIVITY trim of input 2, decibels.",
           "type": "number",
           "format": "double"
         }

@@ -135,6 +135,9 @@ pub struct FaderChannel {
     pub track_pan: bool,
     /// The fader with its GCA is open (open from −75 decibels, closed below −78): the PRE rule of an M479 reads it.
     pub fader_open: bool,
+    /// The two inputs: `input`, `input_in_use`, `second`, `trims_linked`, `fall_back`, `input_dbfs`, `inputs_on_air`.
+    #[serde(flatten)]
+    pub inputs: crate::second_input::InputsReply,
 }
 
 /// One M473 sub-group: a flow of any width, its level and ON onto M1 / M2 (folded to stereo) and the four auxiliary sends. Why:

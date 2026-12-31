@@ -24,6 +24,14 @@ pub fn stays_open(was_open: bool, level_decibels: f64) -> bool {
     }
 }
 
+/// Tells if a strip is on air, in the simple form until the rule of #401 is here: it has a source that is heard, CHANNEL
+/// ON is in, its fader with its GCA (Group Control Amplifier) is open, and it is assigned to a master or a SUB.
+///
+/// Why: the tally of each of the two inputs of a strip follows it (second_input.rs, XTM #429).
+pub fn strip_is_on_air(strip: &crate::Strip) -> bool {
+    !strip.source().is_empty() && strip.on && strip.fader_is_open && (strip.master_1 || strip.master_2 || strip.subs.contains(&true))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

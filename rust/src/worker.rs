@@ -10,13 +10,13 @@
 //! `worker` from `start`.
 
 use crate::auxiliary::{add_send, as_surround, mono_fold, send_matrix, SendMatrix, WIDEST};
-use crate::clerk::{summing_outputs_are_right, FadersClerk, FIRST_FEED, FIRST_RETURN, FIRST_TALK, INPUTS, PLACES, RETURNS, TALKS};
+use crate::clerk::{summing_outputs_are_right, FadersClerk, FIRST_FEED, FIRST_RETURN, FIRST_SECOND, FIRST_TALK, INPUTS, PLACES, RETURNS, TALKS};
 use crate::input::Input;
 use crate::inserts::Slot;
 use crate::listen::{add_listen, listen_gains, note_listening, LISTEN_OUTPUTS};
 use crate::mix::fold_frame;
 use crate::tracks::{TrackBusses, FEEDS};
-use crate::{apply, auxiliary_widths, rack, sensitivity_to_gain, AuxiliarySend, Rack, Strip, AFTER_FADER_SLOT, AUXILIARIES, BEFORE_FADER_ORDER, BEFORE_FADER_SLOT, COEFFICIENT_COUNT, FIRST_AUXILIARY_COEFFICIENT, INSERT_SLOTS, OUTPUTS, RAMP_SECONDS, RATE, REVISION, STRIPS, SUBS, TALK};
+use crate::{apply, auxiliary_widths, rack, AuxiliarySend, Rack, Strip, AFTER_FADER_SLOT, AUXILIARIES, BEFORE_FADER_ORDER, BEFORE_FADER_SLOT, COEFFICIENT_COUNT, FIRST_AUXILIARY_COEFFICIENT, INSERT_SLOTS, OUTPUTS, RAMP_SECONDS, RATE, REVISION, STRIPS, SUBS, TALK};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -183,6 +183,8 @@ struct Worker {
     talk: Vec<Input>,
     /// The direct feeds of the track busses, and the 32 track busses of the block (tracks.rs).
     feeds: Vec<Input>,
+    /// The second input of each strip (second_input.rs).
+    seconds: Vec<Input>,
     tracks: TrackBusses,
     /// The pace: 2 milliseconds while sound comes in or goes out, 20 milliseconds once all was silent for 4 s (Ward-Beck-Audio-Tap#38).
     /// Why: with nothing routed the bucket mixed silence 450 times a second, 11 % of one core on an idle Tap.
@@ -216,6 +218,7 @@ impl Worker {
             workspace: Workspace { rows: Vec::with_capacity(MAXIMUM_BLOCK), signal: Buffers::new(2), surround: Buffers::new(WIDEST), before: Buffers::new(2), levels: samples(), faded: Buffers::new(2), silence: Buffers::new(1) },
             talk: inputs(TALKS),
             feeds: inputs(FEEDS),
+            seconds: inputs(STRIPS),
             tracks: TrackBusses::new(),
             pace: Pace::new(now, Duration::from_millis(2), MIXER_REST),
         }
@@ -224,9 +227,10 @@ impl Worker {
     /// Takes the inputs that were opened since the last pass, each from its head.
     fn take_opened(&mut self) {
         let now = (self.clocks.now)();
-        let Worker { opener, inputs, returns, talk, feeds, .. } = self;
+        let Worker { opener, inputs, returns, talk, feeds, seconds, .. } = self;
         opener.meet(|place, reader| {
             let input = match place {
+                FIRST_SECOND.. => &mut seconds[place - FIRST_SECOND],
                 FIRST_FEED.. => &mut feeds[place - FIRST_FEED],
                 FIRST_TALK.. => {
                     TALK[place - FIRST_TALK].store(true, Ordering::Relaxed);
@@ -246,7 +250,7 @@ impl Worker {
         }
         let now = (self.clocks.now)();
         self.pace.wake(now); // a change by the user runs at the short pace at once
-        let Worker { opener, inputs, returns, return_names, feeds, .. } = self;
+        let Worker { opener, inputs, returns, return_names, feeds, seconds, .. } = self;
         let mut follow = |place: usize, input: &mut Input, wanted: &str| {
             if opener.source(place) != wanted {
                 if let Some(reader) = std::mem::replace(input, Input::new(now)).reader {
@@ -268,6 +272,9 @@ impl Worker {
         for (feed_index, (input, feed)) in feeds.iter_mut().zip(&state.tracks.feeds).enumerate() {
             follow(FIRST_FEED + feed_index, input, &feed.flow);
         }
+        for (strip_index, (input, strip)) in seconds.iter_mut().zip(&state.strips).enumerate() {
+            follow(FIRST_SECOND + strip_index, input, &strip.inputs.second.flow);
+        }
         drop(state);
         opener.ask(); // the error text follows the settings
     }
@@ -275,8 +282,8 @@ impl Worker {
     /// Gives the readers of the flows that were made again back before a read, and wants the new ones.
     fn release_replaced(&mut self) {
         let now = (self.clocks.now)();
-        let Worker { opener, inputs, returns, talk, feeds, .. } = self;
-        for (place, input) in inputs.iter_mut().chain(returns).chain(talk).chain(feeds).enumerate() {
+        let Worker { opener, inputs, returns, talk, feeds, seconds, .. } = self;
+        for (place, input) in inputs.iter_mut().chain(returns).chain(talk).chain(feeds).chain(seconds).enumerate() {
             if let Some(reader) = input.give_up_replaced() {
                 *input = Input::new(now);
                 opener.again(place, reader, now);
@@ -323,7 +330,7 @@ impl Worker {
             return None;
         }
         let place = self.clock.place(media_now, frame_count, RATE);
-        for input in &mut self.inputs {
+        for input in self.inputs.iter_mut().chain(&mut self.seconds) {
             input.take(frame_count);
         }
         Some(Block { place, frame_count })
@@ -371,13 +378,16 @@ impl Worker {
         let rules = crate::before_fader_rule::rules_of(state);
         let Rack { strips, sends, group_control_amplifiers: gcas, .. } = state;
         let now = (self.clocks.now)();
-        let Worker { inputs, returns, buses, auxiliaries, listen_buses, workspace, tracks, step, .. } = self;
+        let Worker { inputs, seconds, returns, buses, auxiliaries, listen_buses, workspace, tracks, step, .. } = self;
         for (strip_index, input) in inputs.iter().take(STRIPS).enumerate() {
             let (strip, input) = (&mut strips[strip_index], input.block_or(workspace.silence.first(1)));
+            let second = seconds[strip_index].block_or(workspace.silence.first(1));
+            crate::second_input::note_levels(strip, [input, second], now);
             let amplifier_gain = crate::group_control_amplifier_gain(gcas, strip);
             let targets = set_fader_place(strip, Solo { any_solo, solo_in_place }, amplifier_gain, &rules);
-            if input.is_empty() {
+            if input.is_empty() && second.is_empty() {
                 // No flow is assigned (or no audio comes): no DSP (Digital Signal Processing). The gains go to their targets for the next audio.
+                crate::second_input::settle_without_audio(strip);
                 strip.coefficients = targets;
                 strip.listen_gains = listen_gains(strip, amplifier_gain, solo_in_place);
                 strip.after_fader_gain = strip.after_fader.then(|| strip.post() * amplifier_gain);
@@ -387,7 +397,7 @@ impl Worker {
             ramp_rows(&mut strip.coefficients, &targets, *step, frame_count, &mut workspace.rows);
             let width = if strip.stereo { 2 } else { 1 };
             let signal = workspace.signal.silent(width, frame_count);
-            trim(strip, input, signal);
+            crate::second_input::mix_inputs(strip, [input, second], signal);
             let switched = strip.switches();
             let returns = &mut returns[strip_index * INSERT_SLOTS..][..INSERT_SLOTS];
             // The inserts before the PFL (pre-fader listen) place, the copy that PFL takes, then the others.
@@ -529,7 +539,7 @@ impl BlockWorker for Worker {
     /// Starts from now, with each input at its head. Why: what came while the Tap slept is old audio.
     fn resume(&mut self) {
         self.lead.reset((self.clocks.now)());
-        for input in self.inputs.iter_mut().chain(self.returns.iter_mut()).chain(self.talk.iter_mut()).chain(self.feeds.iter_mut()) {
+        for input in self.inputs.iter_mut().chain(self.returns.iter_mut()).chain(self.talk.iter_mut()).chain(self.feeds.iter_mut()).chain(self.seconds.iter_mut()) {
             if let Some(reader) = &mut input.reader {
                 reader.start_at_head();
             }
@@ -551,7 +561,7 @@ impl BlockWorker for Worker {
         };
         self.mix(block);
         // Sound in a strip, a sub-group or out on a bus keeps the short pace (the talk and the returns end on a bus).
-        let heard = self.inputs.iter().chain(&self.feeds).any(|input| loud(input.block())) || self.buses.iter().any(|bus| loud64(bus));
+        let heard = self.inputs.iter().chain(&self.feeds).chain(&self.seconds).any(|input| loud(input.block())) || self.buses.iter().any(|bus| loud64(bus));
         self.write_outputs(block.place);
         self.pace.after(heard, (self.clocks.now)())
     }
@@ -571,7 +581,7 @@ fn ramp_rows(current: &mut [f64; COEFFICIENT_COUNT], targets: &[f64; COEFFICIENT
 }
 
 /// Sets the held peaks of a block after `gain`, one for each channel.
-fn held_peaks<Sample: Copy + Into<f64>>(held: &mut Vec<f32>, channels: &[Vec<Sample>], gain: f64) {
+pub(crate) fn held_peaks<Sample: Copy + Into<f64>>(held: &mut Vec<f32>, channels: &[Vec<Sample>], gain: f64) {
     held.resize(channels.len(), 0.0);
     for (held_peak, channel) in held.iter_mut().zip(channels) {
         hold_peak(held_peak, channel.iter().map(|sample| ((*sample).into() * gain) as f32), channel.len(), RATE);
@@ -620,19 +630,6 @@ fn set_fader_place(strip: &mut Strip, solo: Solo, amplifier_gain: f64, rules: &[
         strip.tracks.snap(if strip.after_fader { 1.0 } else { post_gain }, strip.pan);
     }
     targets
-}
-
-/// Writes the input of a strip into `signal` with its SENSITIVITY, ramped across the block, at the width of the strip.
-fn trim(strip: &mut Strip, input: &[Vec<f32>], signal: &mut [Vec<f64>]) {
-    let (gain_before, gain_after) = (strip.sensitivity_gain, sensitivity_to_gain(strip.sensitivity_decibels));
-    strip.sensitivity_gain = gain_after;
-    for (channel_index, channel) in signal.iter_mut().enumerate() {
-        let source_channel = input.get(channel_index).unwrap_or(&input[0]);
-        let frame_count = channel.len();
-        for (frame_index, (trimmed, sample)) in channel.iter_mut().zip(source_channel).enumerate() {
-            *trimmed = f64::from(*sample) * (gain_before + (gain_after - gain_before) * (frame_index + 1) as f64 / frame_count as f64);
-        }
-    }
 }
 
 /// Writes `signal` after the fader into `faded`. `gain` ramps to `target`, one step each frame, the same for each channel.

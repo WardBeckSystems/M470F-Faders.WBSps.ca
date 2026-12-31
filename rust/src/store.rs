@@ -24,8 +24,12 @@ fn auxiliary_send_json(send: &AuxiliarySend) -> Value {
 /// PFL, AFL) are not kept: a restart must not come back with strips cut from MASTER and SUB. The label is the
 /// last known name of the flow: the face shows it when the flow is gone (XTM (Ward-Beck XTM console)#161).
 fn strip_json(strip: &Strip) -> Value {
-    json!({"flow": strip.flow, "stereo": strip.stereo, "label": strip.label, "sens_db": strip.sensitivity_decibels, "filt": strip.inserts[0], "comp": strip.inserts[1], "ins": strip.point, "ins_pre_eq": strip.before_equaliser, "ins_post": strip.after_fader, "level_db": strip.level_decibels, "pan": strip.pan, "push": strip.push, "pull": strip.pull, "on": strip.on, "solo_safe": strip.solo_safe, "m1": strip.master_1, "m2": strip.master_2,
-        "subs": strip.subs, "gca": strip.group_control_amplifier, "tracks": strip.tracks.assigned.numbers(), "track_pan": strip.tracks.pan, "aux": strip.auxiliary_sends.iter().map(auxiliary_send_json).collect::<Vec<_>>()})
+    let mut kept = json!({"flow": strip.flow, "stereo": strip.stereo, "label": strip.label, "sens_db": strip.sensitivity_decibels, "filt": strip.inserts[0], "comp": strip.inserts[1], "ins": strip.point, "ins_pre_eq": strip.before_equaliser, "ins_post": strip.after_fader, "level_db": strip.level_decibels, "pan": strip.pan, "push": strip.push, "pull": strip.pull, "on": strip.on, "solo_safe": strip.solo_safe, "m1": strip.master_1, "m2": strip.master_2,
+        "subs": strip.subs, "gca": strip.group_control_amplifier, "tracks": strip.tracks.assigned.numbers(), "track_pan": strip.tracks.pan, "aux": strip.auxiliary_sends.iter().map(auxiliary_send_json).collect::<Vec<_>>()});
+    for (key, value) in crate::second_input::saved(strip) {
+        kept[key] = value;
+    }
+    kept
 }
 
 /// Gives a sub-group as faders.json keeps it, with each value. Why: `save` writes it, less the defaults.
@@ -206,6 +210,7 @@ pub(crate) fn load_into(settings: &Value, strips: &mut [Strip]) {
         strip.group_control_amplifier = saved_strip.get("gca").and_then(Value::as_u64).map_or(0, |amplifier| (amplifier as usize).min(GROUP_CONTROL_AMPLIFIERS));
         strip.tracks.assigned = crate::tracks::saved_set(saved_strip, "tracks");
         strip.tracks.pan = switch(saved_strip, "track_pan", false);
+        crate::second_input::load(saved_strip, &mut strip.inputs);
         if let Some(subs) = saved_strip.get("subs").and_then(Value::as_array) {
             // An older file has six. The others stay off.
             for (sub_index, assigned) in subs.iter().take(SUBS).enumerate() {

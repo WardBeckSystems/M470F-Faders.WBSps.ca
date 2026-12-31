@@ -139,6 +139,10 @@
 //! - POST /api/faders: `{group: 1…8, flow?, filt?, comp?, ins?, level_db?, on?, m1?, m2?}`
 //! - POST /api/faders: `{group: 1…8, aux: 1…4, level_db?, pre?, on?}`
 //! - POST /api/faders: `{aux_master: 1…8, level_db?, on?, pre_rule?}`
+//! - POST /api/faders: `{ch: 1…128, second?: {flow?, sens_db?}, input?: 1|2, trims_linked?, fall_back?}` (the second input
+//!   of a strip, second_input.rs; input 2 with no source is an error). GET gives on each channel `input`, `input_in_use`,
+//!   `second: {flow, label, sens_db}`, `trims_linked`, `fall_back`, `input_dbfs: [[…], […]]` and `inputs_on_air: [bool ×2]`;
+//!   `flow`, `label` and `sens_db` stay input 1
 //! - POST /api/faders: `{pfl_point: "input"|"pre_eq"|"post_eq"|"pre_fader"}` (where PFL takes each strip; listen.rs);
 //!   GET gives `pfl_point`
 //! - POST /api/faders: `{solo_in_place: bool}` (the mode of SOLO; a change puts every SOLO key out); GET gives `solo_in_place`
@@ -169,6 +173,7 @@ mod mix;
 mod names;
 pub mod on_air;
 mod plugin;
+pub mod second_input;
 mod store;
 mod tracks;
 pub mod types;
@@ -386,6 +391,8 @@ pub struct Strip {
     coefficients: [f64; COEFFICIENT_COUNT],
     /// The gain of SENSITIVITY now (ramped).
     sensitivity_gain: f64,
+    /// Its second input, the pick between the two, and the fall back (second_input.rs).
+    pub inputs: second_input::Inputs,
     /// The fader with its GCA is open (on_air.rs `stays_open`; `before_fader_rule::update_open_faders` sets it).
     pub fader_is_open: bool,
 }
@@ -431,6 +438,7 @@ impl Strip {
             peak: Vec::new(),
             coefficients: [0.0; COEFFICIENT_COUNT],
             sensitivity_gain: 1.0,
+            inputs: second_input::Inputs::new(),
             fader_is_open: true,
         }
     }
@@ -696,7 +704,7 @@ fn reply(state: &Rack) -> types::Faders {
                 equaliser_module: insert_module(strip_index, 0), compressor_module: insert_module(strip_index, 1), insert: strip.point, insert_send: insert_send_flow(strip_index), insert_return: insert_return_flow(strip_index), insert_label: strip.insert_label.clone(),
                 before_equaliser_insert: strip.before_equaliser, before_equaliser_send: before_equaliser_send_flow(strip_index), before_equaliser_return: before_equaliser_return_flow(strip_index), before_equaliser_label: strip.before_equaliser_label.clone(),
                 after_fader_insert: strip.after_fader, after_fader_send: after_fader_send_flow(strip_index), after_fader_return: after_fader_return_flow(strip_index), after_fader_label: strip.after_fader_label.clone(),
-                level_decibels: strip.level_decibels, pan: strip.pan, push: strip.push, pull: strip.pull, on: strip.on, solo: strip.solo, solo_safe: strip.solo_safe, before_fader_listen: strip.before_fader_listen, after_fader_listen: strip.after_fader_listen, master_1: strip.master_1, master_2: strip.master_2, subs: strip.subs.to_vec(), gca: strip.group_control_amplifier, auxiliary_sends: auxiliary_replies(&strip.auxiliary_sends), dbfs: levels, tracks: strip.tracks.assigned.numbers(), track_pan: strip.tracks.pan, fader_open: strip.fader_is_open,
+                level_decibels: strip.level_decibels, pan: strip.pan, push: strip.push, pull: strip.pull, on: strip.on, solo: strip.solo, solo_safe: strip.solo_safe, before_fader_listen: strip.before_fader_listen, after_fader_listen: strip.after_fader_listen, master_1: strip.master_1, master_2: strip.master_2, subs: strip.subs.to_vec(), gca: strip.group_control_amplifier, auxiliary_sends: auxiliary_replies(&strip.auxiliary_sends), dbfs: levels, tracks: strip.tracks.assigned.numbers(), track_pan: strip.tracks.pan, fader_open: strip.fader_is_open, inputs: second_input::reply(strip),
             }
         })
         .collect();
@@ -758,8 +766,8 @@ fn devices_of(state: &Rack) -> Vec<wbs_plugin::Device> {
     let mut listed = Vec::new();
     for (strip_index, strip) in state.strips.iter().enumerate() {
         let mut reads: Vec<String> = Vec::new();
-        if !strip.flow.is_empty() {
-            reads.push(strip.flow.clone());
+        if strip.has_source() {
+            reads.extend(Some(strip.source().to_string()).filter(|source| !source.is_empty()));
             reads.extend((0..2).filter(|insert_index| strip.inserts[*insert_index]).map(|insert_index| rack_out(&insert_module(strip_index, insert_index))));
         }
         for (switched, slot) in [(strip.before_equaliser, BEFORE_EQUALISER_SLOT), (strip.point, BEFORE_FADER_SLOT), (strip.after_fader, AFTER_FADER_SLOT)] {
@@ -846,9 +854,9 @@ fn devices_of(state: &Rack) -> Vec<wbs_plugin::Device> {
     for (amplifier_index, amplifier) in state.group_control_amplifiers.iter().enumerate() {
         let on: Vec<usize> = (0..STRIPS).filter(|strip_index| state.strips[*strip_index].group_control_amplifier == amplifier_index + 1).collect();
         let mut reads: Vec<String> = Vec::new();
-        for strip in on.iter().map(|strip_index| &state.strips[*strip_index]).filter(|strip| !strip.flow.is_empty()) {
-            if !reads.contains(&strip.flow) {
-                reads.push(strip.flow.clone());
+        for source in on.iter().map(|strip_index| state.strips[*strip_index].source().to_string()).filter(|source| !source.is_empty()) {
+            if !reads.contains(&source) {
+                reads.push(source);
             }
         }
         let feeds = |bus: fn(&Strip) -> bool| on.iter().any(|strip_index| bus(&state.strips[*strip_index]));
@@ -976,12 +984,10 @@ fn post_strip(body: ChannelSet) {
     let was: [bool; INSERT_SLOTS] = std::array::from_fn(|insert_index| Slot::Strip(strip_index).wired(&state, insert_index));
     let rewire = body.stereo.is_some_and(|stereo| stereo != state.strips[strip_index].stereo);
     let strip = &mut state.strips[strip_index];
-    if let Some(stereo) = body.stereo {
-        if rewire {
-            strip.stereo = stereo;
-            strip.peak.clear();
-            REVISION.fetch_add(1, Ordering::AcqRel);
-        }
+    if let Some(stereo) = body.stereo.filter(|_| rewire) {
+        strip.stereo = stereo;
+        strip.peak.clear();
+        REVISION.fetch_add(1, Ordering::AcqRel);
     }
     if let Some(flow) = body.flow {
         if strip.flow != flow {
@@ -990,6 +996,9 @@ fn post_strip(body: ChannelSet) {
             strip.peak.clear();
             REVISION.fetch_add(1, Ordering::AcqRel);
         }
+    }
+    if second_input::apply(strip, &body.inputs) {
+        REVISION.fetch_add(1, Ordering::AcqRel);
     }
     if let Some(level) = body.level_decibels {
         strip.level_decibels = level;
@@ -1120,7 +1129,10 @@ pub fn post(body: &Map<String, Value>) -> Result<Value, String> {
             }
         }
         FadersPost::ChannelAuxiliary(setting) => apply_auxiliary_send(&mut lock(rack()).strips[setting.channel - 1].auxiliary_sends[setting.auxiliary - 1], body::SendKeys { level_decibels: setting.level_decibels, before_fader: setting.before_fader, on: setting.on, pan: setting.pan, follow: setting.follow, rear: setting.rear }),
-        FadersPost::Channel(setting) => post_strip(setting),
+        FadersPost::Channel(setting) => {
+            second_input::refuse_empty_pick(&lock(rack()).strips[setting.channel - 1], &setting.inputs)?;
+            post_strip(setting)
+        }
         FadersPost::Track(setting) => {
             let mut state = lock(rack());
             let master = &mut state.tracks.masters[setting.track - 1];

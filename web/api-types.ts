@@ -110,6 +110,19 @@ export interface FaderCh {
   track_pan: boolean;
   /** The fader with its GCA is open (open from −75 decibels, closed below −78): the PRE rule of an M479 reads it. */
   fader_open: boolean;
+  /** The input that is picked: 1 or 2. */
+  input: number;
+  /** The input that is heard: 2 when it is picked, or when the strip fell back to it. */
+  input_in_use: number;
+  second: SecondInputReply;
+  /** The face moves both SENSITIVITY trims together. */
+  trims_linked: boolean;
+  /** FALL BACK: input 2 is heard while input 1 is silent. */
+  fall_back: boolean;
+  /** The peak of each channel of input 1 and of input 2 after its SENSITIVITY, dBFS (empty lists without a second input). */
+  input_dbfs: number[][];
+  /** Input 1 and input 2 on air: true only for the input in use of a strip that is on air. */
+  inputs_on_air: boolean[];
 }
 
 /** One auxiliary send of a strip or a sub-group. Why: the auxiliary keys and knobs of the M470A and the M473 draw from it. */
@@ -124,6 +137,16 @@ export interface Aux {
   pan?: number | null;
   /** In a 5.1 bus: 0 front … 1 surrounds. */
   rear: number;
+}
+
+/** Input 2 of a channel in the GET reply. */
+export interface SecondInputReply {
+  /** The MXL (Media eXchange Layer) flow of input 2 ("" for none). */
+  flow: string;
+  /** The last known name of that flow. */
+  label: string;
+  /** The SENSITIVITY trim of input 2, decibels. */
+  sens_db: number;
 }
 
 /** One M473 sub-group: a flow of any width, its level and ON onto M1 / M2 (folded to stereo) and the four auxiliary sends. Why: the SUMMING tab draws it. */
@@ -302,10 +325,26 @@ export interface ChSet {
   tracks?: Record<string, boolean>;
   /** PAN TO TRACK. */
   track_pan?: boolean;
+  /** Input 2: its flow and its SENSITIVITY. */
+  second?: SecondInputSet;
+  /** The input to hear: 1 or 2. Input 2 with no source is an error, and changes nothing. */
+  input?: number;
+  /** The face moves both SENSITIVITY trims together. */
+  trims_linked?: boolean;
+  /** FALL BACK: input 2 is heard while input 1 is silent. */
+  fall_back?: boolean;
 }
 
 /** The SUB assigns of a strip in a POST. Why: the face sends all eight; the parameter registry sets one at a time. */
 export type SubsSet = boolean[] | Record<string, boolean>;
+
+/** The second input in a POST: `{"ch": 3, "second": {"flow": "wbs-mic-b", "sens_db": -4}}`. */
+export interface SecondInputSet {
+  /** The MXL (Media eXchange Layer) flow of input 2 ("" for none). It cannot be an output of the rack. */
+  flow?: string;
+  /** The SENSITIVITY trim of input 2, decibels (−20 … +20). */
+  sens_db?: number;
+}
 
 /** A change to one auxiliary send of a strip: `ch`, `aux` and the keys that change. Why: the M470A of the strip sends it. */
 export interface ChAuxSet {
