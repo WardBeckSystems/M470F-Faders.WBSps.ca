@@ -28,6 +28,17 @@ fn keep_name(flow: &str, label: &mut String, source_flow: &str, now: String) -> 
     true
 }
 
+/// The two clocks that the worker reads. Why: a test gives its own, so that a run gives the same blocks each time.
+#[derive(Clone, Copy)]
+struct Clocks {
+    now: fn() -> Instant,
+    /// The media clock, in samples at the rate given.
+    media_now: fn(u32) -> u64,
+}
+
+/// The clocks of the running rack.
+const RUNNING_CLOCKS: Clocks = Clocks { now: Instant::now, media_now: wbs_mxl::media_now };
+
 /// One input of the worker: its flow and the read position.
 struct Input {
     source: String,
@@ -40,8 +51,8 @@ struct Input {
 
 impl Input {
     /// Makes an input for the flow `src`, not open yet.
-    fn new(flow_source: &str) -> Input {
-        Input { source: flow_source.to_string(), reader: None, cursor: 0, head: None, moved: Instant::now() }
+    fn new(flow_source: &str, now: Instant) -> Input {
+        Input { source: flow_source.to_string(), reader: None, cursor: 0, head: None, moved: now }
     }
     /// Tells if the engine made this flow again (for example, a rack module made its output again at another width).
     /// Then the reader holds the old, closed flow.
@@ -57,14 +68,14 @@ impl Input {
     /// Tells if the flow is open and moved in the last 300 milliseconds.
     ///
     /// Why: the worker does not wait for a module that stopped. The insert then passes the dry signal.
-    fn alive(&mut self) -> bool {
+    fn alive(&mut self, now: Instant) -> bool {
         let Some(reader) = &self.reader else { return false };
         let head = reader.head();
         if head != self.head {
             self.head = head;
-            self.moved = Instant::now();
+            self.moved = now;
         }
-        head.is_some() && self.moved.elapsed() < Duration::from_millis(300)
+        head.is_some() && now.saturating_duration_since(self.moved) < Duration::from_millis(300)
     }
     /// Gives the number of new frames (at most `MAXIMUM_BLOCK`). When the reader is too far behind, it jumps ahead.
     ///
@@ -209,6 +220,7 @@ struct Block {
 ///
 /// Why: `pass` (wbs_rackio `BlockWorker`) does one block and comes back, so a test can drive the mix one pass at a time.
 struct Worker {
+    clocks: Clocks,
     seen_revision: Seen,
     inputs: Vec<Input>,
     /// The returns of the inserts (equaliser, COMPRESSOR, INSERT): `INSERT_SLOTS` in a row for each strip, then for each
@@ -239,26 +251,28 @@ struct Worker {
 
 impl Worker {
     /// Makes the worker with no input open yet, and the three transmitters.
-    fn new() -> Worker {
+    fn new(clocks: Clocks) -> Worker {
+        let now = (clocks.now)();
         Worker {
+            clocks,
             seen_revision: Seen::new(),
             inputs: Vec::new(),
-            returns: (0..(STRIPS + GROUPS) * INSERT_SLOTS).map(|_| Input::new("")).collect(),
+            returns: (0..(STRIPS + GROUPS) * INSERT_SLOTS).map(|_| Input::new("", now)).collect(),
             tries: Every::new(Duration::from_secs(1)),
-            lead: wbs_rackio::lead::Lead::new(RATE, Instant::now()),
+            lead: wbs_rackio::lead::Lead::new(RATE, now),
             clock: wbs_mxl::ClockedWriter::default(),
             step: 1.0 - (-1.0 / (RAMP_SECONDS * RATE as f64)).exp(),
             transmitters: ensure_outputs(),
             auxiliaries: Vec::new(),
-            talk: (1..=4).map(|auxiliary_number| Input::new(&format!("wbs-coms-aux{auxiliary_number}"))).collect(),
+            talk: (1..=4).map(|auxiliary_number| Input::new(&format!("wbs-coms-aux{auxiliary_number}"), now)).collect(),
             talk_tries: Every::new(Duration::from_secs(1)),
-            pace: Pace::new(Instant::now(), Duration::from_millis(2), MIXER_REST),
+            pace: Pace::new(now, Duration::from_millis(2), MIXER_REST),
         }
     }
 
     /// Opens the talk flows of the INTERCOM, at most once a second, and tells which are read.
     fn open_talk(&mut self) {
-        if !self.talk.iter().any(|talk_input| talk_input.reader.is_none()) || !self.talk_tries.due(Instant::now()) {
+        if !self.talk.iter().any(|talk_input| talk_input.reader.is_none()) || !self.talk_tries.due((self.clocks.now)()) {
             return;
         }
         for talk_input in self.talk.iter_mut().filter(|talk_input| talk_input.reader.is_none()) {
@@ -277,15 +291,16 @@ impl Worker {
         if !self.seen_revision.changed(&REVISION) {
             return;
         }
-        self.pace.wake(Instant::now()); // a change by the user runs at the short pace at once
+        let now = (self.clocks.now)();
+        self.pace.wake(now); // a change by the user runs at the short pace at once
         // The inputs of the strips, then of the sub-groups (sub-group `group` at STRIPS + group).
         let wanted_flows: Vec<String> = { let state = lock(rack()); state.strips.iter().map(|strip| strip.flow.clone()).chain(state.groups.iter().map(|group| group.flow.clone())).collect() };
         if self.inputs.len() != wanted_flows.len() {
-            self.inputs = wanted_flows.iter().map(|flow| Input::new(flow)).collect();
+            self.inputs = wanted_flows.iter().map(|flow| Input::new(flow, now)).collect();
         }
         for (input, wanted) in self.inputs.iter_mut().zip(&wanted_flows) {
             if input.source != *wanted {
-                *input = Input::new(wanted);
+                *input = Input::new(wanted, now);
             }
         }
         let wanted_returns: Vec<String> = {
@@ -299,7 +314,7 @@ impl Worker {
         };
         for (input, wanted) in self.returns.iter_mut().zip(&wanted_returns) {
             if input.source != *wanted {
-                *input = Input::new(wanted);
+                *input = Input::new(wanted, now);
             }
         }
         self.tries.now();
@@ -310,9 +325,10 @@ impl Worker {
 
     /// A flow was made again: lets it go before a read. `open_missing` opens it again.
     fn release_replaced(&mut self) {
+        let now = (self.clocks.now)();
         for input in self.inputs.iter_mut().chain(self.returns.iter_mut()) {
             if input.replaced() {
-                *input = Input::new(&input.source.clone());
+                *input = Input::new(&input.source.clone(), now);
                 self.tries.now();
             }
         }
@@ -323,7 +339,7 @@ impl Worker {
     fn open_missing(&mut self) {
         let missing = |input: &Input| !input.source.is_empty() && input.reader.is_none();
         let any_missing = self.inputs.iter().any(missing) || self.returns.iter().any(missing);
-        if any_missing && self.tries.due(Instant::now()) {
+        if any_missing && self.tries.due((self.clocks.now)()) {
             let mut problems = self.open_returns();
             let named = self.open_inputs(&mut problems);
             lock(rack()).error = problems.join("; ");
@@ -408,8 +424,8 @@ impl Worker {
     fn next_block(&mut self) -> Option<Block> {
         let available: Vec<Option<usize>> = self.inputs.iter_mut().map(|input| if input.reader.is_some() { Some(input.avail()) } else { None }).collect();
         let clock_before = self.lead.at();
-        let media_now = wbs_mxl::media_now(RATE);
-        let frame_count = block_frames(&mut self.lead, &self.clock, &available, media_now, Instant::now());
+        let media_now = (self.clocks.media_now)(RATE);
+        let frame_count = block_frames(&mut self.lead, &self.clock, &available, media_now, (self.clocks.now)());
         if let Some(clock_input) = self.lead.at().filter(|_| self.lead.at() != clock_before) {
             self.inputs[clock_input].keep(frame_count);
         }
@@ -483,8 +499,9 @@ impl Worker {
                 })
                 .collect();
             let switched = [strip.inserts[0], strip.inserts[1], strip.point];
+            let now = (self.clocks.now)();
             let returns = &mut self.returns[strip_index * INSERT_SLOTS..][..INSERT_SLOTS];
-            run_inserts(switched, &sends[strip_index], returns, block.place, &mut signal);
+            run_inserts(switched, &sends[strip_index], returns, block.place, now, &mut signal);
             let left = &signal[0];
             let right = if width > 1 { &signal[1] } else { &signal[0] };
             let post_gain = strip.post() * amplifier_gain;
@@ -540,8 +557,9 @@ impl Worker {
             // Its inserts, on the folded stereo before its level.
             let mut stereo_signal = vec![left, right];
             let switched = [group.inserts[0], group.inserts[1], group.point];
+            let now = (self.clocks.now)();
             let returns = &mut self.returns[(STRIPS + group_index) * INSERT_SLOTS..][..INSERT_SLOTS];
-            run_inserts(switched, &sends[STRIPS + group_index], returns, block.place, &mut stereo_signal);
+            run_inserts(switched, &sends[STRIPS + group_index], returns, block.place, now, &mut stereo_signal);
             if loud64(&stereo_signal) || surround.as_deref().is_some_and(loud64) {
                 let rows = ramp.unwrap_or_else(|| vec![targets; frame_count]);
                 apply(&stereo_signal[0], &stereo_signal[1], &rows, buses);
@@ -558,9 +576,10 @@ impl Worker {
 
     /// The talk of the INTERCOM into each auxiliary (before its master).
     fn add_talk(&mut self, frame_count: usize, auxiliaries: &mut AuxiliaryBuses) {
+        let now = (self.clocks.now)();
         for (auxiliary_index, talk_input) in self.talk.iter_mut().enumerate() {
             if talk_input.replaced() {
-                *talk_input = Input::new(&talk_input.source.clone());
+                *talk_input = Input::new(&talk_input.source.clone(), now);
                 TALK[auxiliary_index].store(false, Ordering::Relaxed);
                 continue;
             }
@@ -603,7 +622,7 @@ impl BlockWorker for Worker {
 
     /// Starts from now, with each input at its head. Why: what came while the Tap slept is old audio.
     fn resume(&mut self) {
-        self.lead.reset(Instant::now());
+        self.lead.reset((self.clocks.now)());
         for input in self.inputs.iter_mut().chain(self.returns.iter_mut()).chain(self.talk.iter_mut()) {
             if let Some(reader) = &input.reader {
                 input.cursor = reader.head().unwrap_or(input.cursor);
@@ -628,7 +647,7 @@ impl BlockWorker for Worker {
         // Sound in a strip, a sub-group or out on a bus keeps the short pace (the talk and the returns end on a bus).
         let heard = block.inputs.iter().any(|input| loud64(input)) || buses.iter().any(|bus| loud64(bus));
         self.write_outputs(block.place, &buses);
-        self.pace.after(heard, Instant::now())
+        self.pace.after(heard, (self.clocks.now)())
     }
 }
 
@@ -648,7 +667,7 @@ fn ramp_rows(current: &mut [f64; COEFFICIENT_COUNT], targets: &[f64; COEFFICIENT
 /// The inserts of a strip or a sub-group: Equaliser, then COMPRESSOR, then the INSERT point. The signal goes out on the
 /// send and comes back from the module or the ROUTER return, at the same width. It stays dry if the module does not run
 /// or nothing is routed there.
-fn run_inserts(switched: [bool; INSERT_SLOTS], sends: &[Option<Arc<MxlFlow>>; INSERT_SLOTS], returns: &mut [Input], place: u64, signal: &mut Vec<Vec<f64>>) {
+fn run_inserts(switched: [bool; INSERT_SLOTS], sends: &[Option<Arc<MxlFlow>>; INSERT_SLOTS], returns: &mut [Input], place: u64, now: Instant, signal: &mut Vec<Vec<f64>>) {
     for slot in 0..INSERT_SLOTS {
         if !switched[slot] {
             continue;
@@ -656,7 +675,7 @@ fn run_inserts(switched: [bool; INSERT_SLOTS], sends: &[Option<Arc<MxlFlow>>; IN
         let Some(send) = &sends[slot] else { continue };
         wbs_mxl::write_planar_at(send, place, signal);
         let insert_return = &mut returns[slot];
-        if insert_return.alive() {
+        if insert_return.alive(now) {
             let (width, frame_count) = (signal.len(), signal[0].len());
             let available_frames = insert_return.avail().min(frame_count);
             let mut returned = insert_return.take(available_frames);
@@ -694,10 +713,15 @@ fn apply_auxiliary_masters(state: &mut Rack, step: f64, buses: &mut AuxiliaryBus
 /// Why: the mix must run all the time, also while no face shows it. An input that gives audio in real time is the clock
 /// (wbs_rackio lead.rs); without one, the wall clock is the clock.
 pub(crate) fn worker() {
-    block_loop::run(Worker::new, None);
+    block_loop::run(|| Worker::new(RUNNING_CLOCKS), None);
 }
 
 /// The unit tests of the worker: the last known name of a flow, the place of each block, and one pass, sample by sample.
 #[cfg(test)]
 #[path = "worker_tests.rs"]
 mod tests;
+
+/// The recorded blocks of a run that is the same each time.
+#[cfg(test)]
+#[path = "recording_tests.rs"]
+mod recording_tests;

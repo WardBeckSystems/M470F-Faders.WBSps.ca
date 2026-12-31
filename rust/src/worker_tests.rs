@@ -1,7 +1,7 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
 //! The tests of worker.rs, in their own file so that both stay readable.
 
-use super::{block_frames, keep_name, ramp_rows, run_inserts, Input, Worker, COEFFICIENT_COUNT, INSERT_SLOTS, RATE};
+use super::{block_frames, keep_name, ramp_rows, run_inserts, Input, Worker, COEFFICIENT_COUNT, INSERT_SLOTS, RATE, RUNNING_CLOCKS};
 use crate::{rack, sensitivity_to_gain, REVISION};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
@@ -9,6 +9,12 @@ use std::time::{Duration, Instant};
 use wbs_rackio::block_loop::BlockWorker;
 use wbs_mxl::{engine, MxlFlow};
 use wbs_rackio::{lock, Reader, RING_SECONDS};
+
+/// Keeps the one rack of the process for one test at a time.
+pub(super) fn rack_in_use() -> std::sync::MutexGuard<'static, ()> {
+    static RACK_IN_USE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    lock(&RACK_IN_USE)
+}
 
 /// Gives a registered flow that has its ring and keeps its own place, in the shared memory base of the tests.
 fn source_flow(id: &str, channels: usize) -> Arc<MxlFlow> {
@@ -30,13 +36,15 @@ fn ramp_signal(frame_count: usize, scale: f64) -> Vec<f64> {
 #[test]
 fn a_pass_writes_every_sample_of_a_strip_onto_the_masters() {
     const FRAMES: usize = 480;
+    let _alone = rack_in_use();
+    *lock(rack()) = crate::Rack::new();
     let source = source_flow("wbs-faders-test-source", 1);
     {
         let mut state = lock(rack());
         state.strips[0].flow = source.flow_id.clone();
     }
     REVISION.fetch_add(1, Ordering::Release);
-    let mut worker = Worker::new();
+    let mut worker = Worker::new(RUNNING_CLOCKS);
     for transmitter in &worker.transmitters {
         transmitter.birth();
         transmitter.set_clock_locked(false);
@@ -96,10 +104,11 @@ fn a_gain_ramps_to_its_target_across_blocks() {
 #[test]
 fn an_insert_return_replaces_the_signal_sample_by_sample() {
     const FRAMES: usize = 480;
+    let _alone = rack_in_use();
     let send = source_flow("wbs-faders-test-send", 2);
     let back = source_flow("wbs-faders-test-return", 1);
-    let mut returns: Vec<Input> = (0..INSERT_SLOTS).map(|_| Input::new("")).collect();
-    returns[0] = Input::new(&back.flow_id);
+    let mut returns: Vec<Input> = (0..INSERT_SLOTS).map(|_| Input::new("", Instant::now())).collect();
+    returns[0] = Input::new(&back.flow_id, Instant::now());
     returns[0].reader = Reader::open(&back.flow_id);
     let returned = ramp_signal(FRAMES, -0.25);
     back.write_planar(std::slice::from_ref(&returned));
@@ -107,10 +116,10 @@ fn an_insert_return_replaces_the_signal_sample_by_sample() {
     let dry = vec![ramp_signal(FRAMES, 0.5), ramp_signal(FRAMES, 0.75)];
 
     let mut signal = dry.clone();
-    run_inserts([false, true, true], &sends, &mut returns, 0, &mut signal);
+    run_inserts([false, true, true], &sends, &mut returns, 0, Instant::now(), &mut signal);
     assert_eq!(signal, dry, "slot 0 is out, slots 1 and 2 have no send");
 
-    run_inserts([true, false, false], &sends, &mut returns, 0, &mut signal);
+    run_inserts([true, false, false], &sends, &mut returns, 0, Instant::now(), &mut signal);
     let expected: Vec<f64> = returned.iter().map(|sample| f64::from(*sample as f32)).collect();
     assert_eq!(signal, vec![expected.clone(), expected]);
     let sent = send.read_planar(0, FRAMES);
@@ -124,6 +133,7 @@ fn an_insert_return_replaces_the_signal_sample_by_sample() {
 #[test]
 fn inserts_are_in_series_and_a_stopped_return_leaves_the_signal_dry() {
     const FRAMES: usize = 480;
+    let _alone = rack_in_use();
     let sends = [Some(source_flow("wbs-faders-test-first-send", 1)), Some(source_flow("wbs-faders-test-second-send", 1)), None];
     let backs = [source_flow("wbs-faders-test-first-return", 1), source_flow("wbs-faders-test-second-return", 1)];
     let returned = [ramp_signal(FRAMES, -0.25), ramp_signal(FRAMES, -0.75)];
@@ -131,9 +141,9 @@ fn inserts_are_in_series_and_a_stopped_return_leaves_the_signal_dry() {
         back.write_planar(std::slice::from_ref(samples));
     }
     let open_returns = || -> Vec<Input> {
-        let mut returns: Vec<Input> = (0..INSERT_SLOTS).map(|_| Input::new("")).collect();
+        let mut returns: Vec<Input> = (0..INSERT_SLOTS).map(|_| Input::new("", Instant::now())).collect();
         for (slot, back) in backs.iter().enumerate() {
-            returns[slot] = Input::new(&back.flow_id);
+            returns[slot] = Input::new(&back.flow_id, Instant::now());
             returns[slot].reader = Reader::open(&back.flow_id);
         }
         returns
@@ -142,7 +152,7 @@ fn inserts_are_in_series_and_a_stopped_return_leaves_the_signal_dry() {
     let dry = vec![ramp_signal(FRAMES, 0.5)];
 
     let mut signal = dry.clone();
-    run_inserts([true, true, false], &sends, &mut open_returns(), 0, &mut signal);
+    run_inserts([true, true, false], &sends, &mut open_returns(), 0, Instant::now(), &mut signal);
     assert_eq!(signal, vec![as_read(&returned[1])], "the last slot gives the signal");
     let second_send = sends[1].as_ref().expect("the second slot has a send").read_planar(0, FRAMES);
     assert!(returned[0].iter().zip(&second_send[0]).all(|(sample, got)| *sample as f32 == *got), "the second send carries the first return");
@@ -151,7 +161,7 @@ fn inserts_are_in_series_and_a_stopped_return_leaves_the_signal_dry() {
     stopped[0].head = stopped[0].reader.as_ref().and_then(Reader::head);
     stopped[0].moved = Instant::now() - Duration::from_millis(301);
     let mut signal = dry.clone();
-    run_inserts([true, false, false], &sends, &mut stopped, 0, &mut signal);
+    run_inserts([true, false, false], &sends, &mut stopped, 0, Instant::now(), &mut signal);
     assert_eq!(signal, dry);
 }
 
