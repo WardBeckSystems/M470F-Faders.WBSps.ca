@@ -6,6 +6,10 @@
  *
  * Each kind of control can be set on its own (XTM (Ward-Beck XTM console) issue 348): the kind key steps through them,
  * and the mode keys then set that kind alone. TRIM turns a mode into its trim mode.
+ *
+ * Until the user chooses ALLOW MEMORY, the console keeps everything in the storage of the session (the XTM's
+ * html/boot/storage-guard.js), and each window has a session of its own. The choice and the WRITING mark then go between
+ * the windows on a channel, so that an editor in a window of its own and the strips still follow each other (tools issue 112).
  */
 
 /** The same key as AudioAutomation.WBSps.ca/web/strips.ts. */
@@ -13,6 +17,11 @@ const STORAGE = 'xtm.automation.channels.v1';
 const WRITING = 'xtm.automation.writing.v1';
 /** The editor says it again about four times a second; after this long without it, it has gone away. */
 const WRITING_HOLD_MILLISECONDS = 2000;
+/** The channel to the other windows of this console: the same name as in SUB MODULE - AudioAutomation.WBSps.ca/web/across-windows.ts. */
+const otherWindows = typeof BroadcastChannel === 'function' ? new BroadcastChannel('xtm.automation') : null;
+/** True while each window keeps a storage of its own: the guard runs and the user has not chosen ALLOW MEMORY. */
+const windowsApart = (): boolean =>
+  typeof (window as { wbsSessionOnly?: unknown }).wbsSessionOnly === 'function' && localStorage.getItem('wbs_storage_consent') !== 'allowed';
 const KEYS: readonly (readonly [string, string, string])[] = [
   ['off', 'OFF', 'OFF: this channel is neither recorded nor played back'],
   ['read', 'READ', 'READ: this channel follows the take and nothing is recorded'],
@@ -126,8 +135,17 @@ export function chooseAutomation(button: HTMLElement): void {
   const whole = kind === '' || pressed === 'safe';
   if (whole) for (const slot of Object.keys(modes)) if (slot.startsWith(`${identifier}:`)) delete modes[slot];
   modes[whole ? identifier : `${identifier}:${kind}`] = choice;
-  localStorage.setItem(STORAGE, JSON.stringify(modes));
+  const stored = JSON.stringify(modes);
+  localStorage.setItem(STORAGE, stored);
+  if (windowsApart()) otherWindows?.postMessage({ name: STORAGE, value: stored });
   paint();
 }
 
 window.addEventListener('storage', (event) => { if (event.key === STORAGE || event.key === WRITING) paint(); });
+/* What another window wrote while the windows share no storage: into the storage of this window, then onto the strips. */
+otherWindows?.addEventListener('message', (event: MessageEvent) => {
+  const { name, value } = (event.data ?? {}) as { name?: unknown; value?: unknown };
+  if (!windowsApart() || (name !== STORAGE && name !== WRITING) || typeof value !== 'string' || localStorage.getItem(name) === value) return;
+  localStorage.setItem(name, value);
+  paint();
+});
