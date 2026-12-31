@@ -39,21 +39,11 @@ import { routingExtra, withMicrophone } from './routing-circuit';
 import { channelsHtml, channelsClick, consoleViews, bankOf, bankTo, BANK, banksPerRow, setBanksAvailable } from '../../src/modules/channels-bank';
 import { setPinned, PINNED_STRIPS_EVENT } from '../../src/core/pinned-strips';
 import { pinnedStripsHtml } from './pinned-strips';
+import { shellOf, banksNowShown } from './lazy-banks';
 import './pin-menu';
 import { bankInUse, SHOWS_EVENT } from '../../src/core/shows';
 import { m526Html } from '../../SUB MODULE - Status.WBSps.ca/web/m526';
 import { m524aHtml, wireM524a } from '../../SUB MODULE - Status.WBSps.ca/web/m524a';
-
-/**
- * Gives the empty panel of a module: its own opening tag (classes, data-mf-mod, the rack break, the label), no inside.
- *
- * Why: the rack places and sizes a module by its tag (src/app/rack-ratio.ts reads its classes and --rack-units), so
- * the panel takes the same place and the same tab as the module that will replace it (XTM.WBSps.ca#39).
- */
-function shellOf(model: string): string {
-  const open = model.slice(0, model.indexOf('>') + 1);
-  return `${open.replace(/^<section /, '<section data-mf-shell ')}</section>`;
-}
 
 /** The localStorage key of the flipped strips: { faders: [n …], fadersroute: [n …] }. */
 const FLIP_KEY = 'xtm.faders.flip';
@@ -477,16 +467,7 @@ export class FadersView {
    * that a fit has had (data-rack-seen) and that is without it is on screen, so its bank is built now (the panel has the module's place and width, so nothing moves).
    */
   private drawShown(): void {
-    if (!this.element.classList.contains('rack-fitted')) return; // before the first fit no tab is known
-    let more = false;
-    for (const shell of this.shells) {
-      if (!shell.hasAttribute('data-rack-seen') || shell.classList.contains('rack-spill')) continue;
-      // a strip's panel, or a row's CHANNELS module (data-mf-bank: its first bank)
-      const bank = shell.dataset.mfMod ? bankOf(+shell.dataset.mfMod) : +(shell.dataset.mfBank ?? 0);
-      // A bank asked for while a control was in the hand is still an empty panel here: render() held back, so ask again.
-      if (!this.drawn.has(bank) || this.owed) { this.drawn.add(bank); more = true; }
-    }
-    if (more) this.render();
+    if (banksNowShown(this.element, this.shells, this.drawn, this.owed)) this.render();
   }
 
   /** The empty panels of the rack. */

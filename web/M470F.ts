@@ -261,7 +261,7 @@ function routePage(channel: FaderCh): string {
   const pageKey = channel.aux.length > 4 ? `<div class="mf-auxpage"><button type="button" class="wbs-key mf-auxpage-key" data-mf-auxpage="${otherPage}" title="${otherName} on the strips">${otherName}</button></div>` : '';
   const auxiliaryHtml = channel.aux.slice(firstSend, firstSend + 4).map((send, pageIndex) => { const sendIndex = firstSend + pageIndex; return `<div class="mf-aux mf-send-row">
       ${sendKnob(send, sendIndex, faders.online)}
-      <span class="mf-lbl" title="${foldBack(channel, sendIndex) ? 'FOLD BACK' : 'AUX'} ${sendIndex + 1}">${foldBack(channel, sendIndex) ? 'FB' : 'A'}${sendIndex + 1}</span>
+      <span class="mf-lbl" data-auxiliary-open="${sendIndex + 1}" role="button" tabindex="0" title="${foldBack(channel, sendIndex) ? 'FOLD BACK' : 'AUX'} ${sendIndex + 1}: touch to put its sends on faders (AUX SENDS)">${foldBack(channel, sendIndex) ? 'FB' : 'A'}${sendIndex + 1}</span>
     </div>`; }).join('') + pageKey; // 1 2 3 4 from the top down (user, 2026-12-09: `"the aux should be stack 1 2 3 4"`).
   return `<div class="mf-page mf-route-page">
     <!-- the channel's meter, vertical, right beside its routing (user, 2026-12-08) -->

@@ -65,7 +65,7 @@ export async function startStandIn(pages) {
   const { createServer: createVite } = await import(pathToFileURL(join(shellFolder, 'node_modules', 'vite', 'dist', 'node', 'index.js')).href);
   const cache = mkdtempSync(join(tmpdir(), 'faders-stand-in-'));
   const vite = await createVite({ root: shellFolder, configFile: false, logLevel: 'error', cacheDir: cache, appType: 'custom', server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true, include: [] } });
-  const standIn = { state: standInState(), posts: [], errors: [] };
+  const standIn = { state: standInState(), posts: [], otherPosts: [], errors: [] };
   const server = createServer((request, answer) => {
     const path = request.url.split('?')[0];
     if (pages[path]) return void answer.writeHead(200, HEADERS).end(pages[path]);
@@ -76,7 +76,8 @@ export async function startStandIn(pages) {
       request.on('end', () => { try { const body = JSON.parse(text); standIn.posts.push(body); apply(standIn.state, body); } catch { /* not JSON (JavaScript Object Notation): ignored, as a Tap answers 400 */ } answer.writeHead(200, { 'content-type': 'application/json' }).end('{}'); });
       return;
     }
-    if (path.startsWith('/api/')) return void answer.writeHead(404).end();
+    // a write to any other address of the Tap is kept: a test proves that nothing but the faders was written
+    if (path.startsWith('/api/')) { if (request.method !== 'GET') standIn.otherPosts.push(path); return void answer.writeHead(404).end(); }
     vite.middlewares(request, answer, () => answer.writeHead(404).end());
   });
   await new Promise((listening) => server.listen(0, '127.0.0.1', listening));
@@ -121,5 +122,5 @@ export async function startStandIn(pages) {
   /** Waits for the next two polls of the page (250 milliseconds each), so that a change of `state` has arrived and is drawn. */
   const polled = () => sleep(700);
   const close = async () => { await chrome.close(); server.close(); await vite.close(); rmSync(cache, { recursive: true, force: true }); };
-  return Object.assign(standIn, { open, polled, close, reset() { standIn.state = standInState(); standIn.posts.length = 0; } });
+  return Object.assign(standIn, { open, polled, close, reset() { standIn.state = standInState(); standIn.posts.length = 0; standIn.otherPosts.length = 0; } });
 }

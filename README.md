@@ -160,6 +160,8 @@ The same manual is in the console: put the pointer on the module and press **?**
 - M473 Submaster Module
 - M479 AUX Summing Module
 - M470G GCA Master Module
+- M470S Send Fader Module
+- M479S Send Bus Module
 
 ### M470F Fader Module
 
@@ -388,6 +390,10 @@ It is the same channel as the M470F, seen from the other side. The Audio Tap tak
 | The channel is only on one side. | Only M1 or only M2 is lit. | Push the other master key. |
 | The aux send stops when you pull the fader down. | The knob is on the POST side. | Double-click the knob: it goes to PRE at the same level. |
 
+#### Good to know
+
+- A touch on the printed number of a send, for example A3, opens the AUX SENDS bucket on that bus.
+
 ### M473 Submaster Module
 
 #### What it is for
@@ -535,6 +541,86 @@ No sound goes through a GCA master. It adds its gain to the fader of each channe
 | A foldback does not follow the GCA. | The send is set to PRE, before the fader. | Set the send to POST on the routing face of the channel. |
 | The level of a channel jumps when you put it on a GCA. | The fader of the GCA is not at unity. | Double-click the fader of the GCA first. |
 | A number on the M470G shows ▲. | The fader of that channel plus the master is above +15 dB, the top of one fader. | Lower the master or the fader of the channel. |
+
+### M470S Send Fader Module
+
+#### What it is for
+
+The M470S puts one send of a channel on a fader. Use it to mix a foldback or an effects feed on faders in place of small knobs.
+
+#### How it works
+
+The AUX SENDS bucket has one M470S for each channel. Its fader is the send of that channel to the auxiliary bus that the M479S picks. It never changes the level of the channel. The scale reads true decibels: +10 at the top, 0 three quarters up, off at the bottom. A send that is off, or at off level, stands at the bottom. The band, the cap and the screen have the colour of the auxiliary buses, so that nobody takes this fader for a channel fader.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **Screen** | Shows the auxiliary bus of this fader and the name on the tape of that bus. |
+| 2 | **SEND** | Turns the send on or off. A send that is off keeps its level, and a thin mark shows it. Push again and the cap goes back to it. |
+| 3 | **PRE** | Takes the send before the fader of the channel when it is lit, and after the fader when it is not. |
+| 4 | **Fader** | Sets the level of the send, from off to +10 dB. The cap shows the bus, for example A3. Moved up from a send that is off, it turns the send on. A double-click, or Control and a click, sets 0 dB. A right-click opens PAN and REAR of the send. |
+| 5 | **CH OFF, FADER OFF** | Say why a send that is on does not reach its bus: the channel is off, or the send is after a fader that is shut. |
+| 6 | **Tape** | Holds the name of the channel, the same tape as on the M470F. Click it to write. |
+
+#### How to mix a foldback feed on faders
+
+1. Push SENDS on the M470B.
+2. Push the key of the auxiliary bus on the M479S.
+3. Make sure that each screen shows that bus.
+4. Raise the fader of each channel that the performer wants to hear.
+
+**Result:** The foldback feed changes. The channel faders and the programme do not.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| The cap is high but the bus is silent | The strip says CH OFF or FADER OFF: the channel is off, or the send is after a shut fader. | Turn the channel on, open its fader, or push PRE. |
+| The strip is dim and reads AVAILABLE | No show uses this bank and nothing is routed to the channel. | Route a source to the channel on the FADERS bucket. |
+
+#### Good to know
+
+- Each window has its own picked auxiliary bus. A reload keeps it. A new start never opens on this bucket.
+- The sends of the sub-groups stay on the M473.
+
+### M479S Send Bus Module
+
+#### What it is for
+
+The M479S picks the auxiliary bus that the send faders of the AUX SENDS bucket show. It also has the master of that bus.
+
+#### How it works
+
+The module has one key for each auxiliary bus, with the name on the tape of the bus. A push changes every M470S of this window to that bus. The row below is the master of the picked bus, the same control as on the M479.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **AUX 1 to AUX 8** | Pick the auxiliary bus of the send faders. The key of the picked bus is lit. With an Audio Tap that has four sends, keys 5 to 8 are off. |
+| 2 | **ON** | Turns the master of the picked auxiliary bus on or off. |
+| 3 | **Level knob** | Sets the level of the picked auxiliary bus. A double-click sets 0 dB. |
+| 4 | **Meter** | Shows the level of the picked auxiliary bus. |
+| 5 | **Tape** | Holds the name of the auxiliary bus. Click it to write. |
+
+#### How to change to another auxiliary bus
+
+1. Let go of every fader.
+2. Push the key of the other bus.
+3. Make sure that the screens and the caps show its number.
+
+**Result:** The faders now show the sends to the other bus. No level changed.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| The bus does not change while a fader is held | The bucket waits until the hand lets go, so that the held fader stays on its bus. | Let go of the fader. |
+
+#### Good to know
+
+- A touch on the printed A3 of an M470R, or on AUX 3 of an M479, opens the AUX SENDS bucket on that bus.
 <!-- /made:manual -->
 
 ## Front

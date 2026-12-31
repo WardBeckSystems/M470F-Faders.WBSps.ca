@@ -610,6 +610,9 @@
           "cause": "The knob is on the POST side.",
           "remedy": "Double-click the knob: it goes to PRE at the same level."
         }
+      ],
+      "notes": [
+        "A touch on the printed number of a send, for example A3, opens the AUX SENDS bucket on that bus."
       ]
     },
     {
@@ -907,6 +910,148 @@
           "cause": "The fader of that channel plus the master is above +15 dB, the top of one fader.",
           "remedy": "Lower the master or the fader of the channel."
         }
+      ]
+    },
+    {
+      "model": "M470S",
+      "name": "Send Fader Module",
+      "purpose": "The M470S puts one send of a channel on a fader. Use it to mix a foldback or an effects feed on faders in place of small knobs.",
+      "works": "The AUX SENDS bucket has one M470S for each channel. Its fader is the send of that channel to the auxiliary bus that the M479S picks. It never changes the level of the channel. The scale reads true decibels: +10 at the top, 0 three quarters up, off at the bottom. A send that is off, or at off level, stands at the bottom. The band, the cap and the screen have the colour of the auxiliary buses, so that nobody takes this fader for a channel fader.",
+      "controls": [
+        {
+          "name": "Screen",
+          "does": "Shows the auxiliary bus of this fader and the name on the tape of that bus.",
+          "match": [
+            ".sends-screen"
+          ]
+        },
+        {
+          "name": "SEND",
+          "does": "Turns the send on or off. A send that is off keeps its level, and a thin mark shows it. Push again and the cap goes back to it.",
+          "match": [
+            "[data-mf-key=\"send\"]"
+          ]
+        },
+        {
+          "name": "PRE",
+          "does": "Takes the send before the fader of the channel when it is lit, and after the fader when it is not.",
+          "match": [
+            "[data-mf-key=\"pre\"]"
+          ]
+        },
+        {
+          "name": "Fader",
+          "does": "Sets the level of the send, from off to +10 dB. The cap shows the bus, for example A3. Moved up from a send that is off, it turns the send on. A double-click, or Control and a click, sets 0 dB. A right-click opens PAN and REAR of the send.",
+          "match": [
+            "[data-mf-send]"
+          ]
+        },
+        {
+          "name": "CH OFF, FADER OFF",
+          "does": "Say why a send that is on does not reach its bus: the channel is off, or the send is after a fader that is shut.",
+          "match": [
+            ".sends-why"
+          ]
+        },
+        {
+          "name": "Tape",
+          "does": "Holds the name of the channel, the same tape as on the M470F. Click it to write.",
+          "match": [
+            ".mf-name"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "mix a foldback feed on faders",
+          "steps": [
+            "Push SENDS on the M470B.",
+            "Push the key of the auxiliary bus on the M479S.",
+            "Make sure that each screen shows that bus.",
+            "Raise the fader of each channel that the performer wants to hear."
+          ],
+          "result": "The foldback feed changes. The channel faders and the programme do not."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "The cap is high but the bus is silent",
+          "cause": "The strip says CH OFF or FADER OFF: the channel is off, or the send is after a shut fader.",
+          "remedy": "Turn the channel on, open its fader, or push PRE."
+        },
+        {
+          "sign": "The strip is dim and reads AVAILABLE",
+          "cause": "No show uses this bank and nothing is routed to the channel.",
+          "remedy": "Route a source to the channel on the FADERS bucket."
+        }
+      ],
+      "notes": [
+        "Each window has its own picked auxiliary bus. A reload keeps it. A new start never opens on this bucket.",
+        "The sends of the sub-groups stay on the M473."
+      ]
+    },
+    {
+      "model": "M479S",
+      "name": "Send Bus Module",
+      "purpose": "The M479S picks the auxiliary bus that the send faders of the AUX SENDS bucket show. It also has the master of that bus.",
+      "works": "The module has one key for each auxiliary bus, with the name on the tape of the bus. A push changes every M470S of this window to that bus. The row below is the master of the picked bus, the same control as on the M479.",
+      "controls": [
+        {
+          "name": "AUX 1 to AUX 8",
+          "does": "Pick the auxiliary bus of the send faders. The key of the picked bus is lit. With an Audio Tap that has four sends, keys 5 to 8 are off.",
+          "match": [
+            "[data-sends-pick]"
+          ]
+        },
+        {
+          "name": "ON",
+          "does": "Turns the master of the picked auxiliary bus on or off.",
+          "match": [
+            ".sends-master [data-mf-key]"
+          ]
+        },
+        {
+          "name": "Level knob",
+          "does": "Sets the level of the picked auxiliary bus. A double-click sets 0 dB.",
+          "match": [
+            ".sends-master input"
+          ]
+        },
+        {
+          "name": "Meter",
+          "does": "Shows the level of the picked auxiliary bus.",
+          "match": [
+            ".sends-master .sg-auxvu"
+          ]
+        },
+        {
+          "name": "Tape",
+          "does": "Holds the name of the auxiliary bus. Click it to write.",
+          "match": [
+            ".sends-master .mf-name"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "change to another auxiliary bus",
+          "steps": [
+            "Let go of every fader.",
+            "Push the key of the other bus.",
+            "Make sure that the screens and the caps show its number."
+          ],
+          "result": "The faders now show the sends to the other bus. No level changed."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "The bus does not change while a fader is held",
+          "cause": "The bucket waits until the hand lets go, so that the held fader stays on its bus.",
+          "remedy": "Let go of the fader."
+        }
+      ],
+      "notes": [
+        "A touch on the printed A3 of an M470R, or on AUX 3 of an M479, opens the AUX SENDS bucket on that bus."
       ]
     }
   ]

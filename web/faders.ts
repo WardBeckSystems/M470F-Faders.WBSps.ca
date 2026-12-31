@@ -34,6 +34,7 @@ const DAEMON = tapBase();
 export type { Aux, FaderCh, Group, AuxMaster, Gca, Bus, Buses, SumOut, OutBus, Faders, FadersPost } from './api-types';
 import type { Aux, Bus, FaderCh, Faders, FadersPost, Gca, Group } from './api-types';
 import { groupIsShut, groupMark, groupSum } from './group-state';
+import { taperDecibels, taperPosition } from './send-taper';
 /** An INSERT return: the ROUTER destination `INS CH n` / `INS SG n` (apps/router of the TAP, out 13 … 44). `inputs`: what
  *  is routed there. `channels` > 0 while its flow runs (no flow while nothing is routed). */
 export interface InsertReturn { flow: string; label: string; inputs: string[]; channels: number }
@@ -93,21 +94,11 @@ export const FADER_TAPER: [number, number][] = [
 export const faderMark = (decibels: number): string => (decibels <= FADER_OFF ? 'OFF' : decibels === 0 ? '−15 dB (unity)' : decibels >= FADER_MAXIMUM ? '0 dB (full)' : `−${(FADER_MAXIMUM - decibels).toFixed(1)} dB`);
 /** Gives the position of the cap for a level in decibels: 0 bottom … 1 top. Why: the faders draw the cap from the level. */
 export function faderPosition(decibels: number): number {
-  const clamped = Math.max(FADER_OFF, Math.min(FADER_MAXIMUM, decibels));
-  for (let taperIndex = 1; taperIndex < FADER_TAPER.length; taperIndex++) {
-    const [decibelsBelow, positionBelow] = FADER_TAPER[taperIndex - 1], [decibelsAbove, positionAbove] = FADER_TAPER[taperIndex];
-    if (clamped >= decibelsAbove) return positionAbove + ((clamped - decibelsAbove) / (decibelsBelow - decibelsAbove)) * (positionBelow - positionAbove);
-  }
-  return 0;
+  return taperPosition(FADER_TAPER, decibels);
 }
 /** Gives the level in decibels for a position of the cap, to 0.5 decibels (the bottom is off). Why: a drag sets the level. */
 export function faderDecibels(position: number): number {
-  const clamped = Math.max(0, Math.min(1, position));
-  for (let taperIndex = 1; taperIndex < FADER_TAPER.length; taperIndex++) {
-    const [decibelsBelow, positionBelow] = FADER_TAPER[taperIndex - 1], [decibelsAbove, positionAbove] = FADER_TAPER[taperIndex];
-    if (clamped >= positionAbove) return Math.round((decibelsAbove + ((clamped - positionAbove) / (positionBelow - positionAbove)) * (decibelsBelow - decibelsAbove)) * 2) / 2;
-  }
-  return FADER_OFF;
+  return taperDecibels(FADER_TAPER, position);
 }
 /** The transmitters of the rack. Why: a channel must not take them (a loop). */
 export const OWN = ['wbs-faders-master', 'wbs-faders-sub', 'wbs-faders-aux'];
