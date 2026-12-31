@@ -553,49 +553,7 @@ Hold the model number M470F for 0.6 s: the board opens.
 <!-- made:use -->
 Open the XTM at [#faders](https://xtm.wbsps.ca/#faders), [#fadersroute](https://xtm.wbsps.ca/#fadersroute), [#summing](https://xtm.wbsps.ca/#summing) and [#gca](https://xtm.wbsps.ca/#gca). The [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap) must run on the same computer.
 
-**M470F Fader Module**
-
-1. PICK the source at the top screen.
-2. PUSH CH ON until the key lights.
-3. PUSH the fader twice, fast, for unity.
-4. TURN PAN to place it left or right.
-5. PUSH ROUTE to pick its buses.
-6. WATCH the meter move with the sound.
-
-**M470R Assignment Module**
-
-1. PICK the source at the screen.
-2. PUSH M1 and M2 until both keys light.
-3. PUSH 1 to 8 for the sub groups.
-4. TURN SENS to trim the input.
-5. PUSH the middle of the A1 knob.
-6. TURN the A1 knob for its level.
-7. WATCH the meter move with the sound.
-
-**M473 Submaster Module**
-
-1. PICK a source, or leave the SUB alone.
-2. PUSH ON until the key lights.
-3. PUSH M1 and M2 until both keys light.
-4. PUSH the fader twice, fast, for unity.
-5. TURN AUX left or right of centre.
-6. PUSH its middle: send off or on.
-7. WATCH the meter move with the sound.
-
-**M479 AUX Summing Module**
-
-1. PUSH ON at AUX 1 until it lights.
-2. TURN the AUX 1 knob for the level.
-3. PUSH the tape to write a name.
-4. WATCH the VU above the knob move.
-
-**M470G GCA Master Module**
-
-1. PUSH GCA – once at an M470F.
-2. WATCH its number light on this module.
-3. PUSH ON until the key lights.
-4. PUSH the fader twice, fast, for unity.
-5. LISTEN. The fader moves all its channels.
+The steps of each job are in the [Manual](#manual).
 <!-- /made:use -->
 
 Start with the M470F: it makes the first sound. Then push ROUTE on it for the M470R, where the channel gets its buses.
