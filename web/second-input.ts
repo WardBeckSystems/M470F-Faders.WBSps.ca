@@ -33,13 +33,13 @@ export const shownSensitivity = (channel: FaderCh): number => (shownInput(channe
 export const fellBack = (channel: FaderCh): boolean => hasSecondInput(channel) && channel.input === 1 && channel.input_in_use === 2;
 
 /**
- * Gives the key IN 1 / IN 2 of a strip ('' with a TAP from before the second input, and '' with no TAP: the key is
- * made when the TAP first answers, so the launch of the console builds no control that nobody can use yet).
+ * Gives the key IN 1 / IN 2 of a strip ('' with a TAP from before the second input, and '' before a TAP answers: the
+ * channel has no `second` then, so the launch of the console builds no control that nobody can use yet).
  *
  * `data-input`: the input that is heard. `data-second`: "none" with no second source (dim). `data-state="watch"`: fallen back.
  */
 export function inputKey(channel: FaderCh): string {
-  if (!faders.online || !hasSecondInput(channel)) return '';
+  if (!hasSecondInput(channel)) return '';
   const shown = shownInput(channel), none = !channel.second.flow, watch = fellBack(channel);
   const title = !faders.online ? 'Start the Ward-Beck Audio Tap: it does the mixing'
     : none ? 'INPUT 2 has no source: push to open the board of this strip and give it one'

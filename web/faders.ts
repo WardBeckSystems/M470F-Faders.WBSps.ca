@@ -111,15 +111,19 @@ export function faderDecibels(position: number): number {
 /** The transmitters of the rack. Why: a channel must not take them (a loop). */
 export const OWN = ['wbs-faders-master', 'wbs-faders-sub', 'wbs-faders-aux'];
 
-/** Gives channel `ch` with the defaults of the TAP. Why: the face draws the rack before the first poll. */
+/**
+ * Gives channel `ch` with the defaults of the TAP. Why: the face draws the rack before the first poll.
+ * It has no `second`, as the reply of a TAP from before the second input: the key IN 1 / IN 2 is made when a TAP
+ * answers with one, so the launch of the console builds no control that nobody can use yet (second-input.ts).
+ */
 const freshChannel = (channel: number): FaderCh => ({
   ch: channel, stereo: false, flow: '', label: '', sens_db: 0, filt: true, comp: false, filt_module: '', comp_module: '', ins: false, ins_send: '', ins_ret: '', ins_label: '',
   ins_pre_eq: false, ins_pre_eq_send: '', ins_pre_eq_ret: '', ins_pre_eq_label: '', ins_post: false, ins_post_send: '', ins_post_ret: '', ins_post_label: '',
   level_db: 0, pan: 0, push: 0, pull: 0, on: true, solo: false, solo_safe: false, pfl: false, afl: false, m1: true, m2: true, tracks: [], track_pan: false,
   subs: Array(SUBS).fill(false), gca: 0, aux: Array.from({ length: 8 }, () => 0).map(() => ({ level_db: AUXILIARY_OFF, pre: false, on: true, pan: null, rear: 0 })), dbfs: [], fader_open: true,
-  input: 1, input_in_use: 1, second: { flow: '', label: '', sens_db: 0 }, trims_linked: false, fall_back: false, input_dbfs: [[], []], inputs_on_air: [false, false],
+  input: 1, input_in_use: 1, trims_linked: false, fall_back: false, input_dbfs: [[], []], inputs_on_air: [false, false],
   replay_set: false, replay: false, replay_flow: '',
-});
+} as Omit<FaderCh, 'second'> as FaderCh);
 /** Puts the track and SUB assigns of a POST on a channel as the TAP will: a TAP without the track busses has no list. */
 function applyAssigns(channel: FaderCh, tracks?: Record<string, boolean>, subs?: boolean[] | Record<string, boolean>): void {
   if (Array.isArray(subs)) channel.subs = subs;
