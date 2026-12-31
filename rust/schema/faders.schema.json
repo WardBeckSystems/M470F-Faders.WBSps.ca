@@ -10,7 +10,8 @@
     "error",
     "gcas",
     "groups",
-    "outs"
+    "outs",
+    "pfl_point"
   ],
   "properties": {
     "channels": {
@@ -53,6 +54,14 @@
     },
     "error": {
       "type": "string"
+    },
+    "pfl_point": {
+      "description": "Where PFL (pre-fader listen) takes each strip.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/ListenPoint"
+        }
+      ]
     }
   },
   "definitions": {
@@ -60,6 +69,7 @@
       "description": "One M470F channel. Why: the M470F draws itself from it.",
       "type": "object",
       "required": [
+        "afl",
         "aux",
         "ch",
         "comp",
@@ -79,6 +89,7 @@
         "m2",
         "on",
         "pan",
+        "pfl",
         "pull",
         "push",
         "sens_db",
@@ -166,6 +177,14 @@
         },
         "solo": {
           "description": "SOLO in place.",
+          "type": "boolean"
+        },
+        "pfl": {
+          "description": "PFL (pre-fader listen): the strip is on the PFL bus.",
+          "type": "boolean"
+        },
+        "afl": {
+          "description": "AFL (after-fader listen): the strip is on the AFL bus.",
           "type": "boolean"
         },
         "m1": {
@@ -451,6 +470,28 @@
               "$ref": "#/definitions/Bus"
             }
           ]
+        },
+        "pfl": {
+          "description": "wbs-faders-pfl, 2 channels: PFL (pre-fader listen). Absent until its flow is there.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Bus"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "afl": {
+          "description": "wbs-faders-afl, 2 channels: AFL (after-fader listen). Absent until its flow is there.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Bus"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       }
     },
@@ -508,6 +549,39 @@
       "enum": [
         "sub",
         "aux"
+      ]
+    },
+    "ListenPoint": {
+      "description": "The place of the strip that PFL takes, one choice for the console. In the order of the signal.",
+      "oneOf": [
+        {
+          "description": "Directly after the input and its SENSITIVITY trim.",
+          "type": "string",
+          "enum": [
+            "input"
+          ]
+        },
+        {
+          "description": "After the PRE EQ insert and its dynamics, before the EQ.",
+          "type": "string",
+          "enum": [
+            "pre_eq"
+          ]
+        },
+        {
+          "description": "After the EQ and width, before the POST EQ insert and its dynamics.",
+          "type": "string",
+          "enum": [
+            "post_eq"
+          ]
+        },
+        {
+          "description": "After the POST EQ insert and its dynamics, before the fader.",
+          "type": "string",
+          "enum": [
+            "pre_fader"
+          ]
+        }
       ]
     }
   }

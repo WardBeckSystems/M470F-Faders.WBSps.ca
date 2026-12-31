@@ -130,6 +130,8 @@ fn hop_in(status: &Value, flow: &str) -> Option<wbs_plugin::path::Hop> {
         "wbs-faders-master" => "master",
         "wbs-faders-sub" => "sub",
         "wbs-faders-aux" => "aux",
+        "wbs-faders-pfl" => return listen_hop(&status, "pfl", &format!("before the fader ({})", status["pfl_point"].as_str().unwrap_or("pre_fader"))),
+        "wbs-faders-afl" => return listen_hop(&status, "afl", "after the fader and PAN"),
         _ => return None,
     };
     let mut hop = Hop::new();
@@ -213,6 +215,24 @@ fn hop_in(status: &Value, flow: &str) -> Option<wbs_plugin::path::Hop> {
     };
     let off = if off.is_empty() { String::new() } else { format!(" (M479 AUX {} OFF)", off.join(", ")) };
     Some(hop.step(format!("Summed onto {out}{}{off}", if solo { " (SOLO: the soloed strips only)" } else { "" })))
+}
+
+/// Gives the signal path of the PFL (pre-fader listen) or AFL (after-fader listen) bus: the strips with its key in.
+fn listen_hop(status: &Value, key: &str, where_taken: &str) -> Option<wbs_plugin::path::Hop> {
+    let mut hop = wbs_plugin::path::Hop::new();
+    let mut names = Vec::new();
+    for channel in status["channels"].as_array()? {
+        if !on(&channel[key]) || channel["flow"].as_str().unwrap_or("").is_empty() {
+            continue;
+        }
+        hop = hop.flow(strip_out(channel));
+        names.push(format!("CH {}", channel["ch"].as_u64().unwrap_or(0)));
+    }
+    let bus = key.to_uppercase();
+    if names.is_empty() {
+        return Some(hop.step(format!("{bus}: no key in")).idle());
+    }
+    Some(hop.step(format!("{} {where_taken} onto FADERS {bus}", names.join(", "))))
 }
 
 /// Tells if a JSON (JavaScript Object Notation) key is true. Why: the status keeps each switch as a JSON boolean.
@@ -307,6 +327,9 @@ pub fn params() -> Vec<wbs_plugin::params::Parameter> {
         parameters.push(Parameter::number(MODULE, format!("{path}/level"), format!("{name} · LEVEL"), fader_range[0], fader_range[1], "dB", 0.1).read(API_PATH, format!("/channels/{index}/level_db")).write(API_PATH, channel_body("level_db")).on_air());
         parameters.push(Parameter::boolean(MODULE, format!("{path}/on"), format!("{name} · CH ON")).read(API_PATH, format!("/channels/{index}/on")).write(API_PATH, channel_body("on")).on_air());
         parameters.push(Parameter::boolean(MODULE, format!("{path}/solo"), format!("{name} · SOLO")).read(API_PATH, format!("/channels/{index}/solo")).write(API_PATH, channel_body("solo")).on_air());
+        // PFL (pre-fader listen) and AFL (after-fader listen) change what the monitor hears, not the programme.
+        parameters.push(Parameter::boolean(MODULE, format!("{path}/pfl"), format!("{name} · PFL")).read(API_PATH, format!("/channels/{index}/pfl")).write(API_PATH, channel_body("pfl")));
+        parameters.push(Parameter::boolean(MODULE, format!("{path}/afl"), format!("{name} · AFL")).read(API_PATH, format!("/channels/{index}/afl")).write(API_PATH, channel_body("afl")));
         parameters.push(Parameter::number(MODULE, format!("{path}/pan"), format!("{name} · PAN"), -1.0, 1.0, "", 0.01).read(API_PATH, format!("/channels/{index}/pan")).write(API_PATH, channel_body("pan")));
         // (PICK is the height of the sound: its key is still "pull", its name from before the user changed it)
         parameters.push(Parameter::number(MODULE, format!("{path}/push"), format!("{name} · PUSH"), -1.0, 1.0, "", 0.01).read(API_PATH, format!("/channels/{index}/push")).write(API_PATH, channel_body("push")));

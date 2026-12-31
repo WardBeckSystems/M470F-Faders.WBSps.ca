@@ -84,6 +84,10 @@ pub(crate) fn save() {
         if state.group_control_amplifiers.iter().any(|amplifier| *amplifier != GROUP_CONTROL_AMPLIFIER_START) {
             settings["gcas"] = state.group_control_amplifiers.iter().map(|amplifier| json!({"level_db": amplifier.level_decibels, "on": amplifier.on})).collect();
         }
+        // where PFL (pre-fader listen) takes each strip, only when it is not the start's choice
+        if state.listen_point != crate::ListenPoint::default() {
+            settings["pfl_point"] = json!(state.listen_point.name());
+        }
         settings
     };
     let path = file();
@@ -111,6 +115,7 @@ pub(crate) fn restore() {
     load_into(&settings, &mut state.strips);
     load_groups(&settings, &mut state.groups);
     load_auxiliary_masters(&settings, &mut state.auxiliary_masters);
+    state.listen_point = settings.get("pfl_point").and_then(Value::as_str).and_then(crate::ListenPoint::from_name).unwrap_or_default();
     if let Some(amplifiers) = settings.get("gcas").and_then(Value::as_array) {
         for (amplifier_index, amplifier) in amplifiers.iter().take(GROUP_CONTROL_AMPLIFIERS).enumerate() {
             state.group_control_amplifiers[amplifier_index] = GroupControlAmplifier { level_decibels: amplifier.get("level_db").and_then(Value::as_f64).unwrap_or(0.0).clamp(FADER_RANGE[0], FADER_RANGE[1]), on: amplifier.get("on").and_then(Value::as_bool).unwrap_or(true) };

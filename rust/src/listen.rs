@@ -1,0 +1,142 @@
+// Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
+//! The two listen buses of the console: PFL (pre-fader listen) and AFL (after-fader listen), and what each strip puts
+//! on them.
+//!
+//! - PFL takes the strip before its fader and before CHANNEL ON, at unity gain (a mono strip on both sides), from one
+//!   of four places of the strip (`ListenPoint`, one choice for the console; PRE FADER at the start):
+//!   input + SENSITIVITY → [PRE EQ insert] → EQ → width → [POST EQ insert] → fader → [POST FADER insert] → routing.
+//!   In the strip of now the EQ is the EQUALISER insert, and the COMPRESSOR and the INSERT point come after it. It has
+//!   no PRE EQ insert yet, so INPUT and PRE EQ are the same signal until one is there. No PFL place is after the fader.
+//! - AFL takes the strip after its fader, CHANNEL ON and GCA (Group Control Amplifier), with its PAN.
+//!
+//! Neither changes MASTER, SUB or AUXILIARY. Each bus is its own flow, written all the time (silence while no key is in).
+//! `listening_flow` names the bus that the monitor controller should play now.
+//!
+//! Why a separate file: the listen buses are one job, apart from the mix that goes to air.
+
+use crate::{pan_law, Strip};
+use schemars::JsonSchema;
+use serde::Serialize;
+use std::sync::atomic::{AtomicU8, Ordering};
+
+/// The place of the strip that PFL takes, one choice for the console. In the order of the signal.
+#[derive(Serialize, JsonSchema, Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum ListenPoint {
+    /// Directly after the input and its SENSITIVITY trim.
+    #[serde(rename = "input")]
+    Input,
+    /// After the PRE EQ insert and its dynamics, before the EQ.
+    #[serde(rename = "pre_eq")]
+    BeforeEqualiser,
+    /// After the EQ and width, before the POST EQ insert and its dynamics.
+    #[serde(rename = "post_eq")]
+    AfterEqualiser,
+    /// After the POST EQ insert and its dynamics, before the fader.
+    #[serde(rename = "pre_fader")]
+    #[default]
+    BeforeFader,
+}
+
+impl ListenPoint {
+    /// Every place, in the order of the signal.
+    pub const ALL: [ListenPoint; 4] = [ListenPoint::Input, ListenPoint::BeforeEqualiser, ListenPoint::AfterEqualiser, ListenPoint::BeforeFader];
+
+    /// Gives the name on the wire and in faders.json.
+    pub fn name(self) -> &'static str {
+        match self {
+            ListenPoint::Input => "input",
+            ListenPoint::BeforeEqualiser => "pre_eq",
+            ListenPoint::AfterEqualiser => "post_eq",
+            ListenPoint::BeforeFader => "pre_fader",
+        }
+    }
+
+    /// Gives the place of a name, or None.
+    pub fn from_name(name: &str) -> Option<ListenPoint> {
+        ListenPoint::ALL.into_iter().find(|point| point.name() == name)
+    }
+
+    /// Gives how many of the strip's inserts (EQUALISER, COMPRESSOR, INSERT) are in the signal that PFL takes.
+    pub(crate) fn inserts_before(self) -> usize {
+        match self {
+            ListenPoint::Input | ListenPoint::BeforeEqualiser => 0,
+            ListenPoint::AfterEqualiser => 1,
+            ListenPoint::BeforeFader => 3,
+        }
+    }
+}
+
+/// The two listen transmitters: flow id, label, channels. Why: the worker writes them, and GET and the devices list them.
+pub const LISTEN_OUTPUTS: [(&str, &str, usize); 2] = [("wbs-faders-pfl", "FADERS PFL", 2), ("wbs-faders-afl", "FADERS AFL", 2)];
+/// The place of the PFL bus in `LISTEN_OUTPUTS`.
+pub(crate) const BEFORE_FADER: usize = 0;
+/// The place of the AFL bus in `LISTEN_OUTPUTS`.
+pub(crate) const AFTER_FADER: usize = 1;
+
+/// The gains of one strip onto the listen buses: PFL (both sides), AFL left, AFL right.
+pub(crate) type ListenGains = [f64; 3];
+
+/// The bus that has a key in now, as the worker last mixed it: its place in `LISTEN_OUTPUTS` plus 1 (0: none).
+static LISTENING: AtomicU8 = AtomicU8::new(0);
+
+/// Gives the flow that the monitor controller should play now, or None. PFL wins over AFL, as on most consoles.
+///
+/// Why: the monitor controller (M475A) puts this bus in front of its programme while a PFL or AFL key is in.
+pub fn listening_flow() -> Option<&'static str> {
+    let place = usize::from(LISTENING.load(Ordering::Relaxed)).checked_sub(1)?;
+    Some(LISTEN_OUTPUTS[place].0)
+}
+
+/// Notes which bus has a key in. Why: the worker calls it for each block, so `listening_flow` names only a bus that is
+/// written now.
+pub(crate) fn note_listening(strips: &[Strip]) {
+    let value = if strips.iter().any(|strip| strip.before_fader_listen) {
+        BEFORE_FADER + 1
+    } else if strips.iter().any(|strip| strip.after_fader_listen) {
+        AFTER_FADER + 1
+    } else {
+        0
+    };
+    LISTENING.store(value as u8, Ordering::Relaxed);
+}
+
+/// Gives the gains that `strip` goes to on the listen buses. `amplifier_gain` is the gain of its GCA master.
+///
+/// Why: SOLO in place does not change them: a listen key hears its own strip.
+pub(crate) fn listen_gains(strip: &Strip, amplifier_gain: f64) -> ListenGains {
+    let after = if strip.after_fader_listen { strip.post() * amplifier_gain } else { 0.0 };
+    let (gain_left, gain_right) = pan_law(strip.pan);
+    [if strip.before_fader_listen { 1.0 } else { 0.0 }, gain_left * after, gain_right * after]
+}
+
+/// Adds one block of a strip onto the listen buses: `before` (the signal at the PFL place) onto PFL, `after` (the
+/// signal at the fader) onto AFL, each as left and right (the same for mono), with the gains ramped from `current`
+/// towards `targets` by `step` in each frame.
+///
+/// Why: a key must not click.
+pub(crate) fn add_listen(before_signal: [&[f64]; 2], after_signal: [&[f64]; 2], current: &mut ListenGains, targets: &ListenGains, step: f64, buses: &mut [Vec<Vec<f64>>; 2]) {
+    if current.iter().chain(targets).all(|gain| *gain == 0.0) {
+        return;
+    }
+    let [before, after] = buses;
+    for frame_index in 0..after_signal[0].len() {
+        for (gain, target) in current.iter_mut().zip(targets) {
+            *gain += (target - *gain) * step;
+        }
+        before[0][frame_index] += before_signal[0][frame_index] * current[0];
+        before[1][frame_index] += before_signal[1][frame_index] * current[0];
+        after[0][frame_index] += after_signal[0][frame_index] * current[1];
+        after[1][frame_index] += after_signal[1][frame_index] * current[2];
+    }
+    // The ramp only nears its target: settle it, so that a key that is out costs nothing again.
+    for (gain, target) in current.iter_mut().zip(targets) {
+        if (*gain - target).abs() < 1e-6 {
+            *gain = *target;
+        }
+    }
+}
+
+/// The unit tests of the listen buses.
+#[cfg(test)]
+#[path = "listen_tests.rs"]
+mod tests;

@@ -62,10 +62,14 @@
 //! SOLO (of the M470A) is solo in place. While a strip is soloed, MASTER and SUB carry only the soloed strips. The AUXILIARY
 //! sends do not change (PRE-FADER and POST as before).
 //!
+//! PFL (pre-fader listen) and AFL (after-fader listen) are two listen keys of each strip (listen.rs). They put the strip
+//! on their own buses and change no other bus. They are not saved: after a restart no key is in.
+//!
 //! ## The outputs
 //!
 //! Three transmitters: wbs-faders-master (2 channels, "FADERS MASTER"), wbs-faders-sub (8 channels, "FADERS SUB 1-8"),
-//! wbs-faders-aux (8 channels, "FADERS AUX 1-8"). Each gain moves on a 10 milliseconds ramp, so that a fader move never clicks.
+//! wbs-faders-aux (8 channels, "FADERS AUX 1-8"). Two listen transmitters beside them: wbs-faders-pfl (2 channels,
+//! "FADERS PFL") and wbs-faders-afl ("FADERS AFL"). Each gain moves on a 10 milliseconds ramp, so that a fader move never clicks.
 //!
 //! Each SUB and each AUXILIARY also has its own summing output. The rack makes it while a signal is routed to it (user,
 //! 2026-12-06: "these all need to go to a summing out", "all the S1- and Auxes should be created dynamically"):
@@ -107,18 +111,20 @@
 //! The bodies, as their JSON (JavaScript Object Notation) keys are written on the wire:
 //! - GET  /api/faders:
 //!   `{channels: [{ch, stereo, flow, label, sens_db, filt, comp, filt_module, comp_module, ins,`
-//!   `ins_send, ins_ret, ins_label, level_db, pan, on, solo, m1, m2, subs: [8], aux: [{level_db, pre, on}] ×8, dbfs}] ×128,`
+//!   `ins_send, ins_ret, ins_label, level_db, pan, on, solo, pfl, afl, m1, m2, subs: [8], aux: [{level_db, pre, on}] ×8, dbfs}] ×128,`
 //!   `groups, aux_masters, buses: {master|sub|aux: {flow, dbfs}}, outs: [{flow, label, bus: "sub"|"aux", n}], error}`
 //!   (`ins_label` is the label of the return, "" while nothing comes back; `outs` are the summing outputs now)
 //! - … `groups: [{group, flow, label, channels, filt, comp, filt_module, comp_module, ins, ins_send, ins_ret,`
 //!   `ins_label, level_db, on, m1, m2, aux: [{level_db, pre, on}] ×8, dbfs: [channels]}] ×8`
 //! - … `aux_masters: [{level_db, on, talk}] ×8` (`talk`: the INTERCOM talk wbs-coms-aux<n> is read)
-//! - POST /api/faders: `{ch: 1…128, flow?, sens_db?, filt?, comp?, ins?, level_db?, pan?, push?, pull?, on?, solo?, m1?,`
+//! - POST /api/faders: `{ch: 1…128, flow?, sens_db?, filt?, comp?, ins?, level_db?, pan?, push?, pull?, on?, solo?, pfl?, afl?, m1?,`
 //!   `m2?, subs?: [bool ×8] | {"n": bool}}`
 //! - POST /api/faders: `{ch: 1…128, aux: 1…4, level_db?, pre?, on?}`
 //! - POST /api/faders: `{group: 1…8, flow?, filt?, comp?, ins?, level_db?, on?, m1?, m2?}`
 //! - POST /api/faders: `{group: 1…8, aux: 1…4, level_db?, pre?, on?}`
 //! - POST /api/faders: `{aux_master: 1…8, level_db?, on?}`
+//! - POST /api/faders: `{pfl_point: "input"|"pre_eq"|"post_eq"|"pre_fader"}` (where PFL takes each strip; listen.rs);
+//!   GET gives `pfl_point`
 //! - POST /api/faders: `{gca: 1…8, level_db?, on?}` (a GCA (Group Control Amplifier) master, M470G); `{ch, gca: 0…8}`
 //!   puts a strip on a GCA
 //! - … `gcas: [{gca, level_db, on, strips: [ch]}] ×8`; each channel has `gca`: 0 (none) … 8
@@ -131,6 +137,7 @@ mod mix_manifest;
 mod inserts;
 mod auxiliary;
 mod clerk;
+mod listen;
 mod mix;
 mod names;
 mod plugin;
@@ -145,9 +152,11 @@ pub mod body;
 pub use mix::{apply, auxiliary_gain, fader_gain, fold, pan_law, send_live, sensitivity_to_gain};
 pub use names::{after_inserts, group_insert_return_flow, group_insert_send_flow, group_insert_module, group_send_flow, insert_return_flow, insert_send_flow, insert_feed, insert_module, rack_out, send_flow};
 pub use plugin::plug;
+pub use listen::{listening_flow, ListenPoint, LISTEN_OUTPUTS};
 
 use body::{ChannelSet, FadersPost, GroupSet};
 use inserts::{link, Slot};
+use listen::ListenGains;
 use serde_json::{json, Map, Value};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -290,6 +299,12 @@ pub struct Strip {
     pub on: bool,
     /// SOLO (solo in place).
     pub solo: bool,
+    /// PFL (pre-fader listen): the strip is on the PFL bus.
+    pub before_fader_listen: bool,
+    /// AFL (after-fader listen): the strip is on the AFL bus.
+    pub after_fader_listen: bool,
+    /// The gains onto the listen buses now (ramped).
+    listen_gains: ListenGains,
     /// Assigned to MASTER 1 (left).
     pub master_1: bool,
     /// Assigned to MASTER 2 (right).
@@ -332,6 +347,9 @@ impl Strip {
             pull: 0.0,
             on: true,
             solo: false,
+            before_fader_listen: false,
+            after_fader_listen: false,
+            listen_gains: [0.0; 3],
             master_1: true,
             master_2: true,
             subs: [false; SUBS],
@@ -512,6 +530,11 @@ struct Rack {
     groups: Vec<Group>,
     bus_peak: [Vec<f32>; 3],
     outputs: [Option<Arc<MxlFlow>>; 3],
+    /// The place of each strip that PFL takes, one choice for the console.
+    listen_point: ListenPoint,
+    /// The PFL and AFL transmitters, and their levels.
+    listen_outputs: [Option<Arc<MxlFlow>>; 2],
+    listen_peak: [Vec<f32>; 2],
     /// The summing outputs that the rack made on demand (SUB 1 … 8, AUXILIARY 1 … 8).
     summing_outputs: [Option<Arc<MxlFlow>>; SUMMING_OUTPUTS],
     /// The insert sends of each strip (EQUALISER, COMPRESSOR, INSERT), then of each sub-group (at STRIPS + the group index).
@@ -530,7 +553,7 @@ impl Rack {
     ///
     /// Why: `rack` starts with it, and the tests of the reply build their own rack with it.
     fn new() -> Rack {
-        Rack { auxiliary_masters: [AUXILIARY_MASTER_START; AUXILIARIES], group_control_amplifiers: [GROUP_CONTROL_AMPLIFIER_START; GROUP_CONTROL_AMPLIFIERS], auxiliary_gains: [1.0; AUXILIARIES], strips: (0..STRIPS).map(|_| Strip::new()).collect(), groups: (0..GROUPS).map(|_| Group::new()).collect(), bus_peak: Default::default(), outputs: Default::default(), summing_outputs: Default::default(), sends: (0..STRIPS + GROUPS).map(|_| Default::default()).collect(), error: String::new() }
+        Rack { auxiliary_masters: [AUXILIARY_MASTER_START; AUXILIARIES], group_control_amplifiers: [GROUP_CONTROL_AMPLIFIER_START; GROUP_CONTROL_AMPLIFIERS], auxiliary_gains: [1.0; AUXILIARIES], strips: (0..STRIPS).map(|_| Strip::new()).collect(), groups: (0..GROUPS).map(|_| Group::new()).collect(), bus_peak: Default::default(), outputs: Default::default(), listen_point: Default::default(), listen_outputs: Default::default(), listen_peak: Default::default(), summing_outputs: Default::default(), sends: (0..STRIPS + GROUPS).map(|_| Default::default()).collect(), error: String::new() }
     }
 }
 
@@ -571,7 +594,7 @@ fn reply(state: &Rack) -> types::Faders {
             types::FaderChannel {
                 channel: strip_index + 1, stereo: strip.stereo, flow: strip.flow.clone(), label: strip.label.clone(), sensitivity_decibels: strip.sensitivity_decibels, equaliser: strip.inserts[0], compressor: strip.inserts[1],
                 equaliser_module: insert_module(strip_index, 0), compressor_module: insert_module(strip_index, 1), insert: strip.point, insert_send: insert_send_flow(strip_index), insert_return: insert_return_flow(strip_index), insert_label: strip.insert_label.clone(),
-                level_decibels: strip.level_decibels, pan: strip.pan, push: strip.push, pull: strip.pull, on: strip.on, solo: strip.solo, master_1: strip.master_1, master_2: strip.master_2, subs: strip.subs.to_vec(), gca: strip.group_control_amplifier, auxiliary_sends: auxiliary_replies(&strip.auxiliary_sends), dbfs: levels,
+                level_decibels: strip.level_decibels, pan: strip.pan, push: strip.push, pull: strip.pull, on: strip.on, solo: strip.solo, before_fader_listen: strip.before_fader_listen, after_fader_listen: strip.after_fader_listen, master_1: strip.master_1, master_2: strip.master_2, subs: strip.subs.to_vec(), gca: strip.group_control_amplifier, auxiliary_sends: auxiliary_replies(&strip.auxiliary_sends), dbfs: levels,
             }
         })
         .collect();
@@ -579,6 +602,14 @@ fn reply(state: &Rack) -> types::Faders {
         let mut levels = peaks_in_decibels(&state.bus_peak[bus_index]);
         levels.resize(OUTPUTS[bus_index].2, -120.0);
         types::Bus { flow: OUTPUTS[bus_index].0.to_string(), dbfs: levels }
+    };
+    // A listen bus is in the reply only while its flow is there: the face lights no key for a bus that is not.
+    let listen_bus = |place: usize| {
+        state.listen_outputs[place].as_ref().map(|_| {
+            let mut levels = peaks_in_decibels(&state.listen_peak[place]);
+            levels.resize(LISTEN_OUTPUTS[place].2, -120.0);
+            types::Bus { flow: LISTEN_OUTPUTS[place].0.to_string(), dbfs: levels }
+        })
     };
     let summing_outputs = (0..SUMMING_OUTPUTS)
         .filter(|output_index| state.summing_outputs[*output_index].is_some())
@@ -604,11 +635,11 @@ fn reply(state: &Rack) -> types::Faders {
     let widths = auxiliary_widths(&state.groups);
     let auxiliary_masters = state.auxiliary_masters.iter().zip(&TALK).zip(widths).map(|((master, talk), channels)| types::AuxiliaryMaster { level_decibels: master.level_decibels, on: master.on, talk: talk.load(Ordering::Relaxed), channels }).collect();
     let group_control_amplifiers = state.group_control_amplifiers.iter().enumerate().map(|(amplifier_index, amplifier)| types::Gca { gca: amplifier_index + 1, level_decibels: amplifier.level_decibels, on: amplifier.on, strips: state.strips.iter().enumerate().filter(|(_, strip)| strip.group_control_amplifier == amplifier_index + 1).map(|(strip_index, _)| strip_index + 1).collect() }).collect();
-    types::Faders { channels, groups, auxiliary_masters, group_control_amplifiers, buses: types::Buses { master: bus(0), sub: bus(1), auxiliary: bus(2) }, summing_outputs, error: state.error.clone() }
+    types::Faders { channels, groups, auxiliary_masters, group_control_amplifiers, buses: types::Buses { master: bus(0), sub: bus(1), auxiliary: bus(2), before_fader_listen: listen_bus(listen::BEFORE_FADER), after_fader_listen: listen_bus(listen::AFTER_FADER) }, summing_outputs, error: state.error.clone(), listen_point: state.listen_point }
 }
 
 /// Gives the devices of the rack (GET /api/plugins): the 128 M470F channels, the eight M473 sub-groups, then the
-/// buses MASTER, SUB 1 … 8, AUXILIARY 1 … 8 (with its M479), then the eight M470G group control amplifiers.
+/// buses MASTER, PFL, AFL, SUB 1 … 8, AUXILIARY 1 … 8 (with its M479), then the eight M470G group control amplifiers.
 ///
 /// Why: the host lists each device of each plugin. It is fast: it only reads a copy of the rack.
 pub fn devices() -> Vec<wbs_plugin::Device> {
@@ -640,7 +671,7 @@ fn devices_of(state: &Rack) -> Vec<wbs_plugin::Device> {
             writes: sends(strip_index),
             reads,
             endpoints: endpoints_for(&id),
-            extra: json!({"level_db": strip.level_decibels, "pan": strip.pan, "solo": strip.solo, "m1": strip.master_1, "m2": strip.master_2, "subs": strip.subs, "filt": strip.inserts[0], "comp": strip.inserts[1], "ins": strip.point}),
+            extra: json!({"level_db": strip.level_decibels, "pan": strip.pan, "solo": strip.solo, "pfl": strip.before_fader_listen, "afl": strip.after_fader_listen, "m1": strip.master_1, "m2": strip.master_2, "subs": strip.subs, "filt": strip.inserts[0], "comp": strip.inserts[1], "ins": strip.point}),
             id,
         });
     }
@@ -675,6 +706,19 @@ fn devices_of(state: &Rack) -> Vec<wbs_plugin::Device> {
         extra: json!({"channels": OUTPUTS[0].2}),
         ..Default::default()
     });
+    for (place, (flow, label, channels)) in LISTEN_OUTPUTS.iter().enumerate() {
+        let id = if place == listen::BEFORE_FADER { "pfl" } else { "afl" };
+        listed.push(Device {
+            id: id.into(),
+            label: (*label).into(),
+            kind: "bus".into(),
+            on: state.listen_outputs[place].is_some(),
+            writes: vec![(*flow).into()],
+            endpoints: endpoints_for(id),
+            extra: json!({"channels": channels}),
+            ..Default::default()
+        });
+    }
     for output_index in 0..SUMMING_OUTPUTS {
         let (flow, label) = summing_output(output_index);
         let (bus, output_number) = if output_index < SUBS { (1, output_index + 1) } else { (2, output_index - SUBS + 1) };
@@ -731,7 +775,7 @@ fn devices_of(state: &Rack) -> Vec<wbs_plugin::Device> {
 ///
 /// Why: a strip or a sub-group must not take one of them (a loop). SUB n goes to M473 n directly, not over a flow.
 fn own_out(flow: &str) -> bool {
-    OUTPUTS.iter().any(|output| output.0 == flow)
+    OUTPUTS.iter().chain(&LISTEN_OUTPUTS).any(|output| output.0 == flow)
         || (0..SUMMING_OUTPUTS).any(|output_index| summing_output(output_index).0 == flow)
         || (0..STRIPS).any(|strip_index| (0..INSERT_SLOTS).any(|slot| Slot::Strip(strip_index).send(slot) == flow))
         || (0..GROUPS).any(|group_index| (0..INSERT_SLOTS).any(|slot| Slot::Group(group_index).send(slot) == flow))
@@ -864,7 +908,7 @@ fn post_strip(body: ChannelSet) {
             *target = value;
         }
     }
-    for (value, target) in [(body.on, &mut strip.on), (body.solo, &mut strip.solo), (body.master_1, &mut strip.master_1), (body.master_2, &mut strip.master_2)] {
+    for (value, target) in [(body.on, &mut strip.on), (body.solo, &mut strip.solo), (body.before_fader_listen, &mut strip.before_fader_listen), (body.after_fader_listen, &mut strip.after_fader_listen), (body.master_1, &mut strip.master_1), (body.master_2, &mut strip.master_2)] {
         if let Some(value) = value {
             *target = value;
         }
@@ -897,6 +941,7 @@ fn post_strip(body: ChannelSet) {
 /// is read into its typed form first (body.rs), so the schema of the face holds every key that is read.
 pub fn post(body: &Map<String, Value>) -> Result<Value, String> {
     match body::parse(body)? {
+        FadersPost::ListenPoint(setting) => lock(rack()).listen_point = setting.listen_point,
         FadersPost::Group(setting) => post_group(setting),
         FadersPost::GroupAuxiliary(setting) => apply_auxiliary_send(&mut lock(rack()).groups[setting.group - 1].auxiliary_sends[setting.auxiliary - 1], body::SendKeys { level_decibels: setting.level_decibels, before_fader: setting.before_fader, on: setting.on, pan: setting.pan, follow: setting.follow, rear: setting.rear }),
         FadersPost::AuxiliaryMaster(setting) => {
@@ -959,7 +1004,7 @@ mod tests {
     use super::*;
     use crate::store::{load_groups, load_into};
 
-    /// Checks that the devices list has the 128 channels, the 8 sub-groups, then MASTER, SUB 1 … 8, AUXILIARY 1 … 8 and the 8 group control amplifiers.
+    /// Checks that the devices list has the 128 channels, the 8 sub-groups, then MASTER, PFL, AFL, SUB 1 … 8, AUXILIARY 1 … 8 and the 8 group control amplifiers.
     #[test]
     fn devices_channels_groups_buses() {
         let listed = devices();
@@ -967,6 +1012,7 @@ mod tests {
         let mut want: Vec<String> = (1..=STRIPS).map(|number| format!("ch{number}")).collect();
         want.extend((1..=GROUPS).map(|number| format!("sg{number}")));
         want.push("master".into());
+        want.extend(["pfl".into(), "afl".into()]);
         want.extend((1..=SUBS).map(|number| format!("sub{number}")));
         want.extend((1..=AUXILIARIES).map(|number| format!("aux{number}")));
         want.extend((1..=GROUP_CONTROL_AMPLIFIERS).map(|number| format!("gca{number}")));

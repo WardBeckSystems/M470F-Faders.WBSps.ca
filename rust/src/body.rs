@@ -13,7 +13,7 @@
 //!
 //! The names of the structs are the names of the TypeScript types.
 
-use crate::{own_out, AUXILIARY_RANGE, FADER_RANGE, GROUP_CONTROL_AMPLIFIERS, GROUPS, INSERTS, SENSITIVITY_RANGE, STRIPS, SUBS};
+use crate::{own_out, ListenPoint, AUXILIARY_RANGE, FADER_RANGE, GROUP_CONTROL_AMPLIFIERS, GROUPS, INSERTS, SENSITIVITY_RANGE, STRIPS, SUBS};
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -27,6 +27,14 @@ pub enum SubsSet {
     All(Vec<bool>),
     /// SUB n only: {"n": Boolean}, n 1 … 8.
     Some(BTreeMap<String, bool>),
+}
+
+/// The choice of the place that PFL (pre-fader listen) takes: `pfl_point`. Why: the monitor module's circuit board sends it.
+#[derive(Serialize, JsonSchema, Debug, PartialEq, Clone, Default)]
+pub struct ListenPointSet {
+    /// Where PFL takes each strip.
+    #[serde(rename = "pfl_point")]
+    pub listen_point: ListenPoint,
 }
 
 /// A change to one M470F strip: `ch` and the keys that change. Why: the M470F keys, knobs and fader send it.
@@ -77,6 +85,14 @@ pub struct ChannelSet {
     /// SOLO in place.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub solo: Option<bool>,
+    /// PFL (pre-fader listen).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(rename = "pfl")]
+    pub before_fader_listen: Option<bool>,
+    /// AFL (after-fader listen).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(rename = "afl")]
+    pub after_fader_listen: Option<bool>,
     /// The assign to MASTER 1 (left).
     #[serde(skip_serializing_if = "Option::is_none")]
     #[serde(rename = "m1")]
@@ -233,6 +249,7 @@ pub enum FadersPost {
     #[serde(rename = "AuxMaster")]
     AuxiliaryMaster(AuxiliaryMasterSet),
     Gca(GcaSet),
+    ListenPoint(ListenPointSet),
 }
 
 /// Reads the number `k` from a POST body and clamps it to `r`. Gives None when the key is not there.
@@ -290,6 +307,10 @@ fn auxiliary_send_keys(body: &Map<String, Value>) -> Result<SendKeys, String> {
 ///
 /// Why: `post` applies the typed form only, so each key that it reads is a key of the schema (see the module document).
 pub fn parse(body: &Map<String, Value>) -> Result<FadersPost, String> {
+    if let Some(value) = body.get("pfl_point") {
+        let listen_point = value.as_str().and_then(ListenPoint::from_name).ok_or("pfl_point must be input, pre_eq, post_eq or pre_fader")?;
+        return Ok(FadersPost::ListenPoint(ListenPointSet { listen_point }));
+    }
     if body.contains_key("group") {
         let group = index(body, "group", GROUPS, "group must be 1 … 8")?;
         let flow = flow(body, &format!("sub-group {group}"), "own master or aux")?;
@@ -354,6 +375,8 @@ pub fn parse(body: &Map<String, Value>) -> Result<FadersPost, String> {
         insert: switch(body, "ins"),
         on: switch(body, "on"),
         solo: switch(body, "solo"),
+        before_fader_listen: switch(body, "pfl"),
+        after_fader_listen: switch(body, "afl"),
         master_1: switch(body, "m1"),
         master_2: switch(body, "m2"),
         subs,

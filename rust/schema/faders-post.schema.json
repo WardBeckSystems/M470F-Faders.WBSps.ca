@@ -20,6 +20,9 @@
     },
     {
       "$ref": "#/definitions/GcaSet"
+    },
+    {
+      "$ref": "#/definitions/ListenPointSet"
     }
   ],
   "definitions": {
@@ -87,6 +90,14 @@
         },
         "solo": {
           "description": "SOLO in place.",
+          "type": "boolean"
+        },
+        "pfl": {
+          "description": "PFL (pre-fader listen).",
+          "type": "boolean"
+        },
+        "afl": {
+          "description": "AFL (after-fader listen).",
           "type": "boolean"
         },
         "m1": {
@@ -320,6 +331,56 @@
           "type": "boolean"
         }
       }
+    },
+    "ListenPointSet": {
+      "description": "The choice of the place that PFL (pre-fader listen) takes: `pfl_point`. Why: the monitor module's circuit board sends it.",
+      "type": "object",
+      "required": [
+        "pfl_point"
+      ],
+      "properties": {
+        "pfl_point": {
+          "description": "Where PFL takes each strip.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ListenPoint"
+            }
+          ]
+        }
+      }
+    },
+    "ListenPoint": {
+      "description": "The place of the strip that PFL takes, one choice for the console. In the order of the signal.",
+      "oneOf": [
+        {
+          "description": "Directly after the input and its SENSITIVITY trim.",
+          "type": "string",
+          "enum": [
+            "input"
+          ]
+        },
+        {
+          "description": "After the PRE EQ insert and its dynamics, before the EQ.",
+          "type": "string",
+          "enum": [
+            "pre_eq"
+          ]
+        },
+        {
+          "description": "After the EQ and width, before the POST EQ insert and its dynamics.",
+          "type": "string",
+          "enum": [
+            "post_eq"
+          ]
+        },
+        {
+          "description": "After the POST EQ insert and its dynamics, before the fader.",
+          "type": "string",
+          "enum": [
+            "pre_fader"
+          ]
+        }
+      ]
     }
   }
 }

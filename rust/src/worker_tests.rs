@@ -4,7 +4,7 @@
 use super::{block_frames, ramp_rows, run_inserts, Input, Worker, COEFFICIENT_COUNT, INSERT_SLOTS, RATE, RUNNING_CLOCKS};
 use crate::clerk::{keep_name, FadersClerk, PLACES};
 use crate::own_process::alone;
-use crate::{rack, sensitivity_to_gain, REVISION};
+use crate::{rack, sensitivity_to_gain, ListenPoint, REVISION};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -100,6 +100,135 @@ fn a_pass_writes_every_sample_of_a_strip_onto_the_masters() {
         }
     }
     lock(rack()).strips[0] = crate::Strip::new();
+}
+
+/// The PFL (pre-fader listen) and AFL (after-fader listen) flows carry the strip from their own place, sample by sample,
+/// and a listen key changes nothing on the masters.
+#[test]
+fn a_pass_writes_the_listen_flows_from_before_and_after_the_fader() {
+    if alone(module_path!(), "a_pass_writes_the_listen_flows_from_before_and_after_the_fader", &[]) {
+        return;
+    }
+    const FRAMES: usize = 480;
+    let _alone = rack_in_use();
+    *lock(rack()) = crate::Rack::new();
+    let source = source_flow("wbs-faders-test-source", 1);
+    lock(rack()).strips[0].flow = source.flow_id.clone();
+    // Channel 2 is in SOLO in place: it mutes channel 1 on the masters, not on a listen bus.
+    lock(rack()).strips[1].solo = true;
+    REVISION.fetch_add(1, Ordering::Release);
+    let mut worker = Worker::new(RUNNING_CLOCKS, Opener::new(PLACES));
+    for transmitter in worker.transmitters.iter().chain(&worker.listen_transmitters) {
+        transmitter.birth();
+        transmitter.set_clock_locked(false);
+    }
+    worker.pass();
+    worker.opener.desk().look(Instant::now(), &mut FadersClerk);
+    worker.pass();
+    let samples = ramp_signal(FRAMES, 0.5);
+    let (left_gain, right_gain) = crate::pan_law(-0.5);
+    let fader = crate::fader_gain(-6.0);
+    // (PFL, AFL, CHANNEL ON, SOLO of channel 1) and what each listen bus then has, per side.
+    let cases = [
+        (true, true, true, false, [1.0, 1.0], [left_gain * fader, right_gain * fader], Some("wbs-faders-pfl")),
+        (false, true, true, false, [0.0, 0.0], [left_gain * fader, right_gain * fader], Some("wbs-faders-afl")),
+        (true, false, false, false, [1.0, 1.0], [0.0, 0.0], Some("wbs-faders-pfl")),
+        (false, false, true, true, [0.0, 0.0], [0.0, 0.0], None),
+    ];
+    for (before, after, on, solo, before_gains, after_gains, heard) in cases {
+        {
+            let mut state = lock(rack());
+            let strip = &mut state.strips[0];
+            (strip.before_fader_listen, strip.after_fader_listen, strip.on, strip.solo) = (before, after, on, solo);
+            (strip.level_decibels, strip.pan) = (-6.0, -0.5);
+            // Settled gains, so that each sample has the gain of its bus.
+            strip.listen_gains = crate::listen::listen_gains(strip, 1.0);
+            strip.coefficients = strip.coefficients_with(true);
+        }
+        worker.lead.reset(Instant::now());
+        worker.clock = wbs_mxl::ClockedWriter::default();
+        worker.inputs[0].reader.as_mut().expect("the input is open").keep(0);
+        source.write_planar(std::slice::from_ref(&samples));
+        std::thread::sleep(Duration::from_millis(30));
+        worker.pass();
+        let read = |flow: &MxlFlow| {
+            let length = flow.buffer_length;
+            flow.read_planar((flow.write_head() + length - FRAMES) % length, FRAMES)
+        };
+        let [before_bus, after_bus] = [read(&worker.listen_transmitters[0]), read(&worker.listen_transmitters[1])];
+        let master = read(&worker.transmitters[0]);
+        for side in 0..2 {
+            let master_gain = if solo { [left_gain, right_gain][side] * fader } else { 0.0 };
+            for (frame_index, sample) in samples.iter().enumerate() {
+                let input = f64::from(*sample as f32);
+                for (bus, gain, name) in [(&before_bus, before_gains[side], "PFL"), (&after_bus, after_gains[side], "AFL"), (&master, master_gain, "MASTER")] {
+                    assert!((f64::from(bus[side][frame_index]) - input * gain).abs() < 1e-6, "{name} side {side} frame {frame_index}: {} not {}", bus[side][frame_index], input * gain);
+                }
+            }
+        }
+        assert_eq!(crate::listening_flow(), heard);
+    }
+    *lock(rack()) = crate::Rack::new();
+}
+
+/// Each PFL (pre-fader listen) place takes the strip from its own place, sample by sample: the EQUALISER, the COMPRESSOR
+/// and the INSERT point each give back a level of their own, and AFL (after-fader listen) always has the last one.
+#[test]
+fn each_listen_place_takes_the_strip_from_its_own_place() {
+    if alone(module_path!(), "each_listen_place_takes_the_strip_from_its_own_place", &[]) {
+        return;
+    }
+    const FRAMES: usize = 480;
+    let _alone = rack_in_use();
+    *lock(rack()) = crate::Rack::new();
+    let source = source_flow("wbs-faders-test-source", 1);
+    lock(rack()).strips[0].flow = source.flow_id.clone();
+    REVISION.fetch_add(1, Ordering::Release);
+    let mut worker = Worker::new(RUNNING_CLOCKS, Opener::new(PLACES));
+    for transmitter in worker.transmitters.iter().chain(&worker.listen_transmitters) {
+        transmitter.birth();
+        transmitter.set_clock_locked(false);
+    }
+    worker.pass();
+    worker.opener.desk().look(Instant::now(), &mut FadersClerk);
+    worker.pass();
+    let sends: [Arc<MxlFlow>; 3] = std::array::from_fn(|slot| source_flow(&format!("wbs-faders-test-send-{slot}"), 1));
+    let returns: [Arc<MxlFlow>; 3] = std::array::from_fn(|slot| source_flow(&format!("wbs-faders-test-return-{slot}"), 1));
+    for slot in 0..INSERT_SLOTS {
+        lock(rack()).sends[0][slot] = Some(sends[slot].clone());
+        worker.returns[slot].reader = opened(&returns[slot]);
+    }
+    let input = 0.5;
+    let levels = [0.125, 0.25, 0.0625];
+    let cases = [(ListenPoint::Input, input), (ListenPoint::BeforeEqualiser, input), (ListenPoint::AfterEqualiser, levels[0]), (ListenPoint::BeforeFader, levels[2])];
+    for (point, heard_before) in cases {
+        {
+            let mut state = lock(rack());
+            state.listen_point = point;
+            let strip = &mut state.strips[0];
+            (strip.inserts, strip.point) = ([true, true], true);
+            (strip.before_fader_listen, strip.after_fader_listen) = (true, true);
+            strip.listen_gains = crate::listen::listen_gains(strip, 1.0);
+        }
+        worker.lead.reset(Instant::now());
+        worker.clock = wbs_mxl::ClockedWriter::default();
+        worker.inputs[0].reader.as_mut().expect("the input is open").keep(0);
+        for (slot, flow) in returns.iter().enumerate() {
+            worker.returns[slot].reader.as_mut().expect("the return is open").keep(0);
+            flow.write_planar(&[vec![levels[slot]; FRAMES]]);
+        }
+        source.write_planar(&[vec![input; FRAMES]]);
+        std::thread::sleep(Duration::from_millis(30));
+        worker.pass();
+        let last = |flow: &MxlFlow| {
+            let length = flow.buffer_length;
+            f64::from(flow.read_planar((flow.write_head() + length - 1) % length, 1)[0][0])
+        };
+        assert!((last(&worker.listen_transmitters[0]) - heard_before).abs() < 1e-6, "PFL at {}: {} not {heard_before}", point.name(), last(&worker.listen_transmitters[0]));
+        let (left, _right) = crate::pan_law(0.0);
+        assert!((last(&worker.listen_transmitters[1]) - levels[2] * left).abs() < 1e-6, "AFL with PFL at {}", point.name());
+    }
+    *lock(rack()) = crate::Rack::new();
 }
 
 /// A coefficient goes the same part of the way in each frame, and the next block goes on from where this one ended.

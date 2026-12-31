@@ -1,6 +1,6 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
 //! The worker thread of the rack: it reads a block from each input and each insert return, mixes the strips and the
-//! sub-groups, and writes the three transmitters and the summing outputs.
+//! sub-groups, and writes the three transmitters, the two listen transmitters and the summing outputs.
 //!
 //! The thread opens no file and allocates nothing once it runs: the opener thread (wbs_rackio opener.rs, clerk.rs) opens
 //! and closes the inputs and makes the summing outputs, and each buffer stays from pass to pass
@@ -12,6 +12,7 @@
 use crate::auxiliary::{add_send, as_surround, mono_fold, send_matrix, SendMatrix, WIDEST};
 use crate::clerk::{summing_outputs_are_right, FadersClerk, FIRST_RETURN, FIRST_TALK, INPUTS, PLACES, RETURNS, TALKS};
 use crate::inserts::Slot;
+use crate::listen::{add_listen, listen_gains, note_listening, LISTEN_OUTPUTS};
 use crate::mix::fold_frame;
 use crate::{apply, auxiliary_widths, rack, sensitivity_to_gain, AuxiliarySend, Rack, AUXILIARIES, COEFFICIENT_COUNT, FIRST_AUXILIARY_COEFFICIENT, INSERT_SLOTS, OUTPUTS, RAMP_SECONDS, RATE, REVISION, STRIPS, SUBS, TALK};
 use std::sync::atomic::Ordering;
@@ -111,18 +112,26 @@ impl Input {
 /// Makes the three transmitters once, and gives them. Why: the router and the receivers need them before audio comes.
 fn ensure_outputs() -> [Arc<MxlFlow>; 3] {
     let mut state = lock(rack());
-    std::array::from_fn(|output_index| {
-        if let Some(flow) = &state.outputs[output_index] {
-            return flow.clone();
-        }
-        let (id, label, channels) = OUTPUTS[output_index];
-        let media_engine = engine();
-        let flow = Arc::new(MxlFlow::new(&media_engine.shared_memory_base_folder(), &media_engine.domain_id(), id, label, RATE, channels, RATE as usize * RING_SECONDS, 256, "rack"));
-        wbs_mxl::register_flow(flow.clone());
-        wbs_log::information("faders", &format!("writing {id} ({channels} ch)"));
-        state.outputs[output_index] = Some(flow.clone());
-        flow
-    })
+    std::array::from_fn(|output_index| transmitter(&mut state.outputs[output_index], OUTPUTS[output_index]))
+}
+
+/// Makes the PFL (pre-fader listen) and AFL (after-fader listen) transmitters once, and gives them.
+fn ensure_listen_outputs() -> [Arc<MxlFlow>; 2] {
+    let mut state = lock(rack());
+    std::array::from_fn(|place| transmitter(&mut state.listen_outputs[place], LISTEN_OUTPUTS[place]))
+}
+
+/// Gives the transmitter in `held`, or makes it: flow id, label, channels.
+fn transmitter(held: &mut Option<Arc<MxlFlow>>, (id, label, channels): (&str, &str, usize)) -> Arc<MxlFlow> {
+    if let Some(flow) = held {
+        return flow.clone();
+    }
+    let media_engine = engine();
+    let flow = Arc::new(MxlFlow::new(&media_engine.shared_memory_base_folder(), &media_engine.domain_id(), id, label, RATE, channels, RATE as usize * RING_SECONDS, 256, "rack"));
+    wbs_mxl::register_flow(flow.clone());
+    wbs_log::information("faders", &format!("writing {id} ({channels} ch)"));
+    *held = Some(flow.clone());
+    flow
 }
 
 /// Gives the frames to mix in this block: what the clock input gives (wbs_rackio lead.rs), but no more than keeps
@@ -161,6 +170,8 @@ struct Workspace {
     signal: Buffers<f64>,
     /// A sub-group wider than stereo as 5.1.
     surround: Buffers<f64>,
+    /// The strip at the PFL (pre-fader listen) place, when that is before its last insert.
+    before: Buffers<f64>,
     /// The send gain of each frame.
     levels: Vec<f64>,
     /// One silent channel of the block.
@@ -218,6 +229,9 @@ struct Worker {
     /// The buses of the block. The summing outputs of the auxiliaries are written from `auxiliaries`.
     buses: Buses,
     auxiliaries: Vec<AuxiliaryBus>,
+    /// The PFL (pre-fader listen) and AFL (after-fader listen) transmitters and their buses of the block.
+    listen_transmitters: [Arc<MxlFlow>; 2],
+    listen_buses: [Vec<Vec<f64>>; 2],
     workspace: Workspace,
     /// Talk into the auxiliary buses from the matrix of the INTERCOM (user, 2026-12-09: "I would like to be able to talk to
     /// the auxiliary busses from the matrix"). The auxiliary 1 … 4 crosspoints of COMS, wbs-coms-aux<n>, are added into each auxiliary
@@ -248,9 +262,11 @@ impl Worker {
             clock: wbs_mxl::ClockedWriter::default(),
             step: 1.0 - (-1.0 / (RAMP_SECONDS * RATE as f64)).exp(),
             transmitters: ensure_outputs(),
+            listen_transmitters: ensure_listen_outputs(),
+            listen_buses: std::array::from_fn(|place| (0..LISTEN_OUTPUTS[place].2).map(|_| samples()).collect()),
             buses: std::array::from_fn(|bus_index| (0..OUTPUTS[bus_index].2).map(|_| samples()).collect()),
             auxiliaries: (0..AUXILIARIES).map(|_| AuxiliaryBus { buffers: Buffers::new(WIDEST), width: 2 }).collect(),
-            workspace: Workspace { rows: Vec::with_capacity(MAXIMUM_BLOCK), signal: Buffers::new(2), surround: Buffers::new(WIDEST), levels: samples(), silence: Buffers::new(1) },
+            workspace: Workspace { rows: Vec::with_capacity(MAXIMUM_BLOCK), signal: Buffers::new(2), surround: Buffers::new(WIDEST), before: Buffers::new(2), levels: samples(), silence: Buffers::new(1) },
             talk: inputs(TALKS),
             pace: Pace::new(now, Duration::from_millis(2), MIXER_REST),
         }
@@ -360,7 +376,8 @@ impl Worker {
     /// masters, and the meters of the buses.
     fn mix(&mut self, block: Block) {
         let mut state = lock(rack());
-        for channel in self.buses.iter_mut().flatten() {
+        note_listening(&state.strips);
+        for channel in self.buses.iter_mut().flatten().chain(self.listen_buses.iter_mut().flatten()) {
             channel.clear();
             channel.resize(block.frame_count, 0.0);
         }
@@ -379,15 +396,19 @@ impl Worker {
         for (bus, held) in self.buses.iter().zip(&mut state.bus_peak) {
             held_peaks(held, bus, 1.0);
         }
+        for (bus, held) in self.listen_buses.iter().zip(&mut state.listen_peak) {
+            held_peaks(held, bus, 1.0);
+        }
     }
 
     /// The strips: the gains ramped, SENSITIVITY, the inserts, the meter, and onto the buses.
     fn mix_strips(&mut self, state: &mut Rack, block: Block) {
         let frame_count = block.frame_count;
         let any_solo = state.strips.iter().any(|strip| strip.solo);
+        let listen_point = state.listen_point;
         let Rack { strips, sends, group_control_amplifiers: gcas, .. } = state;
         let now = (self.clocks.now)();
-        let Worker { inputs, returns, buses, auxiliaries, workspace, step, .. } = self;
+        let Worker { inputs, returns, buses, auxiliaries, listen_buses, workspace, step, .. } = self;
         for (strip_index, input) in inputs.iter().take(STRIPS).enumerate() {
             let (strip, input) = (&mut strips[strip_index], input.block_or(workspace.silence.first(1)));
             let amplifier_gain = crate::group_control_amplifier_gain(gcas, strip);
@@ -395,6 +416,7 @@ impl Worker {
             if input.is_empty() {
                 // No flow is assigned (or no audio comes): no DSP (Digital Signal Processing). The gains go to their targets for the next audio.
                 strip.coefficients = targets;
+                strip.listen_gains = listen_gains(strip, amplifier_gain);
                 strip.peak.clear();
                 continue;
             }
@@ -412,10 +434,17 @@ impl Worker {
             }
             let switched = [strip.inserts[0], strip.inserts[1], strip.point];
             let returns = &mut returns[strip_index * INSERT_SLOTS..][..INSERT_SLOTS];
-            run_inserts(switched, &sends[strip_index], returns, block.place, now, signal);
+            // The inserts before the PFL place, the copy that PFL takes, then the others.
+            let first_after = listen_point.inserts_before();
+            run_inserts(std::array::from_fn(|slot| switched[slot] && slot < first_after), &sends[strip_index], returns, block.place, now, signal);
+            let before = workspace.before.silent(width, frame_count);
+            before.iter_mut().zip(signal.iter()).for_each(|(copy, channel)| copy.copy_from_slice(channel));
+            run_inserts(std::array::from_fn(|slot| switched[slot] && slot >= first_after), &sends[strip_index], returns, block.place, now, signal);
             let post_gain = strip.post() * amplifier_gain;
             held_peaks(&mut strip.peak, signal, post_gain);
             apply(&signal[0], &signal[width - 1], &workspace.rows, buses);
+            let listen_targets = listen_gains(strip, amplifier_gain);
+            add_listen([&before[0], &before[width - 1]], [&signal[0], &signal[width - 1]], &mut strip.listen_gains, &listen_targets, *step, listen_buses);
             send_to_auxiliaries(signal, &strip.auxiliary_sends, &mut strip.auxiliary_places, strip.pan, &workspace.rows, &mut workspace.levels, auxiliaries);
         }
     }
@@ -428,7 +457,7 @@ impl Worker {
         let Rack { groups, sends, .. } = state;
         let now = (self.clocks.now)();
         let Worker { inputs, returns, buses, auxiliaries, workspace, step, .. } = self;
-        let Workspace { rows, signal, surround, levels, silence } = workspace;
+        let Workspace { rows, signal, surround, levels, silence, .. } = workspace;
         for (group_index, (group, input)) in groups.iter_mut().zip(&inputs[STRIPS..]).enumerate() {
             let input = input.block_or(silence.first(1));
             let targets = group.coefficients();
@@ -497,7 +526,7 @@ impl Worker {
     /// Writes the three transmitters, then each SUB and auxiliary on its own summing output, while a signal is routed
     /// to it.
     fn write_outputs(&self, place: u64) {
-        for (transmitter, bus) in self.transmitters.iter().zip(&self.buses) {
+        for (transmitter, bus) in self.transmitters.iter().chain(&self.listen_transmitters).zip(self.buses.iter().chain(&self.listen_buses)) {
             wbs_mxl::write_planar_at(transmitter, place, bus);
         }
         // Under the lock: the opener thread takes a flow out under it before it closes the flow (clerk.rs).

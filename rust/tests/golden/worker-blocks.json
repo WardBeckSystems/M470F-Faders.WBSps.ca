@@ -283,6 +283,20 @@
           -120.0,
           -24.1
         ]
+      },
+      "pfl": {
+        "flow": "wbs-faders-pfl",
+        "dbfs": [
+          -120.0,
+          -120.0
+        ]
+      },
+      "afl": {
+        "flow": "wbs-faders-afl",
+        "dbfs": [
+          -120.0,
+          -120.0
+        ]
       }
     },
     "error": "CH 2 EQ: M462B.12 not running (dry); CH 2 COMPRESSOR: M466.2 not running (dry); CH 49 EQ: M462B.149 not running (dry); SUB-GROUP 1 EQ: M462B.31 not running (dry); SUB-GROUP 2 EQ: M462B.32 not running (dry); SUB-GROUP 2 COMPRESSOR: M466.32 not running (dry); SUB-GROUP 3 EQ: M462B.33 not running (dry); SUB-GROUP 3 COMPRESSOR: M466.33 not running (dry); SUB-GROUP 4 EQ: M462B.34 not running (dry); SUB-GROUP 4 COMPRESSOR: M466.34 not running (dry); SUB-GROUP 5 EQ: M462B.35 not running (dry); SUB-GROUP 5 COMPRESSOR: M466.35 not running (dry); SUB-GROUP 6 EQ: M462B.36 not running (dry); SUB-GROUP 6 COMPRESSOR: M466.36 not running (dry); SUB-GROUP 7 EQ: M462B.37 not running (dry); SUB-GROUP 7 COMPRESSOR: M466.37 not running (dry); SUB-GROUP 8 EQ: M462B.38 not running (dry); SUB-GROUP 8 COMPRESSOR: M466.38 not running (dry)"
@@ -555,6 +569,20 @@
           -120.0,
           -120.0,
           -24.1
+        ]
+      },
+      "pfl": {
+        "flow": "wbs-faders-pfl",
+        "dbfs": [
+          -120.0,
+          -120.0
+        ]
+      },
+      "afl": {
+        "flow": "wbs-faders-afl",
+        "dbfs": [
+          -120.0,
+          -120.0
         ]
       }
     },
@@ -829,6 +857,20 @@
           -120.0,
           -24.1
         ]
+      },
+      "pfl": {
+        "flow": "wbs-faders-pfl",
+        "dbfs": [
+          -120.0,
+          -120.0
+        ]
+      },
+      "afl": {
+        "flow": "wbs-faders-afl",
+        "dbfs": [
+          -120.0,
+          -120.0
+        ]
       }
     },
     "error": "CH 2 EQ: M462B.12 not running (dry); CH 2 COMPRESSOR: M466.2 not running (dry); CH 3 EQ: M462B.13 not running (dry); CH 49 EQ: M462B.149 not running (dry); SUB-GROUP 1 EQ: M462B.31 not running (dry); SUB-GROUP 2 EQ: M462B.32 not running (dry); SUB-GROUP 2 COMPRESSOR: M466.32 not running (dry); SUB-GROUP 3 EQ: M462B.33 not running (dry); SUB-GROUP 3 COMPRESSOR: M466.33 not running (dry); SUB-GROUP 4 EQ: M462B.34 not running (dry); SUB-GROUP 4 COMPRESSOR: M466.34 not running (dry); SUB-GROUP 5 EQ: M462B.35 not running (dry); SUB-GROUP 5 COMPRESSOR: M466.35 not running (dry); SUB-GROUP 6 EQ: M462B.36 not running (dry); SUB-GROUP 6 COMPRESSOR: M466.36 not running (dry); SUB-GROUP 7 EQ: M462B.37 not running (dry); SUB-GROUP 7 COMPRESSOR: M466.37 not running (dry); SUB-GROUP 8 EQ: M462B.38 not running (dry); SUB-GROUP 8 COMPRESSOR: M466.38 not running (dry); CH 3: test-missing not found"
@@ -1093,6 +1135,20 @@
           -120.0,
           -120.0,
           -120.0,
+          -120.0,
+          -120.0
+        ]
+      },
+      "pfl": {
+        "flow": "wbs-faders-pfl",
+        "dbfs": [
+          -120.0,
+          -120.0
+        ]
+      },
+      "afl": {
+        "flow": "wbs-faders-afl",
+        "dbfs": [
           -120.0,
           -120.0
         ]

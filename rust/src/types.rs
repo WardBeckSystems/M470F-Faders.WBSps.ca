@@ -82,6 +82,12 @@ pub struct FaderChannel {
     pub on: bool,
     /// SOLO in place.
     pub solo: bool,
+    /// PFL (pre-fader listen): the strip is on the PFL bus.
+    #[serde(rename = "pfl")]
+    pub before_fader_listen: bool,
+    /// AFL (after-fader listen): the strip is on the AFL bus.
+    #[serde(rename = "afl")]
+    pub after_fader_listen: bool,
     /// The assign to MASTER 1 (left).
     #[serde(rename = "m1")]
     pub master_1: bool,
@@ -180,6 +186,12 @@ pub struct Buses {
     /// wbs-faders-aux, 4 channels.
     #[serde(rename = "aux")]
     pub auxiliary: Bus,
+    /// wbs-faders-pfl, 2 channels: PFL (pre-fader listen). Absent until its flow is there.
+    #[serde(rename = "pfl", skip_serializing_if = "Option::is_none")]
+    pub before_fader_listen: Option<Bus>,
+    /// wbs-faders-afl, 2 channels: AFL (after-fader listen). Absent until its flow is there.
+    #[serde(rename = "afl", skip_serializing_if = "Option::is_none")]
+    pub after_fader_listen: Option<Bus>,
 }
 
 /// The bus of a summing output. Why: the face tells SUB n from auxiliary n.
@@ -233,4 +245,7 @@ pub struct Faders {
     #[serde(rename = "outs")]
     pub summing_outputs: Vec<SumOut>,
     pub error: String,
+    /// Where PFL (pre-fader listen) takes each strip.
+    #[serde(rename = "pfl_point")]
+    pub listen_point: crate::ListenPoint,
 }
