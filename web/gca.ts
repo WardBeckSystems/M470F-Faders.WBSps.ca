@@ -13,7 +13,7 @@
  */
 
 import { patchRack } from '../../src/modules/rack-patch';
-import { PG_CAP, installPgDefs, pgCapAttr } from '../../src/modules/pg-fader';
+import { PG_CAP, installPgDefinitions, pgCapAttribute } from '../../src/modules/pg-fader';
 import { shownFrames } from '../../src/modules/visible-loop';
 import { maskingTape, tapeStore, editTape, tapeBusy } from '../../src/modules/masking-tape';
 import { onState } from '../../src/state/statebase';
@@ -42,11 +42,11 @@ export function m470gHtml(amplifierNumber: number): string {
       </div>
       <div class="gca-chs" title="The strips on this GCA (the GCA key of each M470F / M470R)">${strips}</div>
       <div class="mf-fm gca-fm">
-        <div class="pgf mf-pg"${pgCapAttr(gcaNames.col[String(amplifierNumber)])} style="--pos:${faderCapPosition(amplifier.level_db)}">${FADER_SCALE}<i class="pgf-slot" aria-hidden="true"></i>${PG_CAP}
+        <div class="pgf mf-pg"${pgCapAttribute(gcaNames.colours[String(amplifierNumber)])} style="--pos:${faderCapPosition(amplifier.level_db)}">${FADER_SCALE}<i class="pgf-slot" aria-hidden="true"></i>${PG_CAP}
           <input type="range" class="pgf-range" data-gca="lvl" data-detents="${faderCapPosition(0).toFixed(3)}" min="0" max="1" step="0.001" value="${faderCapPosition(amplifier.level_db).toFixed(3)}" aria-label="${escapeMarkup(`GCA ${amplifierNumber} level`)}" title="${escapeMarkup(`GCA ${amplifierNumber} ${faderMark(amplifier.level_db)} (bottom = off; Ctrl + click or double-click: −15, unity)`)}"${faders.online ? '' : ' disabled'}></div>
       </div>
     </div>
-    ${maskingTape(gcaNames, String(amplifierNumber), `GCA ${amplifierNumber}`, { cls: 'mf-name', attributes: ` data-gca-name="${amplifierNumber}"` })}
+    ${maskingTape(gcaNames, String(amplifierNumber), `GCA ${amplifierNumber}`, { className: 'mf-name', attributes: ` data-gca-name="${amplifierNumber}"` })}
     <div class="wbs-mod-does">GCA ${amplifierNumber}</div>
   </section>`;
 }
@@ -96,7 +96,7 @@ export class GcaView {
   }
 
   private render(): void {
-    installPgDefs();
+    installPgDefinitions();
     if (this.held || tapeBusy(this.element)) { this.owed = true; return; }
     this.owed = false;
     patchRack(this.element, `<div class="wbs-bay mf-bay sg-bay gca-bay">${Array.from({ length: GROUP_CONTROL_AMPLIFIERS }, (_, amplifierIndex) => m470gHtml(amplifierIndex + 1)).join('')}</div>`);

@@ -26,7 +26,7 @@
 
 import { stripBars, stripVu } from './strip-meter';
 import { ELMA_GAIN, PAN_LAW, PUSH_LAW, PICK_LAW, pushRot } from '../../src/modules/elma-knob';
-import { PG_CAP, pgCapAttr } from '../../src/modules/pg-fader';
+import { PG_CAP, pgCapAttribute } from '../../src/modules/pg-fader';
 import { flowOptions } from '../../src/modules/flow-options';
 import { faders, FADER_OFF, FADER_MAXIMUM, faderPosition, faderMark, AUXILIARY_OFF, AUXILIARY_MAXIMUM, type FaderCh, SUBS, SENSITIVITY_MINIMUM, SENSITIVITY_MAXIMUM } from './faders';
 import { decibelsText, key, winkKey, wink, winkRow } from './strip-keys';
@@ -271,7 +271,7 @@ export function faderModuleHtml(channelNumber: number, route: boolean): string {
   return `<section class="wbs-mod mf-mod${route ? ' mf-route' : ''}${faders.online ? '' : ' ir-idle'}${insertReturn.className}" data-mf-mod="${channelNumber}"${channelNumber > 1 && channelNumber % 8 === 1 ? ' data-rack-break="rack"' : ''} aria-label="${escapeMarkup(`${route ? `${routeModel} assignment` : 'M470F fader'} ${name}`)}">
     <!-- M470F the fader, M470R its routing page (user, 2026-12-06: "M470F … f Fader", "then the M470R") -->
     <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>${route ? routeModel : 'M470F'}</span></div>
-    ${route ? routePage(channel) : faderPage(channel).replace('class="pgf mf-pg"', `class="pgf mf-pg"${pgCapAttr(names.col[String(channelNumber)])}`)}
+    ${route ? routePage(channel) : faderPage(channel).replace('class="pgf mf-pg"', `class="pgf mf-pg"${pgCapAttribute(names.colours[String(channelNumber)])}`)}
     <!-- the channel's name, the user's to give (user, 2026-12-06: "yellow channel name here"; 2026-12-07: "this yellow
          should be a masking tape"; "two lines and a bit wider"): written, coloured or drawn on (src/modules/masking-tape.ts);
          no FLT / COMP keys above it (user, 2026-12-07: "get rid of filter and compresor") -->

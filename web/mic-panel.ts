@@ -18,7 +18,7 @@
  * name. Used by: index.ts, tape-stack.ts, src/modules/venue/editor.ts.
  */
 
-import { stepHtml, paintStep, stepScreenClick, type StepOpt } from '../../src/views/xtm/lib/dot-step';
+import { stepHtml, paintStep, stepScreenClick, type StepOption } from '../../src/views/xtm/lib/dot-step';
 import { boardChanged, type Extra } from '../../src/modules/board-parts';
 import { renderPatterns, BODIES, PATTERNS } from '../../src/modules/mic-drawings';
 import { escapeMarkup } from '../../src/core/escape-markup';
@@ -150,9 +150,9 @@ export function rowsOfEight(text: string): [string, string] {
   return [out[0] ?? '', out[1] ?? ''];
 }
 /** Gives the ring options of a list of names. */
-const asOptions = (names: string[], name = (text: string) => text): StepOpt[] => names.map((entry) => [entry, name(entry), undefined, rowsOfEight(name(entry))] as const);
+const asOptions = (names: string[], name = (text: string) => text): StepOption[] => names.map((entry) => [entry, name(entry), undefined, rowsOfEight(name(entry))] as const);
 /** Gives the options of ring `step` (maker, model, pattern) for channel n. */
-const ringsOf = (channelNumber: number, step: string): StepOpt[] => {
+const ringsOf = (channelNumber: number, step: string): StepOption[] => {
   const chosen = CHOSEN[channelNumber], microphone = microphoneOf(channelNumber);
   if (step === 'maker') return asOptions(makers());
   if (step === 'model') return asOptions(modelsOf(chosen?.maker ?? makers()[0] ?? '').map((model) => model.model));

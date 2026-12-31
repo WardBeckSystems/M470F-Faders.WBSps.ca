@@ -24,8 +24,8 @@ import { patchRack } from '../../src/modules/rack-patch';
 import { automationKeys, chooseAutomation, groupIdentifier } from './automation-keys';
 import { ELMA_KNOB, ELMA_GAIN } from '../../src/modules/elma-knob';
 import { StripMeters, stripBars, stripVu } from './strip-meter';
-import { PG_CAP, installPgDefs, pgCapAttr } from '../../src/modules/pg-fader';
-import { squareVuSvg, moveDial, SQVU_DEFS } from '../../src/modules/square-vu';
+import { PG_CAP, installPgDefinitions, pgCapAttribute } from '../../src/modules/pg-fader';
+import { squareVuSvg, moveDial, SQVU_DEFINITIONS } from '../../src/modules/square-vu';
 import { racks } from '../../src/audio/engine/racks';
 import { flowOptions } from '../../src/modules/flow-options';
 import { shownFrames, drawWhenShown } from '../../src/modules/visible-loop';
@@ -82,13 +82,13 @@ export function m473Html(groupNumber: number): string {
       ${pick(group)}
       <div class="mf-winks">${winkRow('M1', wink('data-mf-key="m1"', group.m1, 'MASTER 1 (left)', true), wink('data-mf-key="m2"', group.m2, 'MASTER 2 (right)', 'green'), 'M2')}</div>
       <div class="mf-fm sg-fm" data-strip-meter="${groupNumber}">
-        <div class="pgf mf-pg"${pgCapAttr(names.col[String(groupNumber)])} style="--pos:${faderCapPosition(group.level_db)}">${FADER_SCALE}<i class="pgf-slot" aria-hidden="true"></i>${PG_CAP}
+        <div class="pgf mf-pg"${pgCapAttribute(names.colours[String(groupNumber)])} style="--pos:${faderCapPosition(group.level_db)}">${FADER_SCALE}<i class="pgf-slot" aria-hidden="true"></i>${PG_CAP}
           <input type="range" class="pgf-range" data-mf="lvl" data-detents="${faderCapPosition(0).toFixed(3)}" min="0" max="1" step="0.001" value="${faderCapPosition(group.level_db).toFixed(3)}" aria-label="${escapeMarkup(`group ${groupNumber} level`)}" title="${escapeMarkup(`Level ${faderMark(group.level_db)} (bottom = off; Ctrl + click or double-click: −15, unity)`)}"${faders.online ? '' : ' disabled'}></div>
         ${meterOf(group, escapeMarkup(width))}
         ${automationKeys(groupIdentifier(groupNumber))}
       </div>
     </div>
-    ${maskingTape(names, String(groupNumber), group.label ? group.label.toUpperCase().slice(0, 12) : `GROUP ${groupNumber}`, { cls: 'mf-name', attributes: ` data-sg-name="${groupNumber}"` })}
+    ${maskingTape(names, String(groupNumber), group.label ? group.label.toUpperCase().slice(0, 12) : `GROUP ${groupNumber}`, { className: 'mf-name', attributes: ` data-sg-name="${groupNumber}"` })}
     <div class="wbs-mod-does">SUB GROUP</div>
     ${insertReturn.html}
   </section>`;
@@ -111,7 +111,7 @@ export function m479Html(top = 4): string {
       <div class="wr-pan mf-auxknob" style="--rot:${auxiliaryRotation(master.level_db)}deg">${auxiliarySilk(true)}${ELMA_GAIN}
         <input type="range" class="wr-mix-pan" data-mf="am${masterNumber}" min="${AUXILIARY_OFF}" max="${AUXILIARY_MAXIMUM}" step="0.5" value="${master.level_db}" aria-label="${escapeMarkup(`AUX ${masterNumber} master`)}" title="${escapeMarkup(`AUX ${masterNumber} ${dB(master.level_db, AUXILIARY_OFF)} (double-click: 0 dB)`)}"${faders.online ? '' : ' disabled'}></div>
       <span class="mf-lbl">AUX ${masterNumber}</span>
-      ${maskingTape(auxiliaryNames, String(masterNumber), '', { cls: 'mf-name sg-auxtape', attributes: ` data-am-name="${masterNumber}"` })}
+      ${maskingTape(auxiliaryNames, String(masterNumber), '', { className: 'mf-name sg-auxtape', attributes: ` data-am-name="${masterNumber}"` })}
     </div>`;
   }).join('');
   return `<section class="wbs-mod mf-mod sg-mod sg-m479${faders.online ? '' : ' ir-idle'}" data-mf-mod="m479${top > 4 ? '.2' : ''}" aria-label="M479 aux summing ${top - 3}-${top}">
@@ -220,8 +220,8 @@ export class SummingView {
 
   /** Draws the rack again, except while a control is held or a tape is edited. Why: a change of shape needs new modules. */
   private render(): void {
-    installPgDefs();
-    if (!document.getElementById('sqvu-defs')) document.body.insertAdjacentHTML('beforeend', SQVU_DEFS);
+    installPgDefinitions();
+    if (!document.getElementById('sqvu-defs')) document.body.insertAdjacentHTML('beforeend', SQVU_DEFINITIONS);
     if (this.held || tapeBusy(this.element)) { this.owed = true; return; }
     this.owed = false;
     // Sub-group 1 starts on the mix of the placement (once, in this browser).

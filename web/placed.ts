@@ -55,9 +55,9 @@ export function followTap(channel: FaderCh): void {
     const place = placedLive(channel.ch), last = atTap.get(channel.ch);
     if (!place || !last) return;
     place.setLevel(positionOf(channel.ch), last.level <= FADER_OFF ? -60 : last.level);
-    const [across, depth] = place.xy(positionOf(channel.ch)), [far, near] = place.depth;
-    place.setXY(positionOf(channel.ch), last.pan, last.push ? far + ((1 - last.push) * (near - far)) / 2 : depth);
-    if (last.pull) place.setZ?.(positionOf(channel.ch), -last.pull);
+    const [across, depth] = place.position(positionOf(channel.ch)), [far, near] = place.depth;
+    place.setPosition(positionOf(channel.ch), last.pan, last.push ? far + ((1 - last.push) * (near - far)) / 2 : depth);
+    if (last.pull) place.setHeight?.(positionOf(channel.ch), -last.pull);
   }, REST_MILLISECONDS));
 }
 
@@ -73,21 +73,21 @@ export function levelOf(channel: FaderCh): number {
 /** Gives PAN from position n of the placement (its x), else the PAN of the channel. Why: PAN follows the map. */
 export function panOf(channel: FaderCh): number {
   const placement = (movingAtTap(channel.ch) ? null : placedLive(channel.ch));
-  return placement ? Math.max(-1, Math.min(1, placement.xy(positionOf(channel.ch))[0])) : channel.pan;
+  return placement ? Math.max(-1, Math.min(1, placement.position(positionOf(channel.ch))[0])) : channel.pan;
 }
 /** Gives PICK from position n of the placement (its height, the 3D STAGE), else the PICK of the channel. */
 export function pullOf(channel: FaderCh): number {
   const placement = (movingAtTap(channel.ch) ? null : placedLive(channel.ch));
   // Past half way, the knob brings it down (user, 2026-12-09: "when past 50 % pull it should then start coming
   // downwards instead of upwards"). The knob is the height turned over: left of centre up, right of centre down.
-  return placement?.z ? -placement.z(positionOf(channel.ch)) : channel.pull ?? 0;
+  return placement?.height ? -placement.height(positionOf(channel.ch)) : channel.pull ?? 0;
 }
 
 /** Gives PUSH from position n of the placement (its depth, closer … away as −1 … +1), else the PUSH of the channel. */
 export function pushOf(channel: FaderCh): number {
   const placement = (movingAtTap(channel.ch) ? null : placedLive(channel.ch));
   if (!placement) return channel.push ?? 0;
-  const [far, near] = placement.depth, depthPosition = placement.xy(positionOf(channel.ch))[1];
+  const [far, near] = placement.depth, depthPosition = placement.position(positionOf(channel.ch))[1];
   return Math.max(-1, Math.min(1, 1 - (2 * (depthPosition - far)) / (near - far)));
 }
 /** Gives the depth on the placement for a PUSH (−1 closer … +1 away; user, 2026-12-09: "push away", "closer and

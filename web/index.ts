@@ -27,7 +27,7 @@ import { announce } from '../../src/app/announce';
 import { positionOf, faderModuleHtml, NO_TAP_WHY, setAuxiliaryPage, auxiliaryRotation, sensitivityRotation, names, levelOf, faderCapPosition, depthOf, panOf, pushOf, pullOf, placed, placedLive, followTap, movingAtTap, tapeStack, setTapeStack, stackSource, sendOfPosition, sendPosition, paintSendKnob } from './M470F';
 import { placement, placementLive, onPlacement, type PlaceLink } from '../../src/modules/venue/current';
 import { onState } from '../../src/state/statebase';
-import { installPgDefs } from '../../src/modules/pg-fader';
+import { installPgDefinitions } from '../../src/modules/pg-fader';
 import { editTape, tapeBusy } from '../../src/modules/masking-tape';
 import { microphoneExtra, loadMicrophones, anyMicrophone } from './mic-panel';
 import { boardSource, openBoardOf } from '../../src/modules/board-parts';
@@ -276,8 +276,8 @@ export class FadersView {
       faders.set({ ch: channelNumber, [keyName]: value });
       // Position n of the placement moves with them (x, its depth).
       const placement = placed(channelNumber);
-      if (placement) { const [across, depth] = placement.xy(positionOf(channelNumber)); placement.setXY(positionOf(channelNumber), keyName === 'pan' ? value : across, keyName === 'push' ? depthOf(value)! : depth); }
-    } else if (keyName === 'pull') { faders.set({ ch: channelNumber, pull: value }); placedLive(channelNumber)?.setZ?.(positionOf(channelNumber), -value); }
+      if (placement) { const [across, depth] = placement.position(positionOf(channelNumber)); placement.setPosition(positionOf(channelNumber), keyName === 'pan' ? value : across, keyName === 'push' ? depthOf(value)! : depth); }
+    } else if (keyName === 'pull') { faders.set({ ch: channelNumber, pull: value }); placedLive(channelNumber)?.setHeight?.(positionOf(channelNumber), -value); }
     else if (auxiliaryMatch) faders.set({ ch: channelNumber, aux: +auxiliaryMatch[1], ...sendOfPosition(+slider.value) });
     else if (keyName === 'sens') faders.set({ ch: channelNumber, sens_db: value });
   }
@@ -352,7 +352,7 @@ export class FadersView {
     }
   }
   private render(): void {
-    installPgDefs();
+    installPgDefinitions();
     if (anyMicrophone()) loadMicrophones(() => this.render()); // The microphone sketches of the scribble strips (once: loadMicrophones keeps it).
     if (this.held || tapeBusy(this.element)) { this.owed = true; return; }
     // (#66: FADER ROUTE behind FADERS was drawn again with it, at each change from the TAP while it opened.)
