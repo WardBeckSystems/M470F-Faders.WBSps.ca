@@ -1,0 +1,832 @@
+{
+  "modules": [
+    {
+      "model": "M470F",
+      "name": "Fader Module",
+      "purpose": "The M470F is one channel of the console: its source, its place in the stereo picture, its fader and its meter. Use it for the live mix. The console has 128 channels, and the bucket shows eight of them at a time.",
+      "works": "The Audio Tap mixes the sound on this computer. The source goes through the sensitivity, the equalizer, the compressor and the insert to the fader. From there it goes through CH ON and PAN to the masters, the sub groups and the aux sends. The M470R, the other face of the same strip, selects those buses. A new channel starts at 0 dB, in the centre, on, and assigned to both masters.",
+      "controls": [
+        {
+          "name": "Source screen",
+          "does": "Selects the flow of the channel. When the source goes away, the screen keeps its last name and shows GONE.",
+          "match": [
+            ".mf-pick",
+            "[data-mf-ch]"
+          ]
+        },
+        {
+          "name": "CH ON",
+          "does": "Turns the channel on or off. Off also stops the aux sends that are set to PRE. It starts on."
+        },
+        {
+          "name": "PAN",
+          "does": "Moves the sound from left to right. On a stereo source it is the balance, and it shows BAL. A double-click centres it.",
+          "match": [
+            "[data-mf=\"pan\"]"
+          ]
+        },
+        {
+          "name": "PUSH",
+          "does": "Moves the sound closer (F) or away (B). A double-click centres it.",
+          "match": [
+            "[data-mf=\"push\"]"
+          ]
+        },
+        {
+          "name": "PICK",
+          "does": "Sets the height of the sound, from the ceiling (C) to the floor (F). A double-click centres it.",
+          "match": [
+            "[data-mf=\"pull\"]"
+          ]
+        },
+        {
+          "name": "SOLO",
+          "does": "Leaves only the soloed channels in the masters and the sub groups. The aux sends do not change. The key is amber while it is on.",
+          "match": [
+            "[data-mf-key=\"solo\"]"
+          ]
+        },
+        {
+          "name": "OFF, READ, TOUCH, LATCH, WRITE",
+          "does": "Select what the automation does with this strip. OFF does not record or play. READ follows the take. TOUCH, the start mode, writes while you hold the fader. LATCH writes from the first move until the stop. WRITE replaces the take as it runs.",
+          "match": [
+            "[data-mf-automation=\"off\"], [data-mf-automation=\"read\"], [data-mf-automation=\"touch\"], [data-mf-automation=\"latch\"], [data-mf-automation=\"write\"]"
+          ]
+        },
+        {
+          "name": "SAFE",
+          "does": "Protects the strip: playback never moves it.",
+          "match": [
+            "[data-mf-automation=\"safe\"]"
+          ]
+        },
+        {
+          "name": "TRIM",
+          "does": "Makes the mode keys write and play a trim offset in place of the move itself.",
+          "match": [
+            "[data-mf-automation=\"trim\"]"
+          ]
+        },
+        {
+          "name": "ALL",
+          "does": "Selects the kind of control that the mode keys set. Each push goes to the next kind: ALL, FADER, CUT, SEND, S.CUT, SOFT.",
+          "match": [
+            "[data-mf-automation=\"kind\"]"
+          ]
+        },
+        {
+          "name": "Fader",
+          "does": "Sets the level of the channel, from off at the bottom to 15 dB of gain at the top. Unity gain is at the −15 mark. A double-click or Control + click goes to unity.",
+          "match": [
+            "[data-mf=\"lvl\"]"
+          ]
+        },
+        {
+          "name": "Meter",
+          "does": "Shows the level of the channel: bars or, in the Ward-Beck.ca and McCurdy.ca looks, a VU meter where 0 VU is −18 dBFS.",
+          "match": [
+            ".wr-mix-meter",
+            ".strip-bars",
+            ".strip-vu"
+          ]
+        },
+        {
+          "name": "ROUTE",
+          "does": "Turns this strip to its routing face, the M470R. It does nothing while the bucket with the routing is also on the screen.",
+          "match": [
+            "[data-mf-key=\"page\"]"
+          ]
+        },
+        {
+          "name": "EQ",
+          "does": "Opens the equalizer of this channel.",
+          "match": [
+            "[data-mf-key=\"eq\"]"
+          ]
+        },
+        {
+          "name": "GCA",
+          "does": "Puts the strip on a GCA master. Each push goes to the next one, 1 to 8, and then to none. The key shows the number and lights.",
+          "match": [
+            "[data-mf-key=\"gca\"]"
+          ]
+        },
+        {
+          "name": "GCAS",
+          "does": "Opens the bucket of the eight GCA masters.",
+          "match": [
+            "[data-mf-key=\"gcas\"]"
+          ]
+        },
+        {
+          "name": "Tape",
+          "does": "Holds the name of the channel. Click it to write (16 characters at most), to colour it or to draw on it. A new source puts a new tape on top. A click on an old strip at its left goes back to that source.",
+          "match": [
+            ".mf-name"
+          ]
+        },
+        {
+          "name": "INSERT RETURN",
+          "where": "In the drawer under the bottom screw",
+          "does": "Selects the flow that comes back into the insert of the channel."
+        }
+      ],
+      "tasks": [
+        {
+          "title": "put a source on the air",
+          "steps": [
+            "Click the source screen and pick the flow of the source.",
+            "Pull the fader to the bottom.",
+            "Push CH ON until it lights.",
+            "Raise the fader until the meter shows the level that you want.",
+            "Turn PAN to put the sound left or right."
+          ],
+          "result": "The sound is in MASTER 1 and MASTER 2, and the meter moves with it."
+        },
+        {
+          "title": "find a channel that makes a noise",
+          "steps": [
+            "Use SOLO off the air: it changes the masters.",
+            "Push SOLO on the first channel and listen.",
+            "Push SOLO again and go to the next channel.",
+            "Push CH ON on the noisy channel to turn it off.",
+            "Make sure that no SOLO key is amber."
+          ],
+          "result": "Only the noisy channel is off, and the mix is complete again."
+        },
+        {
+          "title": "record the moves of a fader",
+          "steps": [
+            "Push TOUCH on the strip.",
+            "Start the automation take.",
+            "Hold the fader and make the move.",
+            "Let go of the fader: writing stops.",
+            "Push READ and play the take again."
+          ],
+          "result": "The fader follows the move that you made."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "The meter moves, but the channel is not in the mix.",
+          "cause": "Another channel is in SOLO, or no bus is selected.",
+          "remedy": "Set each SOLO key to off. Then push ROUTE and make sure that M1 and M2 are lit."
+        },
+        {
+          "sign": "The fader moves by itself.",
+          "cause": "The strip follows a take of the automation.",
+          "remedy": "Push OFF or SAFE on the strip."
+        },
+        {
+          "sign": "The fader is up, but the channel is quiet or silent.",
+          "cause": "The channel is on a GCA master that is down or off.",
+          "remedy": "Push GCAS and raise that master, or push GCA until no number shows."
+        },
+        {
+          "sign": "The source screen shows GONE.",
+          "cause": "The sender of the flow stopped.",
+          "remedy": "Start the sender again, or pick another flow."
+        }
+      ],
+      "notes": [
+        "The keys of the M470B at the side select which eight channels you see.",
+        "PUSH moves the sound in depth. It is not a push button."
+      ]
+    },
+    {
+      "model": "M460",
+      "name": "M460 Assignment Module",
+      "purpose": "This M460 routes one of the channels 57 to 128. It does the same job as the M470R of channels 1 to 56, but each aux send also has its own key. Use it to select the buses and the foldback of the channel.",
+      "works": "The strip is the routing face of the same channel that the M470F shows as a fader. The white keys send the sound to the masters and the sub groups. The amber keys turn the eight sends on and off, and the knobs set their levels. Sends 1 to 4 are the aux buses. Sends 5 to 8 have the name FB (foldback, the sound that performers hear). The Audio Tap makes the mix.",
+      "controls": [
+        {
+          "name": "M1 and M2",
+          "does": "Send the channel to MASTER 1 (left) and MASTER 2 (right). Both start on.",
+          "match": [
+            "[data-mf-key=\"m1\"], [data-mf-key=\"m2\"]"
+          ]
+        },
+        {
+          "name": "SUB 1 to SUB 8",
+          "does": "Send the channel to the sub groups. They work in pairs: an odd number takes the left share of PAN, an even number the right.",
+          "match": [
+            "[data-mf-key^=\"sub\"]"
+          ]
+        },
+        {
+          "name": "A1 to A4",
+          "does": "Turn aux sends 1 to 4 on or off. The level of the knob stays.",
+          "match": [
+            "[data-mf-key=\"aon1\"], [data-mf-key=\"aon2\"], [data-mf-key=\"aon3\"], [data-mf-key=\"aon4\"]"
+          ]
+        },
+        {
+          "name": "FB5 to FB8",
+          "does": "Turn sends 5 to 8, the foldback, on or off.",
+          "match": [
+            "[data-mf-key=\"aon5\"], [data-mf-key=\"aon6\"], [data-mf-key=\"aon7\"], [data-mf-key=\"aon8\"]"
+          ]
+        },
+        {
+          "name": "Source screen",
+          "does": "Selects the flow of the channel. It is the same source that the fader face shows.",
+          "match": [
+            ".mf-pick"
+          ]
+        },
+        {
+          "name": "Meter",
+          "does": "Shows the level of the channel.",
+          "match": [
+            ".wr-mix-meter",
+            ".strip-bars"
+          ]
+        },
+        {
+          "name": "SENS",
+          "does": "Sets the input sensitivity from −20 to +20 dB. It starts at 0 dB, and a double-click sets it back.",
+          "match": [
+            "[data-mf=\"sens\"]"
+          ]
+        },
+        {
+          "name": "INSERT",
+          "does": "Puts the insert in the path, after the equalizer and compressor and before the fader. It starts out.",
+          "match": [
+            "[data-mf-key=\"ins\"]"
+          ]
+        },
+        {
+          "name": "TRANSDUCER",
+          "does": "Opens the page where you pick the maker, the model, the type and the pattern of the microphone.",
+          "match": [
+            "[data-mf-key=\"mic\"]"
+          ]
+        },
+        {
+          "name": "Send knobs",
+          "does": "Sets the level of the send from off to +10 dB. Turn left from the 6 o'clock position for PRE (before the fader), or right for POST (after the fader). It starts off. A double-click changes the tap at the same level, and Control + click sets 0 dB.",
+          "match": [
+            "[data-mf^=\"aux\"]"
+          ]
+        },
+        {
+          "name": "FB5-8 / A1-4",
+          "does": "Changes the four knobs of all the strips between sends 1 to 4 and sends 5 to 8.",
+          "match": [
+            ".mf-auxpage-key"
+          ]
+        },
+        {
+          "name": "FADER",
+          "does": "Turns this strip to its fader face.",
+          "match": [
+            "[data-mf-key=\"page\"]"
+          ]
+        },
+        {
+          "name": "EQ",
+          "does": "Opens the equalizer of this channel.",
+          "match": [
+            "[data-mf-key=\"eq\"]"
+          ]
+        },
+        {
+          "name": "GCA",
+          "does": "Puts the strip on the next GCA master, 1 to 8, and then on none.",
+          "match": [
+            "[data-mf-key=\"gca\"]"
+          ]
+        },
+        {
+          "name": "GCAS",
+          "does": "Opens the bucket of the eight GCA masters.",
+          "match": [
+            "[data-mf-key=\"gcas\"]"
+          ]
+        },
+        {
+          "name": "Tape",
+          "does": "Holds the name of the channel. Click it to write, to colour it or to draw on it.",
+          "match": [
+            ".mf-name"
+          ]
+        },
+        {
+          "name": "INSERT RETURN",
+          "where": "In the drawer under the bottom screw",
+          "does": "Selects the flow that comes back into the insert."
+        }
+      ],
+      "tasks": [
+        {
+          "title": "send a channel to the foldback of a performer",
+          "steps": [
+            "Push FB5-8 until the knobs show sends 5 to 8.",
+            "Push the amber FB5 key until it lights.",
+            "Turn the knob of send 5 to the left, for a send before the fader.",
+            "Stop at the level that the performer asks for."
+          ],
+          "result": "The performer hears the channel, also when its fader is down."
+        },
+        {
+          "title": "move a channel from the masters to a sub group",
+          "steps": [
+            "Push SUB 1 and SUB 2 until they light.",
+            "Push M1 and M2 until they are dark.",
+            "Go to the SUMMING bucket and look at groups 1 and 2."
+          ],
+          "result": "The channel comes into the masters through its sub group only."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "The amber key is lit, but nothing goes to the bus.",
+          "cause": "The knob of that send is at off.",
+          "remedy": "Turn the knob away from the 6 o'clock position."
+        },
+        {
+          "sign": "The foldback goes away when the fader is down.",
+          "cause": "The send is set to POST.",
+          "remedy": "Double-click the knob to change it to PRE at the same level."
+        },
+        {
+          "sign": "INSERT is lit, but the sound is not processed.",
+          "cause": "No sound comes back, so the channel continues without the insert.",
+          "remedy": "Push the bottom screw and pick the return flow."
+        }
+      ],
+      "notes": [
+        "You see this face on the banks from 57-64 to 121-128. The banks before it show the M470R.",
+        "The M460 bucket under its own name is another module: it routes flows to the outputs of the ROUTER."
+      ]
+    },
+    {
+      "model": "M470R",
+      "name": "Assignment Module",
+      "purpose": "The M470R is the routing face of channels 1 to 56. Use it to select where a channel goes: the masters, the eight sub groups and the eight aux sends. The sensitivity, the insert and the microphone data are also here.",
+      "works": "It is the same channel as the M470F, seen from the other side. The Audio Tap takes the source and applies SENS. The sound then goes through the equalizer, the compressor, the insert and the fader to the buses that are lit. Each aux send takes the sound before the fader (PRE) or after it (POST).",
+      "controls": [
+        {
+          "name": "M1 and M2",
+          "does": "Send the channel to MASTER 1 (left) and MASTER 2 (right). Both start on.",
+          "match": [
+            "[data-mf-key=\"m1\"], [data-mf-key=\"m2\"]"
+          ]
+        },
+        {
+          "name": "SUB 1 to SUB 8",
+          "does": "Send the channel to the sub groups. They work in pairs: an odd number takes the left share of PAN, an even number the right. They start off.",
+          "match": [
+            "[data-mf-key^=\"sub\"]"
+          ]
+        },
+        {
+          "name": "Source screen",
+          "does": "Selects the flow of the channel.",
+          "match": [
+            ".mf-pick"
+          ]
+        },
+        {
+          "name": "Meter",
+          "does": "Shows the level of the channel.",
+          "match": [
+            ".wr-mix-meter",
+            ".strip-bars"
+          ]
+        },
+        {
+          "name": "SENS",
+          "does": "Sets the input sensitivity from −20 to +20 dB in five turns. It starts at 0 dB, and a double-click sets it back.",
+          "match": [
+            "[data-mf=\"sens\"]"
+          ]
+        },
+        {
+          "name": "INSERT",
+          "does": "Puts the insert in the path, after the equalizer and compressor and before the fader. It starts out.",
+          "match": [
+            "[data-mf-key=\"ins\"]"
+          ]
+        },
+        {
+          "name": "TRANSDUCER",
+          "does": "Opens the page where you pick the MAKER, MODEL, TYPE and PATTERN of the microphone.",
+          "match": [
+            "[data-mf-key=\"mic\"]"
+          ]
+        },
+        {
+          "name": "AUX 1 to AUX 4",
+          "does": "Sets the level of the send from off to +10 dB. Turn left from the 6 o'clock position for PRE (before the fader), or right for POST (after the fader). It starts off. A double-click changes the tap at the same level, and Control + click sets 0 dB. A right click opens a panel with the PAN of the send.",
+          "match": [
+            "[data-mf^=\"aux\"]"
+          ]
+        },
+        {
+          "name": "Middle of an aux knob",
+          "does": "Turns the send off and on. The level stays.",
+          "match": [
+            ".mf-send-push"
+          ]
+        },
+        {
+          "name": "A5-8 / A1-4",
+          "does": "Changes the four knobs of all the strips between sends 1 to 4 and sends 5 to 8.",
+          "match": [
+            ".mf-auxpage-key"
+          ]
+        },
+        {
+          "name": "FADER",
+          "does": "Turns this strip to its fader face, the M470F. The other strips stay.",
+          "match": [
+            "[data-mf-key=\"page\"]"
+          ]
+        },
+        {
+          "name": "EQ",
+          "does": "Opens the equalizer of this channel.",
+          "match": [
+            "[data-mf-key=\"eq\"]"
+          ]
+        },
+        {
+          "name": "GCA",
+          "does": "Puts the strip on the next GCA master, 1 to 8, and then on none.",
+          "match": [
+            "[data-mf-key=\"gca\"]"
+          ]
+        },
+        {
+          "name": "GCAS",
+          "does": "Opens the bucket of the eight GCA masters.",
+          "match": [
+            "[data-mf-key=\"gcas\"]"
+          ]
+        },
+        {
+          "name": "Tape",
+          "does": "Holds the name of the channel. Click it to write, to colour it or to draw on it.",
+          "match": [
+            ".mf-name"
+          ]
+        },
+        {
+          "name": "Bottom screw",
+          "does": "Opens the drawer of the insert. It lights while the return has sound. It is red when INSERT is in and no sound comes back.",
+          "match": [
+            ".ir-rx-screw"
+          ]
+        },
+        {
+          "name": "INSERT RETURN",
+          "where": "In the drawer under the bottom screw",
+          "does": "Selects the flow that comes back into the insert."
+        }
+      ],
+      "tasks": [
+        {
+          "title": "group the microphones of a band",
+          "steps": [
+            "Push SUB 1 and SUB 2 on each microphone channel.",
+            "Push M1 and M2 on the same channels until they are dark.",
+            "Open the SUMMING bucket.",
+            "Raise the faders of groups 1 and 2."
+          ],
+          "result": "Two faders control the level of the whole band."
+        },
+        {
+          "title": "send a channel to an effect",
+          "steps": [
+            "Turn AUX 1 to the right, to 0 dB.",
+            "Pick the AUX 1 flow as the source of the effect.",
+            "Pick the output of the effect as the source of a free channel.",
+            "Raise the fader of that channel."
+          ],
+          "result": "The effect follows the fader of the first channel."
+        },
+        {
+          "title": "put a processor in the insert",
+          "steps": [
+            "Pick the flow wbs-faders-ins- with the channel number as the source of the processor.",
+            "Push the bottom screw of the strip.",
+            "Pick the output of the processor at INSERT RETURN.",
+            "Push INSERT until it lights."
+          ],
+          "result": "The sound goes through the processor before the fader, and the screw is lit."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "The bottom screw is red.",
+          "cause": "INSERT is in, but no sound comes back. The channel goes on without the insert.",
+          "remedy": "Pick the return flow in the drawer, or push INSERT to take it out."
+        },
+        {
+          "sign": "The channel is only on one side.",
+          "cause": "Only M1 or only M2 is lit.",
+          "remedy": "Push the other master key."
+        },
+        {
+          "sign": "The aux send stops when you pull the fader down.",
+          "cause": "The knob is on the POST side.",
+          "remedy": "Double-click the knob: it goes to PRE at the same level."
+        }
+      ]
+    },
+    {
+      "model": "M473",
+      "name": "Submaster Module",
+      "purpose": "The M473 is the master of one of the eight sub groups. Use it to control many channels, such as all the microphones of a band, with one fader. It can also send the group to the eight aux buses.",
+      "works": "The channels that have SUB n lit come into group n directly. A flow that you pick on the screen is added to them. The sum goes through the insert and the fader, and then to MASTER 1, to MASTER 2 and to the aux sends. A group starts on, at 0 dB, and assigned to both masters. The Audio Tap makes the sum.",
+      "controls": [
+        {
+          "name": "AUX 8 to AUX 1",
+          "does": "Sets the level of the send from off to +10 dB. Turn left from the 6 o'clock position for PRE (before the fader), or right for POST (after the fader). It starts off. A double-click changes the tap at the same level, and Control + click sets 0 dB.",
+          "match": [
+            "[data-mf^=\"aux\"]"
+          ]
+        },
+        {
+          "name": "Middle of an aux knob",
+          "does": "Turns the send off and on. The level stays.",
+          "match": [
+            ".mf-send-push"
+          ]
+        },
+        {
+          "name": "ON",
+          "does": "Turns the group on or off. All its channels follow.",
+          "match": [
+            "[data-mf-key=\"on\"]"
+          ]
+        },
+        {
+          "name": "INSERT",
+          "does": "Puts the insert of the group in the path, before the fader. It starts out.",
+          "match": [
+            "[data-mf-key=\"ins\"]"
+          ]
+        },
+        {
+          "name": "SUB screen",
+          "does": "Shows the number of the group. Click it to add one more flow to the group.",
+          "match": [
+            ".mf-pick"
+          ]
+        },
+        {
+          "name": "M1 and M2",
+          "does": "Send the group to MASTER 1 (left) and MASTER 2 (right). Both start on.",
+          "match": [
+            "[data-mf-key=\"m1\"], [data-mf-key=\"m2\"]"
+          ]
+        },
+        {
+          "name": "Fader",
+          "does": "Sets the level of the group, from off to 15 dB of gain. Unity gain is at the −15 mark. A double-click goes to unity.",
+          "match": [
+            "[data-mf=\"lvl\"]"
+          ]
+        },
+        {
+          "name": "Meter",
+          "does": "Shows the level of the group, one bar for each channel of its sound.",
+          "match": [
+            ".wr-mix-meter",
+            ".strip-bars"
+          ]
+        },
+        {
+          "name": "OFF, READ, TOUCH, LATCH, WRITE",
+          "does": "Select what the automation does with this strip. OFF does not record or play. READ follows the take. TOUCH, the start mode, writes while you hold the fader. LATCH writes from the first move until the stop. WRITE replaces the take as it runs.",
+          "match": [
+            "[data-mf-automation=\"off\"], [data-mf-automation=\"read\"], [data-mf-automation=\"touch\"], [data-mf-automation=\"latch\"], [data-mf-automation=\"write\"]"
+          ]
+        },
+        {
+          "name": "SAFE",
+          "does": "Protects the strip: playback never moves it.",
+          "match": [
+            "[data-mf-automation=\"safe\"]"
+          ]
+        },
+        {
+          "name": "TRIM",
+          "does": "Makes the mode keys write and play a trim offset in place of the move itself.",
+          "match": [
+            "[data-mf-automation=\"trim\"]"
+          ]
+        },
+        {
+          "name": "ALL",
+          "does": "Selects the kind of control that the mode keys set. Each push goes to the next kind: ALL, FADER, CUT, SOFT.",
+          "match": [
+            "[data-mf-automation=\"kind\"]"
+          ]
+        },
+        {
+          "name": "Tape",
+          "does": "Holds the name of the group. Click it to write, to colour it or to draw on it.",
+          "match": [
+            ".mf-name"
+          ]
+        },
+        {
+          "name": "INSERT RETURN",
+          "where": "In the drawer under the bottom screw",
+          "does": "Selects the flow that comes back into the insert of the group."
+        }
+      ],
+      "tasks": [
+        {
+          "title": "control a group of channels with one fader",
+          "steps": [
+            "Go to the routing face of each channel.",
+            "Push the SUB key of the group, and push M1 and M2 off.",
+            "Come back to the SUMMING bucket.",
+            "Write the name of the group on its tape.",
+            "Move the fader of the group."
+          ],
+          "result": "All the channels of the group go up and down together, and their own balance stays."
+        },
+        {
+          "title": "compress a whole group",
+          "steps": [
+            "Pick the flow wbs-faders-gins- with the group number as the source of the compressor.",
+            "Push the bottom screw of the M473.",
+            "Pick the output of the compressor at INSERT RETURN.",
+            "Push INSERT until it lights."
+          ],
+          "result": "The compressor works on the sum of the group."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "A channel is louder than you expect when the group is up.",
+          "cause": "The channel goes to the masters directly and also through the group.",
+          "remedy": "On the channel, push M1 and M2 until they are dark."
+        },
+        {
+          "sign": "The group fader is up, but you hear nothing.",
+          "cause": "No channel has the SUB key of this group, or ON is off.",
+          "remedy": "Push ON, and look at the SUB keys of the channels."
+        },
+        {
+          "sign": "The group is only on one side.",
+          "cause": "The channels use only one group of the pair.",
+          "remedy": "Push the two SUB keys of the pair, and raise the two groups."
+        }
+      ],
+      "notes": [
+        "The console has eight M473 modules, SUB 1 to SUB 8. For a stereo group, use an odd and an even number together."
+      ]
+    },
+    {
+      "model": "M479",
+      "name": "AUX Summing Module",
+      "purpose": "The M479 has the masters of four aux buses. Use it to set the level that leaves the console for an effect, a foldback or another user of the bus.",
+      "works": "The aux sends of the channels and of the sub groups add up on their bus. The M479 sets the level of that sum, and the Audio Tap sends it out as a flow. One module has AUX 1 to AUX 4, and the other has AUX 5 to AUX 8. From top to bottom the highest number comes first. Each master starts on, at 0 dB.",
+      "controls": [
+        {
+          "name": "VU meter",
+          "does": "Shows the level of the bus. 0 VU is −20 dBFS.",
+          "match": [
+            ".sg-auxvu",
+            ".ir-vu-lamp"
+          ]
+        },
+        {
+          "name": "ON",
+          "does": "Turns the bus on or off.",
+          "match": [
+            "[data-mf-key^=\"am\"]"
+          ]
+        },
+        {
+          "name": "LEVEL",
+          "does": "Sets the level of the bus from off to +10 dB. A double-click sets 0 dB.",
+          "match": [
+            "[data-mf^=\"am\"]"
+          ]
+        },
+        {
+          "name": "Tape",
+          "does": "Holds the name of the bus, such as the effect that it feeds. Click it to write.",
+          "match": [
+            ".sg-auxtape"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "feed an effect from an aux bus",
+          "steps": [
+            "Push ON of AUX 1 until it lights.",
+            "Double-click its LEVEL for 0 dB.",
+            "Turn AUX 1 on each channel that needs the effect.",
+            "Turn LEVEL until the effect gets the correct level.",
+            "Write the name of the effect on the tape."
+          ],
+          "result": "The needle shows the sum of the sends, and the effect gets it."
+        },
+        {
+          "title": "stop one bus quickly",
+          "steps": [
+            "Find the tape with the name of the bus.",
+            "Push its ON key."
+          ],
+          "result": "The lamp of the key is out, and the bus is silent. The sends of the channels do not change."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "The needle does not move.",
+          "cause": "No channel sends to the bus, or the sends are off.",
+          "remedy": "Turn the knob of this aux on a channel, away from off."
+        },
+        {
+          "sign": "The needle moves, but the receiver is silent.",
+          "cause": "The receiver does not take the flow of this bus.",
+          "remedy": "Pick the aux flow in the source list of the receiver."
+        }
+      ]
+    },
+    {
+      "model": "M470G",
+      "name": "GCA Master Module",
+      "purpose": "The M470G is a group fader without sound of its own. Use it to change the level of many channels together when they do not go to the same bus. The console has eight of them, GCA 1 to GCA 8.",
+      "works": "No sound goes through a GCA master. It adds its gain to the fader of each channel that has its number on the GCA key. The sends after the fader follow it. The sends before the fader do not. At unity, the −15 mark, it changes nothing.",
+      "controls": [
+        {
+          "name": "ON",
+          "does": "Turns the whole GCA on or off. Off mutes each channel on it. It starts on.",
+          "match": [
+            "[data-gca-key=\"on\"]"
+          ]
+        },
+        {
+          "name": "Channel numbers",
+          "does": "Show the channels on this GCA. Push a number to take that channel off. The list shows NO CHANNELS when it is empty.",
+          "match": [
+            ".gca-chs"
+          ]
+        },
+        {
+          "name": "Fader",
+          "does": "Sets the gain that each channel of the GCA gets, from off to +15 dB. Unity gain is at the −15 mark. A double-click goes to unity.",
+          "match": [
+            "[data-gca=\"lvl\"]"
+          ]
+        },
+        {
+          "name": "Tape",
+          "does": "Holds the name of the GCA. Click it to write, to colour it or to draw on it.",
+          "match": [
+            ".mf-name"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "control the guests with one fader",
+          "steps": [
+            "Go to the FADERS bucket.",
+            "Push GCA on each guest channel until it shows 1.",
+            "Open the GCA bucket.",
+            "Make sure that the numbers of the guests show on GCA 1.",
+            "Move the fader of GCA 1."
+          ],
+          "result": "All guests get louder or quieter together. Their own faders do not move."
+        },
+        {
+          "title": "take one channel out of the group",
+          "steps": [
+            "Find the number of the channel on the M470G.",
+            "Push that number."
+          ],
+          "result": "The number goes away, and the channel has only the level of its own fader."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "A channel is silent, but its fader is up and CH ON is lit.",
+          "cause": "Its GCA master is off or at the bottom.",
+          "remedy": "Push ON and raise the fader of the GCA."
+        },
+        {
+          "sign": "A foldback does not follow the GCA.",
+          "cause": "The send is set to PRE, before the fader.",
+          "remedy": "Set the send to POST on the routing face of the channel."
+        },
+        {
+          "sign": "The level of a channel jumps when you put it on a GCA.",
+          "cause": "The fader of the GCA is not at unity.",
+          "remedy": "Double-click the fader of the GCA first."
+        }
+      ]
+    }
+  ]
+}
