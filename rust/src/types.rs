@@ -97,6 +97,10 @@ pub struct FaderChannel {
     pub auxiliary_sends: Vec<Auxiliary>,
     /// The peak of each channel of the strip, dBFS (−120 for silence).
     pub dbfs: Vec<f64>,
+    /// The track busses (multitrack outs) of the channel, 1 … 32.
+    pub tracks: Vec<usize>,
+    /// PAN TO TRACK: the channel PAN shares the signal between the odd and the even tracks.
+    pub track_pan: bool,
 }
 
 /// One M473 sub-group: a flow of any width, its level and ON onto M1 / M2 (folded to stereo) and the four auxiliary sends. Why:
@@ -233,4 +237,34 @@ pub struct Faders {
     #[serde(rename = "outs")]
     pub summing_outputs: Vec<SumOut>,
     pub error: String,
+    /// The 32 track busses (multitrack outs).
+    pub tracks: Vec<Track>,
+    /// The eight direct track feeds (the strips of the M460 rack).
+    pub track_feeds: Vec<TrackFeed>,
+}
+
+/// One track bus (multitrack out). Why: the track keys and the track output controls draw from it.
+#[derive(Serialize, JsonSchema)]
+pub struct Track {
+    /// TRACK 1 … 32.
+    pub track: usize,
+    /// The output level, decibels (−60 = OFF … +10).
+    #[serde(rename = "level_db")]
+    pub level_decibels: f64,
+    /// false: the track output is cut.
+    pub on: bool,
+    /// The peak of the track, dBFS.
+    pub dbfs: f64,
+    /// The channels on the track.
+    pub channels: Vec<usize>,
+}
+
+/// One direct track feed: a flow at unity gain onto tracks. Why: an M460 strip is not a channel of the rack.
+#[derive(Serialize, JsonSchema)]
+pub struct TrackFeed {
+    /// Feed 1 … 8.
+    pub feed: usize,
+    pub flow: String,
+    /// Its tracks, 1 … 32.
+    pub tracks: Vec<usize>,
 }

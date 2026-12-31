@@ -91,6 +91,12 @@ pub struct ChannelSet {
     /// The GCA (Group Control Amplifier) of the strip: 1 … 8, 0 for none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub gca: Option<usize>,
+    /// Track assigns to change: {"n": bool}, n 1 … 32.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tracks: Option<BTreeMap<String, bool>>,
+    /// PAN TO TRACK.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub track_pan: Option<bool>,
 }
 
 /// A change to one auxiliary send of a strip: `ch`, `aux` and the keys that change. Why: the M470A of the strip sends it.
@@ -218,6 +224,33 @@ pub struct GcaSet {
     pub on: Option<bool>,
 }
 
+/// A change to the output of one track: `track` 1 … 32. Why: the track output level and CUT send it.
+#[derive(Serialize, JsonSchema, Debug, PartialEq, Clone, Default)]
+#[serde(rename = "TrackSet")]
+pub struct TrackOutputSet {
+    pub track: usize,
+    /// The output level, decibels (−60 = OFF … +10).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(rename = "level_db")]
+    pub level_decibels: Option<f64>,
+    /// false: CUT.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub on: Option<bool>,
+}
+
+/// A change to one direct track feed: `feed` 1 … 8. Why: the track keys of the M460 rack send it.
+#[derive(Serialize, JsonSchema, Debug, PartialEq, Clone, Default)]
+#[serde(rename = "TrackFeedSet")]
+pub struct TrackFeedSet {
+    pub feed: usize,
+    /// The flow of the feed ("" for none). It cannot be an output of the rack.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub flow: Option<String>,
+    /// Track assigns to change: {"n": bool}, n 1 … 32.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tracks: Option<BTreeMap<String, bool>>,
+}
+
 /// The POST /api/faders body: one strip, one send of a strip, one sub-group, one send of a sub-group or one auxiliary
 /// master. Why: `post` applies exactly one of them; `group` wins over `aux_master`, and that over `ch`.
 #[derive(Serialize, JsonSchema, Debug, PartialEq, Clone)]
@@ -233,6 +266,9 @@ pub enum FadersPost {
     #[serde(rename = "AuxMaster")]
     AuxiliaryMaster(AuxiliaryMasterSet),
     Gca(GcaSet),
+    Track(TrackOutputSet),
+    #[serde(rename = "TrackFeed")]
+    TrackFeed(TrackFeedSet),
 }
 
 /// Reads the number `k` from a POST body and clamps it to `r`. Gives None when the key is not there.
@@ -286,10 +322,31 @@ fn auxiliary_send_keys(body: &Map<String, Value>) -> Result<SendKeys, String> {
     Ok(SendKeys { level_decibels: number_at(body, "level_db", AUXILIARY_RANGE)?, before_fader: switch(body, "pre"), on: switch(body, "on"), pan: number_at(body, "pan", [-1.0, 1.0])?, follow: switch(body, "follow"), rear: number_at(body, "rear", [0.0, 1.0])? })
 }
 
+/// Reads the track assigns {"n": bool}. Why: a channel and a direct feed have the same.
+fn track_assigns(body: &Map<String, Value>) -> Result<Option<BTreeMap<String, bool>>, String> {
+    let Some(value) = body.get("tracks") else { return Ok(None) };
+    let keyed = value.as_object().ok_or("tracks must be {n: bool}")?;
+    let mut assigns = BTreeMap::new();
+    for (key, assigned) in keyed {
+        key.parse::<usize>().ok().filter(|number| (1..=crate::TRACKS).contains(number)).ok_or("tracks {n: bool}: n is 1 … 32")?;
+        assigns.insert(key.clone(), wbs_values::is_switched_on(assigned));
+    }
+    Ok(Some(assigns))
+}
+
 /// Reads a POST /api/faders body into its typed form, with the errors that `post` gives.
 ///
 /// Why: `post` applies the typed form only, so each key that it reads is a key of the schema (see the module document).
 pub fn parse(body: &Map<String, Value>) -> Result<FadersPost, String> {
+    if body.contains_key("track") {
+        let track = index(body, "track", crate::TRACKS, "track must be 1 … 32")?;
+        return Ok(FadersPost::Track(TrackOutputSet { track, level_decibels: number_at(body, "level_db", AUXILIARY_RANGE)?, on: switch(body, "on") }));
+    }
+    if body.contains_key("feed") {
+        let feed = index(body, "feed", crate::tracks::FEEDS, "feed must be 1 … 8")?;
+        let flow = flow(body, &format!("track feed {feed}"), "own output")?;
+        return Ok(FadersPost::TrackFeed(TrackFeedSet { feed, flow, tracks: track_assigns(body)? }));
+    }
     if body.contains_key("group") {
         let group = index(body, "group", GROUPS, "group must be 1 … 8")?;
         let flow = flow(body, &format!("sub-group {group}"), "own master or aux")?;
@@ -340,7 +397,10 @@ pub fn parse(body: &Map<String, Value>) -> Result<FadersPost, String> {
             SubsSet::All(subs_value.as_array().ok_or("subs must be [bool ×8] or {n: bool}")?.iter().map(wbs_values::is_switched_on).collect())
         }),
     };
+    let tracks = track_assigns(body)?;
     Ok(FadersPost::Channel(ChannelSet {
+        tracks,
+        track_pan: switch(body, "track_pan"),
         channel,
         flow,
         level_decibels,

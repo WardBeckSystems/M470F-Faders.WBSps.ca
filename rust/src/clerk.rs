@@ -19,7 +19,8 @@ pub(crate) const RETURNS: usize = INPUTS * INSERT_SLOTS;
 pub(crate) const TALKS: usize = 4;
 pub(crate) const FIRST_RETURN: usize = INPUTS;
 pub(crate) const FIRST_TALK: usize = FIRST_RETURN + RETURNS;
-pub(crate) const PLACES: usize = FIRST_TALK + TALKS;
+pub(crate) const FIRST_FEED: usize = FIRST_TALK + TALKS;
+pub(crate) const PLACES: usize = FIRST_FEED + crate::tracks::FEEDS;
 
 /// Puts the name `now` of the flow `source_flow` in `label`, when the strip or sub-group still has that flow. A flow with no name
 /// of its own gives its id, and that is no name. Gives true when the name changed.
@@ -43,7 +44,7 @@ impl Clerk for FadersClerk {
         let mut named = false;
         for entry in tried.iter_mut().filter(|entry| entry.is_new) {
             match entry.place {
-                FIRST_TALK.. => {}
+                FIRST_TALK.. => {} // the talk and the direct track feeds
                 FIRST_RETURN.. => entry.problem = settle_return(entry).unwrap_or_default(),
                 _ => {
                     let (problem, new_name) = settle_input(entry);
@@ -70,6 +71,7 @@ impl Clerk for FadersClerk {
             crate::store::save(); // the name stays beside its flow for the day that the source is gone
         }
         sync_summing_outputs();
+        crate::tracks::sync_outputs();
     }
 }
 

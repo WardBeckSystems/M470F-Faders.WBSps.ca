@@ -25,7 +25,7 @@ fn json_before(state: &Rack) -> Value {
             json!({"ch": strip_index + 1, "stereo": strip.stereo, "flow": strip.flow, "label": strip.label, "sens_db": strip.sensitivity_decibels, "filt": strip.inserts[0], "comp": strip.inserts[1],
                 "filt_module": insert_module(strip_index, 0), "comp_module": insert_module(strip_index, 1), "ins": strip.point, "ins_send": insert_send_flow(strip_index), "ins_ret": insert_return_flow(strip_index), "ins_label": strip.insert_label, "level_db": strip.level_decibels, "pan": strip.pan, "push": strip.push, "pull": strip.pull, "on": strip.on, "solo": strip.solo,
                 "m1": strip.master_1, "m2": strip.master_2, "subs": strip.subs, "gca": strip.group_control_amplifier, "aux": strip.auxiliary_sends.iter().map(|send| json!({"level_db": send.level_decibels, "pre": send.before_fader, "on": send.on, "pan": send.pan, "rear": send.rear})).collect::<Vec<_>>(),
-                "dbfs": levels})
+                "dbfs": levels, "tracks": [], "track_pan": false})
         })
         .collect();
     let bus = |bus_index: usize| {
@@ -53,7 +53,7 @@ fn json_before(state: &Rack) -> Value {
         .collect();
     let auxiliary_masters: Vec<Value> = state.auxiliary_masters.iter().zip(&TALK).map(|(master, talk)| json!({"level_db": master.level_decibels, "on": master.on, "talk": talk.load(Ordering::Relaxed), "channels": 2})).collect();
     let group_control_amplifiers: Vec<Value> = state.group_control_amplifiers.iter().enumerate().map(|(amplifier_index, amplifier)| json!({"gca": amplifier_index + 1, "level_db": amplifier.level_decibels, "on": amplifier.on, "strips": state.strips.iter().enumerate().filter(|(_, strip)| strip.group_control_amplifier == amplifier_index + 1).map(|(strip_index, _)| strip_index + 1).collect::<Vec<_>>()})).collect();
-    json!({"channels": channels, "groups": groups, "aux_masters": auxiliary_masters, "gcas": group_control_amplifiers, "buses": {"master": bus(0), "sub": bus(1), "aux": bus(2)}, "outs": summing_outputs, "error": state.error})
+    json!({"channels": channels, "groups": groups, "aux_masters": auxiliary_masters, "gcas": group_control_amplifiers, "buses": {"master": bus(0), "sub": bus(1), "aux": bus(2)}, "outs": summing_outputs, "error": state.error, "tracks": crate::tracks::replies(state), "track_feeds": crate::tracks::feed_replies(state)})
 }
 
 /// Checks that the typed reply is the same JSON text (keys, order, numbers) as before, for a new rack and a changed one.
@@ -116,7 +116,9 @@ fn typed_bodies_parse_back() {
     use body::*;
     let subs = |change| ChannelSet { channel: 48, subs: Some(change), ..Default::default() };
     let bodies = [
-        FadersPost::Channel(ChannelSet { channel: 3, flow: Some("wbs-test".into()), level_decibels: Some(-6.5), pan: Some(-0.5), push: Some(0.25), pull: Some(0.75), sensitivity_decibels: Some(4.0), equaliser: Some(true), compressor: Some(false), insert: Some(true), on: Some(false), solo: Some(true), master_1: Some(false), master_2: Some(true), subs: None, gca: None, stereo: Some(true) }),
+        FadersPost::Channel(ChannelSet { channel: 3, flow: Some("wbs-test".into()), level_decibels: Some(-6.5), pan: Some(-0.5), push: Some(0.25), pull: Some(0.75), sensitivity_decibels: Some(4.0), equaliser: Some(true), compressor: Some(false), insert: Some(true), on: Some(false), solo: Some(true), master_1: Some(false), master_2: Some(true), subs: None, gca: None, stereo: Some(true), tracks: Some([("3".to_string(), true)].into()), track_pan: Some(true) }),
+        FadersPost::Track(TrackOutputSet { track: 32, level_decibels: Some(-3.0), on: Some(false) }),
+        FadersPost::TrackFeed(TrackFeedSet { feed: 8, flow: Some("wbs-test".into()), tracks: Some([("1".to_string(), false)].into()) }),
         FadersPost::Channel(subs(SubsSet::All(vec![true, false, true, false, false, false, false, true]))),
         FadersPost::Channel(subs(SubsSet::Some([("4".to_string(), true)].into_iter().collect()))),
         FadersPost::ChannelAuxiliary(ChannelAuxiliarySet { channel: 1, auxiliary: 4, level_decibels: Some(5.0), before_fader: Some(true), on: Some(false), pan: None, follow: Some(true), rear: Some(1.0) }),

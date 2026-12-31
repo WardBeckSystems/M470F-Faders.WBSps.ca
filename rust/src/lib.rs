@@ -7,6 +7,7 @@
 //!
 //! This file holds the state of the rack, its API (Application Programming Interface) and its start. Other files:
 //! - names.rs: the names of the insert modules and of the send and return flows.
+//! - tracks.rs: the track busses (multitrack outs), TRACK 1 … 32: assigns, levels, mix and outputs.
 //! - mix.rs: the gain laws, the fold to stereo and the sum onto the buses.
 //! - inserts.rs: the wiring of the inserts to the FILTERS and COMPRESSOR racks and to the ROUTER.
 //! - worker.rs: the thread that reads the inputs, mixes them and writes the buses.
@@ -122,6 +123,10 @@
 //! - POST /api/faders: `{gca: 1…8, level_db?, on?}` (a GCA (Group Control Amplifier) master, M470G); `{ch, gca: 0…8}`
 //!   puts a strip on a GCA
 //! - … `gcas: [{gca, level_db, on, strips: [ch]}] ×8`; each channel has `gca`: 0 (none) … 8
+//! - … `tracks: [{track, level_db, on, dbfs, channels: [ch]}] ×32`, `track_feeds: [{feed, flow, tracks: [n]}] ×8`; each
+//!   channel has `tracks: [n]` and `track_pan` (tracks.rs)
+//! - POST /api/faders: `{ch, tracks?: {"n": bool}, track_pan?}`, `{track: 1…32, level_db?, on?}` (on false: CUT),
+//!   `{feed: 1…8, flow?, tracks?: {"n": bool}}`
 //!
 //! `ins_ret` is fixed. The ROUTER patches it: POST /api/router {ins_ch | ins_sg: n, inputs: [flow]}.
 //!
@@ -135,6 +140,7 @@ mod mix;
 mod names;
 mod plugin;
 mod store;
+mod tracks;
 pub mod types;
 mod worker;
 #[cfg(test)]
@@ -145,6 +151,7 @@ pub mod body;
 pub use mix::{apply, auxiliary_gain, fader_gain, fold, pan_law, send_live, sensitivity_to_gain};
 pub use names::{after_inserts, group_insert_return_flow, group_insert_send_flow, group_insert_module, group_send_flow, insert_return_flow, insert_send_flow, insert_feed, insert_module, rack_out, send_flow};
 pub use plugin::plug;
+pub use tracks::{TrackSend, TrackSet, TRACKS, TRACK_FLOW};
 
 use body::{ChannelSet, FadersPost, GroupSet};
 use inserts::{link, Slot};
@@ -300,6 +307,8 @@ pub struct Strip {
     pub group_control_amplifier: usize,
     /// The sends to AUXILIARY 1 … 8.
     pub auxiliary_sends: [AuxiliarySend; AUXILIARIES],
+    /// The track busses (multitrack outs) that the strip is assigned to.
+    pub tracks: TrackSend,
     /// Where each send sits now: (pan, rear). The worker ramps from here.
     auxiliary_places: [(f64, f64); AUXILIARIES],
     /// The peak of each channel after the fader, for the meter.
@@ -337,6 +346,7 @@ impl Strip {
             subs: [false; SUBS],
             group_control_amplifier: 0,
             auxiliary_sends: [AuxiliarySend { level_decibels: AUXILIARY_RANGE[0], before_fader: false, on: true, pan: None, rear: 0.0 }; AUXILIARIES],
+            tracks: TrackSend::default(),
             auxiliary_places: [(0.0, 0.0); AUXILIARIES],
             peak: Vec::new(),
             coefficients: [0.0; COEFFICIENT_COUNT],
@@ -516,6 +526,8 @@ struct Rack {
     summing_outputs: [Option<Arc<MxlFlow>>; SUMMING_OUTPUTS],
     /// The insert sends of each strip (EQUALISER, COMPRESSOR, INSERT), then of each sub-group (at STRIPS + the group index).
     sends: Vec<[Option<Arc<MxlFlow>>; INSERT_SLOTS]>,
+    /// The track busses: their levels, the direct feeds and their outputs (tracks.rs).
+    tracks: tracks::TrackDesk,
     error: String,
 }
 
@@ -530,7 +542,7 @@ impl Rack {
     ///
     /// Why: `rack` starts with it, and the tests of the reply build their own rack with it.
     fn new() -> Rack {
-        Rack { auxiliary_masters: [AUXILIARY_MASTER_START; AUXILIARIES], group_control_amplifiers: [GROUP_CONTROL_AMPLIFIER_START; GROUP_CONTROL_AMPLIFIERS], auxiliary_gains: [1.0; AUXILIARIES], strips: (0..STRIPS).map(|_| Strip::new()).collect(), groups: (0..GROUPS).map(|_| Group::new()).collect(), bus_peak: Default::default(), outputs: Default::default(), summing_outputs: Default::default(), sends: (0..STRIPS + GROUPS).map(|_| Default::default()).collect(), error: String::new() }
+        Rack { auxiliary_masters: [AUXILIARY_MASTER_START; AUXILIARIES], group_control_amplifiers: [GROUP_CONTROL_AMPLIFIER_START; GROUP_CONTROL_AMPLIFIERS], auxiliary_gains: [1.0; AUXILIARIES], strips: (0..STRIPS).map(|_| Strip::new()).collect(), groups: (0..GROUPS).map(|_| Group::new()).collect(), bus_peak: Default::default(), outputs: Default::default(), summing_outputs: Default::default(), sends: (0..STRIPS + GROUPS).map(|_| Default::default()).collect(), tracks: tracks::TrackDesk::new(), error: String::new() }
     }
 }
 
@@ -571,7 +583,7 @@ fn reply(state: &Rack) -> types::Faders {
             types::FaderChannel {
                 channel: strip_index + 1, stereo: strip.stereo, flow: strip.flow.clone(), label: strip.label.clone(), sensitivity_decibels: strip.sensitivity_decibels, equaliser: strip.inserts[0], compressor: strip.inserts[1],
                 equaliser_module: insert_module(strip_index, 0), compressor_module: insert_module(strip_index, 1), insert: strip.point, insert_send: insert_send_flow(strip_index), insert_return: insert_return_flow(strip_index), insert_label: strip.insert_label.clone(),
-                level_decibels: strip.level_decibels, pan: strip.pan, push: strip.push, pull: strip.pull, on: strip.on, solo: strip.solo, master_1: strip.master_1, master_2: strip.master_2, subs: strip.subs.to_vec(), gca: strip.group_control_amplifier, auxiliary_sends: auxiliary_replies(&strip.auxiliary_sends), dbfs: levels,
+                level_decibels: strip.level_decibels, pan: strip.pan, push: strip.push, pull: strip.pull, on: strip.on, solo: strip.solo, master_1: strip.master_1, master_2: strip.master_2, subs: strip.subs.to_vec(), gca: strip.group_control_amplifier, auxiliary_sends: auxiliary_replies(&strip.auxiliary_sends), dbfs: levels, tracks: strip.tracks.assigned.numbers(), track_pan: strip.tracks.pan,
             }
         })
         .collect();
@@ -604,7 +616,7 @@ fn reply(state: &Rack) -> types::Faders {
     let widths = auxiliary_widths(&state.groups);
     let auxiliary_masters = state.auxiliary_masters.iter().zip(&TALK).zip(widths).map(|((master, talk), channels)| types::AuxiliaryMaster { level_decibels: master.level_decibels, on: master.on, talk: talk.load(Ordering::Relaxed), channels }).collect();
     let group_control_amplifiers = state.group_control_amplifiers.iter().enumerate().map(|(amplifier_index, amplifier)| types::Gca { gca: amplifier_index + 1, level_decibels: amplifier.level_decibels, on: amplifier.on, strips: state.strips.iter().enumerate().filter(|(_, strip)| strip.group_control_amplifier == amplifier_index + 1).map(|(strip_index, _)| strip_index + 1).collect() }).collect();
-    types::Faders { channels, groups, auxiliary_masters, group_control_amplifiers, buses: types::Buses { master: bus(0), sub: bus(1), auxiliary: bus(2) }, summing_outputs, error: state.error.clone() }
+    types::Faders { channels, groups, auxiliary_masters, group_control_amplifiers, buses: types::Buses { master: bus(0), sub: bus(1), auxiliary: bus(2) }, summing_outputs, error: state.error.clone(), tracks: tracks::replies(state), track_feeds: tracks::feed_replies(state) }
 }
 
 /// Gives the devices of the rack (GET /api/plugins): the 128 M470F channels, the eight M473 sub-groups, then the
@@ -723,6 +735,11 @@ fn devices_of(state: &Rack) -> Vec<wbs_plugin::Device> {
             id,
         });
     }
+    if state.tracks.output.is_some() {
+        let singles = state.tracks.singles.iter().flatten().map(|flow| flow.flow_id.clone());
+        let writes = std::iter::once(TRACK_FLOW.to_string()).chain(singles).collect();
+        listed.push(Device { id: "tracks".into(), label: format!("FADERS TRACK 1-{TRACKS}"), kind: "bus".into(), on: true, writes, endpoints: endpoints_for("tracks"), extra: json!({"channels": TRACKS}), ..Default::default() });
+    }
     listed
 }
 
@@ -733,6 +750,7 @@ fn devices_of(state: &Rack) -> Vec<wbs_plugin::Device> {
 fn own_out(flow: &str) -> bool {
     OUTPUTS.iter().any(|output| output.0 == flow)
         || (0..SUMMING_OUTPUTS).any(|output_index| summing_output(output_index).0 == flow)
+        || tracks::is_track_output(flow)
         || (0..STRIPS).any(|strip_index| (0..INSERT_SLOTS).any(|slot| Slot::Strip(strip_index).send(slot) == flow))
         || (0..GROUPS).any(|group_index| (0..INSERT_SLOTS).any(|slot| Slot::Group(group_index).send(slot) == flow))
 }
@@ -875,6 +893,12 @@ fn post_strip(body: ChannelSet) {
     if let Some(amplifier) = body.gca {
         strip.group_control_amplifier = amplifier;
     }
+    if let Some(assigns) = &body.tracks {
+        tracks::apply_assigns(&mut strip.tracks.assigned, assigns);
+    }
+    if let Some(value) = body.track_pan {
+        strip.tracks.pan = value;
+    }
     // Wire or let go each insert whose switch or assignment changed. A channel that gets a flow takes its inserts.
     // A channel without a flow gives them back.
     let now: [bool; INSERT_SLOTS] = std::array::from_fn(|insert_index| Slot::Strip(strip_index).wired(&state, insert_index));
@@ -921,6 +945,29 @@ pub fn post(body: &Map<String, Value>) -> Result<Value, String> {
         }
         FadersPost::ChannelAuxiliary(setting) => apply_auxiliary_send(&mut lock(rack()).strips[setting.channel - 1].auxiliary_sends[setting.auxiliary - 1], body::SendKeys { level_decibels: setting.level_decibels, before_fader: setting.before_fader, on: setting.on, pan: setting.pan, follow: setting.follow, rear: setting.rear }),
         FadersPost::Channel(setting) => post_strip(setting),
+        FadersPost::Track(setting) => {
+            let mut state = lock(rack());
+            let master = &mut state.tracks.masters[setting.track - 1];
+            if let Some(level) = setting.level_decibels {
+                master.level_decibels = level;
+            }
+            if let Some(value) = setting.on {
+                master.on = value;
+            }
+        }
+        FadersPost::TrackFeed(setting) => {
+            let mut state = lock(rack());
+            let feed = &mut state.tracks.feeds[setting.feed - 1];
+            if let Some(assigns) = &setting.tracks {
+                tracks::apply_assigns(&mut feed.assigned, assigns);
+            }
+            if let Some(flow) = setting.flow {
+                if feed.flow != flow {
+                    feed.flow = flow;
+                    REVISION.fetch_add(1, Ordering::AcqRel);
+                }
+            }
+        }
     }
     save();
     Ok(status())

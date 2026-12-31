@@ -78,6 +78,9 @@ fn hop(flow: &str) -> Option<wbs_plugin::path::Hop> {
 /// Why: `hop` gives it the status now. The tests give their own status.
 fn hop_in(status: &Value, flow: &str) -> Option<wbs_plugin::path::Hop> {
     use wbs_plugin::path::Hop;
+    if let Some(hop) = crate::tracks::path(status, flow) {
+        return Some(hop);
+    }
     // An insert send: the input of the strip (or the output of the equaliser, into the COMPRESSOR), after SENSITIVITY.
     if let Some(rest) = flow.strip_prefix("wbs-faders-") {
         // An INSERT point send: the strip or group after its equaliser and COMPRESSOR, out to the ROUTER.

@@ -23,7 +23,7 @@ fn auxiliary_send_json(send: &AuxiliarySend) -> Value {
 /// last known name of the flow: the face shows it when the flow is gone (XTM (Ward-Beck XTM console)#161).
 fn strip_json(strip: &Strip) -> Value {
     json!({"flow": strip.flow, "stereo": strip.stereo, "label": strip.label, "sens_db": strip.sensitivity_decibels, "filt": strip.inserts[0], "comp": strip.inserts[1], "ins": strip.point, "level_db": strip.level_decibels, "pan": strip.pan, "push": strip.push, "pull": strip.pull, "on": strip.on, "solo": strip.solo, "m1": strip.master_1, "m2": strip.master_2,
-        "subs": strip.subs, "gca": strip.group_control_amplifier, "aux": strip.auxiliary_sends.iter().map(auxiliary_send_json).collect::<Vec<_>>()})
+        "subs": strip.subs, "gca": strip.group_control_amplifier, "tracks": strip.tracks.assigned.numbers(), "track_pan": strip.tracks.pan, "aux": strip.auxiliary_sends.iter().map(auxiliary_send_json).collect::<Vec<_>>()})
 }
 
 /// Gives a sub-group as faders.json keeps it, with each value. Why: `save` writes it, less the defaults.
@@ -84,6 +84,7 @@ pub(crate) fn save() {
         if state.group_control_amplifiers.iter().any(|amplifier| *amplifier != GROUP_CONTROL_AMPLIFIER_START) {
             settings["gcas"] = state.group_control_amplifiers.iter().map(|amplifier| json!({"level_db": amplifier.level_decibels, "on": amplifier.on})).collect();
         }
+        crate::tracks::save_into(&mut settings, &state.tracks);
         settings
     };
     let path = file();
@@ -111,6 +112,7 @@ pub(crate) fn restore() {
     load_into(&settings, &mut state.strips);
     load_groups(&settings, &mut state.groups);
     load_auxiliary_masters(&settings, &mut state.auxiliary_masters);
+    crate::tracks::load(&settings, &mut state.tracks);
     if let Some(amplifiers) = settings.get("gcas").and_then(Value::as_array) {
         for (amplifier_index, amplifier) in amplifiers.iter().take(GROUP_CONTROL_AMPLIFIERS).enumerate() {
             state.group_control_amplifiers[amplifier_index] = GroupControlAmplifier { level_decibels: amplifier.get("level_db").and_then(Value::as_f64).unwrap_or(0.0).clamp(FADER_RANGE[0], FADER_RANGE[1]), on: amplifier.get("on").and_then(Value::as_bool).unwrap_or(true) };
@@ -175,6 +177,8 @@ pub(crate) fn load_into(settings: &Value, strips: &mut [Strip]) {
         strip.master_1 = switch(saved_strip, "m1", true);
         strip.master_2 = switch(saved_strip, "m2", true);
         strip.group_control_amplifier = saved_strip.get("gca").and_then(Value::as_u64).map_or(0, |amplifier| (amplifier as usize).min(GROUP_CONTROL_AMPLIFIERS));
+        strip.tracks.assigned = crate::tracks::saved_set(saved_strip, "tracks");
+        strip.tracks.pan = switch(saved_strip, "track_pan", false);
         if let Some(subs) = saved_strip.get("subs").and_then(Value::as_array) {
             // An older file has six. The others stay off.
             for (sub_index, assigned) in subs.iter().take(SUBS).enumerate() {
