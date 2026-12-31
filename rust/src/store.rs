@@ -94,6 +94,14 @@ pub(crate) fn save() {
     }
 }
 
+/// Reads the auxiliary masters of faders.json into `masters`. Why: each AUXILIARY keeps its level and ON through a restart.
+fn load_auxiliary_masters(settings: &Value, masters: &mut [AuxiliaryMaster]) {
+    let Some(saved_masters) = settings.get("aux_masters").and_then(Value::as_array) else { return };
+    for (master, saved_master) in masters.iter_mut().zip(saved_masters) {
+        *master = AuxiliaryMaster { level_decibels: saved_master.get("level_db").and_then(Value::as_f64).unwrap_or(0.0).clamp(AUXILIARY_RANGE[0], AUXILIARY_RANGE[1]), on: saved_master.get("on").and_then(Value::as_bool).unwrap_or(true) };
+    }
+}
+
 /// Reads faders.json into the rack. Why: `start` gives back the saved rack.
 pub(crate) fn restore() {
     let Ok(text) = std::fs::read_to_string(file()) else { return };
@@ -101,11 +109,7 @@ pub(crate) fn restore() {
     let mut state = lock(rack());
     load_into(&settings, &mut state.strips);
     load_groups(&settings, &mut state.groups);
-    if let Some(masters) = settings.get("aux_masters").and_then(Value::as_array) {
-        for (master_index, master) in masters.iter().take(4).enumerate() {
-            state.auxiliary_masters[master_index] = AuxiliaryMaster { level_decibels: master.get("level_db").and_then(Value::as_f64).unwrap_or(0.0).clamp(AUXILIARY_RANGE[0], AUXILIARY_RANGE[1]), on: master.get("on").and_then(Value::as_bool).unwrap_or(true) };
-        }
-    }
+    load_auxiliary_masters(&settings, &mut state.auxiliary_masters);
     if let Some(amplifiers) = settings.get("gcas").and_then(Value::as_array) {
         for (amplifier_index, amplifier) in amplifiers.iter().take(GROUP_CONTROL_AMPLIFIERS).enumerate() {
             state.group_control_amplifiers[amplifier_index] = GroupControlAmplifier { level_decibels: amplifier.get("level_db").and_then(Value::as_f64).unwrap_or(0.0).clamp(FADER_RANGE[0], FADER_RANGE[1]), on: amplifier.get("on").and_then(Value::as_bool).unwrap_or(true) };
@@ -210,7 +214,11 @@ mod tests {
         let (mut loaded_strips, mut loaded_groups) = (strips.clone(), groups.clone());
         load_into(&settings, &mut loaded_strips);
         load_groups(&settings, &mut loaded_groups);
-        assert_eq!(saved(&loaded_strips, &loaded_groups, &changed_masters), settings, "reads back the same");
+        changed_masters[crate::AUXILIARIES - 1].level_decibels = -12.0;
+        let settings = saved(&changed_strips, &changed_groups, &changed_masters);
+        let mut loaded_masters = [AUXILIARY_MASTER_START; crate::AUXILIARIES];
+        load_auxiliary_masters(&settings, &mut loaded_masters);
+        assert_eq!(saved(&loaded_strips, &loaded_groups, &loaded_masters), settings, "reads back the same, the last AUXILIARY master too");
     }
 
     /// Checks that the last known name of a flow comes back with it, and that an older file and a strip with no flow have none.

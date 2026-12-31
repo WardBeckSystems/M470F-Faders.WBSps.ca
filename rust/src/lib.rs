@@ -112,13 +112,13 @@
 //!   (`ins_label` is the label of the return, "" while nothing comes back; `outs` are the summing outputs now)
 //! - … `groups: [{group, flow, label, channels, filt, comp, filt_module, comp_module, ins, ins_send, ins_ret,`
 //!   `ins_label, level_db, on, m1, m2, aux: [{level_db, pre, on}] ×4, dbfs: [channels]}] ×8`
-//! - … `aux_masters: [{level_db, on, talk}] ×4` (`talk`: the INTERCOM talk wbs-coms-aux<n> is read)
+//! - … `aux_masters: [{level_db, on, talk}] ×8` (`talk`: the INTERCOM talk wbs-coms-aux<n> is read)
 //! - POST /api/faders: `{ch: 1…128, flow?, sens_db?, filt?, comp?, ins?, level_db?, pan?, push?, pull?, on?, solo?, m1?,`
 //!   `m2?, subs?: [bool ×8] | {"n": bool}}`
 //! - POST /api/faders: `{ch: 1…128, aux: 1…4, level_db?, pre?, on?}`
 //! - POST /api/faders: `{group: 1…8, flow?, filt?, comp?, ins?, level_db?, on?, m1?, m2?}`
 //! - POST /api/faders: `{group: 1…8, aux: 1…4, level_db?, pre?, on?}`
-//! - POST /api/faders: `{aux_master: 1…4, level_db?, on?}`
+//! - POST /api/faders: `{aux_master: 1…8, level_db?, on?}`
 //! - POST /api/faders: `{gca: 1…8, level_db?, on?}` (a GCA (Group Control Amplifier) master, M470G); `{ch, gca: 0…8}`
 //!   puts a strip on a GCA
 //! - … `gcas: [{gca, level_db, on, strips: [ch]}] ×8`; each channel has `gca`: 0 (none) … 8
