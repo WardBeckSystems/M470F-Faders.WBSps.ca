@@ -40,12 +40,95 @@
       "resources": [
         "ResourceList",
         "DeviceInfo",
-        "State",
+        "X-State",
+        "X-ParameterList",
+        "X-Blocks",
         "X-Blocks"
       ],
       "parameters": [
         {
+          "path": "inputs/faders/auxN-read-N/source",
+          "group": "input",
+          "kind": "text"
+        },
+        {
+          "path": "inputs/faders/auxN-read-N/state",
+          "group": "input",
+          "kind": "enum",
+          "options": [
+            "null",
+            "connected",
+            "silent",
+            "active"
+          ]
+        },
+        {
+          "path": "inputs/faders/auxN-read-N/level_db",
+          "group": "input",
+          "kind": "number",
+          "min": -120.0,
+          "max": 24.0,
+          "step": 1.0,
+          "unit": "dB"
+        },
+        {
+          "path": "inputs/faders/chN-read-N/source",
+          "group": "input",
+          "kind": "text"
+        },
+        {
+          "path": "inputs/faders/chN-read-N/state",
+          "group": "input",
+          "kind": "enum",
+          "options": [
+            "null",
+            "connected",
+            "silent",
+            "active"
+          ]
+        },
+        {
+          "path": "inputs/faders/chN-read-N/level_db",
+          "group": "input",
+          "kind": "number",
+          "min": -120.0,
+          "max": 24.0,
+          "step": 1.0,
+          "unit": "dB"
+        },
+        {
+          "path": "inputs/faders/sgN-read-N/source",
+          "group": "input",
+          "kind": "text"
+        },
+        {
+          "path": "inputs/faders/sgN-read-N/state",
+          "group": "input",
+          "kind": "enum",
+          "options": [
+            "null",
+            "connected",
+            "silent",
+            "active"
+          ]
+        },
+        {
+          "path": "inputs/faders/sgN-read-N/level_db",
+          "group": "input",
+          "kind": "number",
+          "min": -120.0,
+          "max": 24.0,
+          "step": 1.0,
+          "unit": "dB"
+        },
+        {
+          "path": "faders/N/afl",
+          "group": "parameter",
+          "kind": "bool"
+        },
+        {
           "path": "faders/N/aux/N/level",
+          "group": "parameter",
           "kind": "number",
           "min": -60.0,
           "max": 10.0,
@@ -54,30 +137,65 @@
         },
         {
           "path": "faders/N/aux/N/on",
+          "group": "parameter",
           "kind": "bool"
+        },
+        {
+          "path": "faders/N/aux/N/pan",
+          "group": "parameter",
+          "kind": "number",
+          "min": -1.0,
+          "max": 1.0,
+          "step": 0.01,
+          "unit": ""
         },
         {
           "path": "faders/N/aux/N/pre",
+          "group": "parameter",
           "kind": "bool"
         },
         {
+          "path": "faders/N/aux/N/rear",
+          "group": "parameter",
+          "kind": "number",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 0.01,
+          "unit": ""
+        },
+        {
           "path": "faders/N/comp",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "faders/N/filt",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "faders/N/input",
+          "group": "parameter",
           "kind": "text"
         },
         {
           "path": "faders/N/ins",
+          "group": "parameter",
+          "kind": "bool"
+        },
+        {
+          "path": "faders/N/ins_post",
+          "group": "parameter",
+          "kind": "bool"
+        },
+        {
+          "path": "faders/N/ins_pre_eq",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "faders/N/level",
+          "group": "parameter",
           "kind": "number",
           "min": -80.0,
           "max": 15.0,
@@ -86,18 +204,22 @@
         },
         {
           "path": "faders/N/m1",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "faders/N/m2",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "faders/N/on",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "faders/N/pan",
+          "group": "parameter",
           "kind": "number",
           "min": -1.0,
           "max": 1.0,
@@ -105,7 +227,13 @@
           "unit": ""
         },
         {
+          "path": "faders/N/pfl",
+          "group": "parameter",
+          "kind": "bool"
+        },
+        {
           "path": "faders/N/pick",
+          "group": "parameter",
           "kind": "number",
           "min": -1.0,
           "max": 1.0,
@@ -114,6 +242,7 @@
         },
         {
           "path": "faders/N/push",
+          "group": "parameter",
           "kind": "number",
           "min": -1.0,
           "max": 1.0,
@@ -122,6 +251,7 @@
         },
         {
           "path": "faders/N/sens",
+          "group": "parameter",
           "kind": "number",
           "min": -20.0,
           "max": 20.0,
@@ -130,14 +260,27 @@
         },
         {
           "path": "faders/N/solo",
+          "group": "parameter",
+          "kind": "bool"
+        },
+        {
+          "path": "faders/N/solo_safe",
+          "group": "parameter",
+          "kind": "bool"
+        },
+        {
+          "path": "faders/N/stereo",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "faders/N/sub/N",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "faders/aux/N/level",
+          "group": "parameter",
           "kind": "number",
           "min": -60.0,
           "max": 10.0,
@@ -146,22 +289,27 @@
         },
         {
           "path": "faders/aux/N/on",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "faders/group/N/comp",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "faders/group/N/filt",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "faders/group/N/ins",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "faders/group/N/level",
+          "group": "parameter",
           "kind": "number",
           "min": -80.0,
           "max": 15.0,
@@ -170,14 +318,38 @@
         },
         {
           "path": "faders/group/N/m1",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "faders/group/N/m2",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "faders/group/N/on",
+          "group": "parameter",
+          "kind": "bool"
+        },
+        {
+          "path": "faders/listen_clear",
+          "group": "parameter",
+          "kind": "bool"
+        },
+        {
+          "path": "faders/pfl_point",
+          "group": "parameter",
+          "kind": "enum",
+          "options": [
+            "input",
+            "pre_eq",
+            "post_eq",
+            "pre_fader"
+          ]
+        },
+        {
+          "path": "faders/solo_in_place",
+          "group": "parameter",
           "kind": "bool"
         }
       ],
