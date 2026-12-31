@@ -241,7 +241,7 @@ class FadersClient {
     if (!this.online) return;
     const post = () => void fetch(`${DAEMON}/api/faders`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => {});
     // The settings of the console as a whole (the SOLO mode, the PFL point): the next poll shows them.
-    if ('solo_in_place' in body || 'pfl_point' in body) return post();
+    if ('solo_in_place' in body || 'pfl_point' in body || 'listen_clear' in body) return post();
     if ('gca' in body && !('ch' in body)) {
       // a GCA master (M470G): {gca, level_db?, on?}
       const amplifier = this.s.gcas.find((amplifier) => amplifier.gca === body.gca);
