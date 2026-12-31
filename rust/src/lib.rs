@@ -173,7 +173,7 @@ use worker::worker;
 
 /// The mode of SOLO on a console that nobody set: false, SOLO only feeds the monitor; true, solo in place.
 ///
-/// Why one constant: the user has not decided the start mode yet (2026-12-31).
+/// Why off: the user decided it (2026-12-31), also for a saved console that does not name the mode.
 pub const SOLO_IN_PLACE_AT_START: bool = false;
 /// The number of channels of the console: 1 … 24 are the placement's, 25 … 128 are the user's own (not placed). 128 =
 /// 16 banks of eight (user, 2026-12-13: "Make the console 128 channels wide").
