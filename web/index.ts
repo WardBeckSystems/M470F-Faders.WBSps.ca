@@ -16,7 +16,7 @@ import { paired, PAIR_EQUALISER_EVENT } from './rack-pair';
 import { patchRack } from '../../src/modules/rack-patch';
 import { InsertRack } from '../../src/modules/insert-rack';
 import { CONSOLE_EQUALISER_FACES } from './console-inserts';
-import { StripMeters } from './strip-meter';
+import { StripMeters, toneOf } from './strip-meter';
 import { racks } from '../../src/audio/engine/racks';
 import { shownFrames, isShown, onShown } from '../../src/modules/visible-loop';
 import { faders, CHANNELS, SUBS, faderDecibels, faderPosition, FADER_OFF } from './faders';
@@ -26,6 +26,7 @@ import { tapOrHold } from '../../src/core/tap-or-hold';
 
 import { pushRot } from '../../src/modules/elma-knob';
 import { announce } from '../../src/app/announce';
+import { mayAct } from '../../src/core/two-presses';
 import { positionOf, faderModuleHtml, NO_TAP_WHY, setAuxiliaryPage, auxiliaryRotation, sensitivityRotation, names, levelOf, faderCapPosition, depthOf, panOf, pushOf, pullOf, placed, placedLive, followTap, movingAtTap, tapeStack, setTapeStack, stackSource, sendOfPosition, sendPosition, paintSendKnob } from './M470F';
 import { placement, placementLive, onPlacement, type PlaceLink } from '../../src/modules/venue/current';
 import { onState } from '../../src/state/statebase';
@@ -236,6 +237,10 @@ export class FadersView {
         return;
       }
       if (!faders.online) { if (keyName === 'on') announce(`Channel ${channelNumber}: no change. ${NO_TAP_WHY}`); return; }
+      // The ON key of a channel that brings line-up tone back to a main while a show is ON AIR takes two presses (XTM
+      // issue 400, the row tone_to_main; the TAP marks the strip, issue 403). Off always takes one press.
+      const toneToMain = keyName === 'on' && !channel.on && channel.tone === true && (channel.m1 || channel.m2 || channel.subs.some(Boolean));
+      if (toneToMain && !mayAct({ row: 'tone_to_main', target: `faders/${channelNumber}/on`, root: this.element, selector: `[data-mf-mod="${channelNumber}"] [data-mf-key="on"]`, words: `CH ${channelNumber} ON WITH TONE`, event: clickEvent })) return;
       // A wink key winks when it is pushed, through the draws that follow (render).
       if (key.classList.contains('mf-wink')) this.winked = { channelNumber: channelNumber, keyName: keyName, at: performance.now() };
       const sub = /^sub(\d)$/.exec(keyName), auxiliaryOn = /^aon(\d)$/.exec(keyName);
@@ -522,7 +527,7 @@ export class FadersView {
       }
     }
     // The meters of the strips in each frame (the vane of the VU (Volume Unit) and the bars have their own ballistics).
-    this.meters.paint((channelKey) => (faders.online ? faders.ch(+channelKey).dbfs : null));
+    this.meters.paint((channelKey) => (faders.online ? faders.ch(+channelKey).dbfs : null), (channelKey) => toneOf(faders.online ? faders.ch(+channelKey) : null));
     this.paintSources();
     if (faders.stamp === this.stamp) return;
     this.stamp = faders.stamp;

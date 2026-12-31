@@ -13,6 +13,8 @@
       "src/core/escape-markup",
       "src/core/shows",
       "src/core/tap-base",
+      "src/core/tap-or-hold",
+      "src/core/two-presses",
       "src/meters/pod22",
       "src/modules/board-parts",
       "src/modules/channels-bank",

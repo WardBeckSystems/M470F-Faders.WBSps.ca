@@ -32,6 +32,8 @@ export interface Faders {
   track_feeds: TrackFeed[];
   /** Any channel or sub-group is on air (on_air.rs). */
   on_air: boolean;
+  /** A press of TONE OFF would change something, or tone is left on an INTERCOM talk (tone.rs). */
+  tone: boolean;
 }
 
 /** One M470F channel. Why: the M470F draws itself from it. */
@@ -112,6 +114,10 @@ export interface FaderCh {
   track_pan: boolean;
   /** On air: the channel has a source and its gain reaches MASTER, straight or through a sub-group (on_air.rs). */
   on_air: boolean;
+  /** Line-up tone is upstream of the strip (tone.rs, XTM issue 403). */
+  tone: boolean;
+  /** The generator of that tone ("": none). */
+  tone_from: string;
 }
 
 /** One auxiliary send of a strip or a sub-group. Why: the auxiliary keys and knobs of the M470A and the M473 draw from it. */
@@ -163,6 +169,10 @@ export interface Group {
   dbfs: number[];
   /** On air: its signal reaches MASTER (on_air.rs). */
   on_air: boolean;
+  /** Line-up tone is on the flow of its own or on its INSERT return (tone.rs). */
+  tone: boolean;
+  /** The generator of that tone ("": none). */
+  tone_from: string;
 }
 
 /** An auxiliary master (M479). Why: the M479 face draws from it. */
@@ -247,7 +257,7 @@ export interface TrackFeed {
 }
 
 /** The POST /api/faders body: one strip, one send of a strip, one sub-group, one send of a sub-group or one auxiliary master. Why: `post` applies exactly one of them; `group` wins over `aux_master`, and that over `ch`. */
-export type FadersPost = ChSet | ChAuxSet | GroupSet | GroupAuxSet | AuxMasterSet | GcaSet | ListenPointSet | SoloModeSet | ListenClearSet | TrackSet | TrackFeedSet;
+export type FadersPost = ChSet | ChAuxSet | GroupSet | GroupAuxSet | AuxMasterSet | GcaSet | ListenPointSet | SoloModeSet | ListenClearSet | ToneOffSet | TrackSet | TrackFeedSet;
 
 /** A change to one M470F strip: `ch` and the keys that change. Why: the M470F keys, knobs and fader send it. */
 export interface ChSet {
@@ -397,6 +407,12 @@ export interface SoloModeSet {
 export interface ListenClearSet {
   /** true: put every SOLO, PFL and AFL key out. false: nothing. */
   listen_clear: boolean;
+}
+
+/** TONE OFF: `tone_off`. Why: the TONE OFF key of the console sends it (XTM (Ward-Beck XTM console) issue 403). */
+export interface ToneOffSet {
+  /** true: close every channel and sub-group input that carries line-up tone. false: nothing. */
+  tone_off: boolean;
 }
 
 /** A change to the output of one track: `track` 1 … 32. Why: the track output level and CUT send it. */

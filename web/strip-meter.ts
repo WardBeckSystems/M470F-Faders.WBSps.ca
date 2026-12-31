@@ -44,8 +44,16 @@ const vuTheme = (): boolean => {
   return vu;
 };
 
-/** One strip meter: its key, its bars, the SVGs of bars that stretch (the M470R's), its needle, its VU and its module. */
-interface Strip { key: string; rack: Pod22Rack8 | null; tall: HTMLCollectionOf<SVGSVGElement> | null; needle: Element | null; vu: HTMLElement | null; module: HTMLElement }
+/** What a strip says of line-up tone (XTM (Ward-Beck XTM console) issue 403): the generator, and whether the strip is on. */
+export interface StripTone { from: string; on: boolean }
+
+/** Gives the tone of a channel or a sub-group of the TAP's answer, null for none. An older TAP has no `tone`. */
+export const toneOf = (strip: { tone?: boolean; tone_from?: string; on: boolean } | null | undefined): StripTone | null =>
+  strip?.tone ? { from: strip.tone_from || 'a generator', on: strip.on } : null;
+
+/** One strip meter: its key, its bars, the SVGs of bars that stretch (the M470R's), its needle, its VU, its module, the
+ *  element that holds the meter, and the tone that its TONE mark shows now ('': no mark). */
+interface Strip { key: string; rack: Pod22Rack8 | null; tall: HTMLCollectionOf<SVGSVGElement> | null; needle: Element | null; vu: HTMLElement | null; module: HTMLElement; host: HTMLElement; tone: string }
 
 /** The meters of each strip below a root, after a render: `[data-strip-meter="<key>"]` holds `.strip-bars` and
  *  `.strip-vu`. Why: the FADERS and SUMMING views move all their meters in one paint. */
@@ -59,7 +67,7 @@ export class StripMeters {
     this.strips = [...root.querySelectorAll<HTMLElement>('[data-strip-meter]')].map((module) => {
       const bars = module.querySelector<HTMLElement>('.strip-bars');
       const vuElement = module.querySelector<HTMLElement>('.strip-vu');
-      return { key: module.dataset.stripMeter!, rack: bars ? this.rackOf(bars) : null, tall: bars?.classList.contains('mf-bars') && !bars.classList.contains('sg-bars') ? bars.getElementsByTagName('svg') : null, needle: vuElement?.querySelector('.ir-vu-needle') ?? null, vu: vuElement, module: module.closest<HTMLElement>('.wbs-mod') ?? module };
+      return { key: module.dataset.stripMeter!, rack: bars ? this.rackOf(bars) : null, tall: bars?.classList.contains('mf-bars') && !bars.classList.contains('sg-bars') ? bars.getElementsByTagName('svg') : null, needle: vuElement?.querySelector('.ir-vu-needle') ?? null, vu: vuElement, module: module.closest<HTMLElement>('.wbs-mod') ?? module, host: module, tone: '' };
     });
     // The content box of each module comes from its ResizeObserver, after the layout of the page and before its paint.
     // Nothing is read from the page here (XTM (Ward-Beck XTM console)#66: the first size() of a render forced about 0.5 s of layout on a page
@@ -100,10 +108,36 @@ export class StripMeters {
     module.style.setProperty('--strip-vu-h', `${((width * 80) / 55.49).toFixed(1)}px`);
   }
 
-  /** Moves each meter for one frame. `levels(key)`: the channels of the strip in dBFS, null when there is no TAP. */
-  paint(levels: (key: string) => number[] | null): void {
+  /**
+   * Shows or takes away the TONE mark of a strip: lit while the strip is on, outlined while it is off. The mark is
+   * made when a strip first carries tone, not with the strip. Its tooltip names the generator.
+   *
+   * Why: a strip must say that it carries line-up tone before it goes to air (XTM issue 403).
+   */
+  private mark(strip: Strip, tone: StripTone | null): void {
+    const shown = tone ? `${tone.on ? 'on' : 'off'} ${tone.from}` : '';
+    if (shown === strip.tone) return;
+    strip.tone = shown;
+    let mark = strip.host.querySelector<HTMLElement>(':scope > .tone-mark');
+    if (!tone) { mark?.remove(); return; }
+    if (!mark) {
+      mark = document.createElement('span');
+      mark.className = 'tone-mark';
+      mark.textContent = 'TONE';
+      mark.setAttribute('role', 'status');
+      strip.host.append(mark);
+    }
+    mark.classList.toggle('tone-mark-off', !tone.on);
+    mark.title = `TONE: this strip carries line-up tone from ${tone.from}. ${tone.on ? 'TONE OFF in the footer closes it.' : 'The strip is off.'}`;
+    mark.setAttribute('aria-label', `Tone from ${tone.from}${tone.on ? '' : ', strip off'}`);
+  }
+
+  /** Moves each meter for one frame. `levels(key)`: the channels of the strip in dBFS, null when there is no TAP.
+   *  `tone(key)`: the line-up tone on the strip, null for none (left out: no marks). */
+  paint(levels: (key: string) => number[] | null, tone?: (key: string) => StripTone | null): void {
     const needle = vuTheme();
     for (const strip of this.strips) {
+      if (tone) this.mark(strip, tone(strip.key));
       const levelsNow = levels(strip.key);
       if (needle) {
         if (strip.needle) moveVane(strip.needle, levelsNow && levelsNow.length ? Math.max(...levelsNow) + 18 : -30);

@@ -57,6 +57,15 @@ Start the Audio Tap (`http://localhost:8467`) and open the XTM.
    says PRESS AGAIN and nothing changes. Push it again within 3 seconds: solo in place is on. Hold Control and click a
    fader that is under its −15 mark: PRESS AGAIN is at the top of the fader; a second Control + click moves it. Set the
    show to REHEARSE: each takes one press.
+10. TONE OFF (XTM #403). Pick a POD-33 tone as the source of channel 3, and a microphone as the source of channel 4.
+    Make sure that TONE is above the meter of channel 3 within 2 seconds, and that the TONE OFF key in the footer is
+    lit. Push TONE OFF: the foot line says "TONE OFF: CH 3", CH ON of channel 3 is off, TONE is an outline, and
+    channel 4 plays on. Push TONE OFF again: "NO TONE".
+11. Do step 10 for each generator (M446, Bit Spitter, batch, arpeggio, Shepard, 8-channel ID), with the tone through
+    an outboard insert, and with the tone on the flow of a sub-group. Send time code to a recorder during a press:
+    the time code must not stop. Send `faders/tone_off` from a control protocol with every page closed.
+12. Set a show ON AIR. Push CH ON of channel 3 (it carries tone): the key says PRESS AGAIN. Push it again within 3
+    seconds: the channel is on.
 
 Last test by hand: not recorded.
 

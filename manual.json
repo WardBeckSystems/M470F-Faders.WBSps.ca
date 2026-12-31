@@ -16,7 +16,7 @@
         },
         {
           "name": "CH ON",
-          "does": "Turns the channel on or off. Off also stops the aux sends that are set to PRE. It starts on."
+          "does": "Turns the channel on or off. Off also stops the aux sends that are set to PRE. It starts on. While a show is ON AIR, CH ON on a channel that carries line-up tone takes two presses: the first press says PRESS AGAIN."
         },
         {
           "name": "PAN",
@@ -104,7 +104,7 @@
         },
         {
           "name": "Meter",
-          "does": "Shows the level of the channel: bars or, in the Ward-Beck.ca and McCurdy.ca looks, a VU meter where 0 VU is −18 dBFS.",
+          "does": "Shows the level of the channel: bars or, in the Ward-Beck.ca and McCurdy.ca looks, a VU meter where 0 VU is −18 dBFS. TONE above the meter means that the channel carries line-up tone. It is lit while the channel is on, and an outline while the channel is off. Its tooltip names the generator.",
           "match": [
             ".wr-mix-meter",
             ".strip-bars",
@@ -185,6 +185,15 @@
             "Push READ and play the take again."
           ],
           "result": "The fader follows the move that you made."
+        },
+        {
+          "title": "take line-up tone off before air",
+          "steps": [
+            "Look for TONE above the meters: each such channel carries tone.",
+            "Push TONE OFF in the footer, under CHANGES. The key is lit while tone is on a path of the console.",
+            "Read the line at the foot of the window. It names each channel that was closed."
+          ],
+          "result": "CH ON is off on each channel that carried tone, so no tone is in MASTER, SUB or AUX. The generators keep running for other users, and time code is not changed. Push CH ON to bring a channel back."
         }
       ],
       "faults": [
@@ -430,7 +439,7 @@
         },
         {
           "name": "Meter",
-          "does": "Shows the level of the channel.",
+          "does": "Shows the level of the channel. TONE above the meter means that the channel carries line-up tone. It is lit while the channel is on, and an outline while the channel is off. Its tooltip names the generator.",
           "match": [
             ".wr-mix-meter",
             ".strip-bars"
@@ -652,7 +661,7 @@
         },
         {
           "name": "Meter",
-          "does": "Shows the level of the group, one bar for each channel of its sound.",
+          "does": "Shows the level of the group, one bar for each channel of its sound. TONE above the meter means that line-up tone is on the flow of the group or on its insert return.",
           "match": [
             ".wr-mix-meter",
             ".strip-bars"
@@ -740,7 +749,8 @@
         }
       ],
       "notes": [
-        "The console has eight M473 modules, SUB 1 to SUB 8. For a stereo group, use an odd and an even number together."
+        "The console has eight M473 modules, SUB 1 to SUB 8. For a stereo group, use an odd and an even number together.",
+        "TONE OFF in the footer takes line-up tone off a group: a flow with tone is taken off the group, and an insert with tone on its return goes out. The channels of the group play on."
       ]
     },
     {

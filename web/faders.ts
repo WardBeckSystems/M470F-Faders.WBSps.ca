@@ -116,7 +116,7 @@ const freshChannel = (channel: number): FaderCh => ({
   ch: channel, stereo: false, flow: '', label: '', sens_db: 0, filt: true, comp: false, filt_module: '', comp_module: '', ins: false, ins_send: '', ins_ret: '', ins_label: '',
   ins_pre_eq: false, ins_pre_eq_send: '', ins_pre_eq_ret: '', ins_pre_eq_label: '', ins_post: false, ins_post_send: '', ins_post_ret: '', ins_post_label: '',
   level_db: 0, pan: 0, push: 0, pull: 0, on: true, solo: false, solo_safe: false, pfl: false, afl: false, m1: true, m2: true, tracks: [], track_pan: false,
-  subs: Array(SUBS).fill(false), gca: 0, aux: Array.from({ length: 8 }, () => 0).map(() => ({ level_db: AUXILIARY_OFF, pre: false, on: true, pan: null, rear: 0 })), dbfs: [], on_air: false,
+  subs: Array(SUBS).fill(false), gca: 0, aux: Array.from({ length: 8 }, () => 0).map(() => ({ level_db: AUXILIARY_OFF, pre: false, on: true, pan: null, rear: 0 })), dbfs: [], on_air: false, tone: false, tone_from: '',
 });
 /** Puts the track and SUB assigns of a POST on a channel as the TAP will: a TAP without the track busses has no list. */
 function applyAssigns(channel: FaderCh, tracks?: Record<string, boolean>, subs?: boolean[] | Record<string, boolean>): void {
@@ -129,11 +129,11 @@ const freshBus = (flow: string): Bus => ({ flow, dbfs: [] });
 /** Gives sub-group `group` with the defaults of the TAP. */
 const freshGroup = (group: number): Group => ({
   group, sub: group, flow: '', label: '', channels: 0, filt: true, comp: true, filt_module: '', comp_module: '', ins: false, ins_send: '', ins_ret: '', ins_label: '',
-  level_db: 0, on: true, m1: true, m2: true, aux: Array.from({ length: 8 }, () => 0).map(() => ({ level_db: AUXILIARY_OFF, pre: false, on: true, pan: null, rear: 0 })), dbfs: [], on_air: false,
+  level_db: 0, on: true, m1: true, m2: true, aux: Array.from({ length: 8 }, () => 0).map(() => ({ level_db: AUXILIARY_OFF, pre: false, on: true, pan: null, rear: 0 })), dbfs: [], on_air: false, tone: false, tone_from: '',
 });
 
 /** The reply as a TAP gives it: one from before the SOLO mode, the PFL point or "on air" (XTM #401) has none of them. */
-type Reply = Omit<Faders, 'solo_in_place' | 'pfl_point' | 'listen_clear' | 'on_air'> & Partial<Pick<Faders, 'solo_in_place' | 'pfl_point' | 'listen_clear' | 'on_air'>>;
+type Reply = Omit<Faders, 'solo_in_place' | 'pfl_point' | 'listen_clear' | 'on_air' | 'tone'> & Partial<Pick<Faders, 'solo_in_place' | 'pfl_point' | 'listen_clear' | 'on_air' | 'tone'>>;
 
 /** The state of the console, its poll and its changes. Why: one client for all the racks of the console. */
 class FadersClient {
@@ -255,7 +255,7 @@ class FadersClient {
     if (!this.online) return;
     const post = () => { this.lastRequest = fetch(`${DAEMON}/api/faders`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: isListenKey(body) }).catch(() => {}); };
     // The settings of the console as a whole (the SOLO mode, the PFL point): the next poll shows them.
-    if ('solo_in_place' in body || 'pfl_point' in body || 'listen_clear' in body) return post();
+    if ('solo_in_place' in body || 'pfl_point' in body || 'listen_clear' in body || 'tone_off' in body) return post();
     if ('gca' in body && !('ch' in body)) {
       // a GCA master (M470G): {gca, level_db?, on?}
       const amplifier = this.s.gcas.find((amplifier) => amplifier.gca === body.gca);

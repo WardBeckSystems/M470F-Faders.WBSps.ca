@@ -23,7 +23,7 @@
 import { patchRack } from '../../src/modules/rack-patch';
 import { automationKeys, chooseAutomation, groupIdentifier } from './automation-keys';
 import { ELMA_KNOB, ELMA_GAIN } from '../../src/modules/elma-knob';
-import { StripMeters, stripBars, stripVu } from './strip-meter';
+import { StripMeters, stripBars, stripVu, toneOf } from './strip-meter';
 import { PG_CAP, installPgDefinitions, pgCapAttribute } from '../../src/modules/pg-fader';
 import { squareVuSvg, moveDial, SQVU_DEFINITIONS } from '../../src/modules/square-vu';
 import { racks } from '../../src/audio/engine/racks';
@@ -249,7 +249,7 @@ export class SummingView {
   private meters = new StripMeters();
   /** Moves the meters of the sub-groups and the square VUs of the M479 in each frame. */
   private paintMeters(): void {
-    this.meters.paint((groupKey) => (faders.online ? faders.s.groups.find((group) => group.group === +groupKey)?.dbfs ?? [] : null));
+    this.meters.paint((groupKey) => (faders.online ? faders.s.groups.find((group) => group.group === +groupKey)?.dbfs ?? [] : null), (groupKey) => toneOf(faders.online ? faders.s.groups.find((group) => group.group === +groupKey) : null));
     // The square VUs of the M479, from the auxiliary bus of the TAP (−20 dBFS = 0 VU).
     this.element.querySelectorAll<HTMLElement>('[data-am-vu]').forEach((meter) => {
       const level = faders.online ? faders.s.buses.aux.dbfs[+meter.dataset.amVu!] ?? -120 : -120, needle = meter.querySelector('.ir-vusq-needle');

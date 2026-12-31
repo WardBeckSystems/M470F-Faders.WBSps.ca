@@ -465,3 +465,8 @@ html body .sg-mod .sg-fm > .mf-automation { left: auto; right: 30px; top: 34%; w
 .mf-auxpan button:focus-visible { outline: 2px solid var(--focus-ring, #38bdf8); }
 /* paired with the router rack (rack-pair.ts): neither half turns over to the other's face */
 .mf-paired [data-mf-key="page"] { opacity: 0.3; pointer-events: none; }
+/* TONE above the meter (strip-meter.ts, XTM #403): the strip carries line-up tone. Lit while the strip is on,
+   outlined while it is off. The mark is made only when a strip carries tone. */
+.tone-mark { position: absolute; top: 0; right: 0; z-index: 3; padding: 1px 3px; border: 1px solid #ffb020; border-radius: 2px; background: #ffb020; color: #1a1205; font: 800 7px/1.2 ui-monospace, monospace; letter-spacing: 0.3px; }
+.tone-mark.tone-mark-off { background: transparent; color: #ffb020; }
+.mf-route-top:has(> .tone-mark) { position: relative; }
