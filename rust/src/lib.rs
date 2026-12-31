@@ -139,6 +139,8 @@ pub mod types;
 mod worker;
 #[cfg(test)]
 mod api_tests;
+#[cfg(test)]
+mod own_process;
 pub mod body;
 pub use mix::{apply, auxiliary_gain, fader_gain, fold, pan_law, send_live, sensitivity_to_gain};
 pub use names::{after_inserts, group_insert_return_flow, group_insert_send_flow, group_insert_module, group_send_flow, insert_return_flow, insert_send_flow, insert_feed, insert_module, rack_out, send_flow};
