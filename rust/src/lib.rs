@@ -550,7 +550,9 @@ fn peaks_in_decibels(peaks: &[f32]) -> Vec<f64> {
 ///
 /// Why: the face polls it, and the signal path and the parameters read it.
 pub fn status() -> Value {
-    serde_json::to_value(reply(&lock(rack()))).unwrap_or_default()
+    // The audio thread waits for this lock: it is held for the copy only, and the text is built after that.
+    let reply = reply(&lock(rack()));
+    serde_json::to_value(reply).unwrap_or_default()
 }
 
 /// Gives the typed reply of rack `state` (types.rs). Why: `status` serves it as JSON, and the tests check its JSON.
