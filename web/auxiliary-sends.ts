@@ -29,6 +29,7 @@ import { winkKey } from './strip-keys';
 import { openAuxiliaryPan } from './aux-pan';
 import { auxiliaryMasterRow, auxiliaryNames } from './summing';
 import { shellOf, banksNowShown } from './lazy-banks';
+import { nameSendControls } from './parameter-names';
 import { SEND_MARKS, SEND_OFF, sendCapPosition, sendFaderPosition, sendFeeds, sendMark, sendOfCap } from './send-taper';
 import { AUXILIARY_BUSES, AUXILIARY_PICKED_EVENT, pickAuxiliary, pickedAuxiliary, wireAuxiliaryOpen } from './auxiliary-pick';
 
@@ -82,7 +83,7 @@ function sendFader(channel: FaderCh, auxiliary: number): string {
 export function sendStripHtml(channelNumber: number, auxiliary: number): string {
   const channel = faders.ch(channelNumber), send = channel.aux[auxiliary - 1] ?? { level_db: SEND_OFF, pre: false, on: true };
   const name = channel.stereo ? `ST ${channelNumber}` : channelName(channelNumber), on = send.on !== false, blocked = sendBlocked(channel, auxiliary);
-  return `<section class="wbs-mod mf-mod sends-mod${faders.online ? '' : ' ir-idle'}" data-mf-mod="${channelNumber}" data-sends-auxiliary="${auxiliary}"${channelNumber > 1 && channelNumber % BANK === 1 ? ' data-rack-break="rack"' : ''} aria-label="${escapeMarkup(`M470S send of ${name} to AUX ${auxiliary}`)}">
+  return nameSendControls(`<section class="wbs-mod mf-mod sends-mod${faders.online ? '' : ' ir-idle'}" data-mf-mod="${channelNumber}" data-sends-auxiliary="${auxiliary}"${channelNumber > 1 && channelNumber % BANK === 1 ? ' data-rack-break="rack"' : ''} aria-label="${escapeMarkup(`M470S send of ${name} to AUX ${auxiliary}`)}">
     <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M470S</span></div>
     <div class="mf-page sends-page">
       <div class="sends-screen"><b>AUX ${auxiliary}</b><span>${escapeMarkup(auxiliaryName(auxiliary))}</span></div>
@@ -96,7 +97,7 @@ export function sendStripHtml(channelNumber: number, auxiliary: number): string 
     ${maskingTape(names, String(channelNumber), name, { className: 'mf-name', attributes: ` data-mf-name="${channelNumber}"` })}
     <div class="wbs-mod-does">SEND</div>
     <div class="mod-id" aria-hidden="true">SND${auxiliary}·${channelNumber}</div>
-  </section>`;
+  </section>`, channelNumber, auxiliary);
 }
 
 /** Gives one auxiliary key of the M479S: its number and the name on its tape; disabled where this Audio Tap has no such send. */

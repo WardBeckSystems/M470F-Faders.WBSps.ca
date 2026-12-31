@@ -37,6 +37,7 @@ import { lostSource } from './lost-source';
 import { faderCapPosition, auxiliaryRotation, FADER_SCALE, key, wink, winkKey, winkRow, dB, insKey, insRx, auxiliarySilk, NO_TAP_WHY, sendKnob, sendOfPosition, sendPosition, paintSendKnob } from './M470F';
 import { escapeMarkup } from '../../src/core/escape-markup';
 import { announce } from '../../src/app/announce';
+import { nameGroupControls, nameMasterControls } from './parameter-names';
 
 /** The names of the sub-groups on their tapes, kept in this browser. */
 const names = tapeStore('xtm.summing');
@@ -65,7 +66,7 @@ export function m473Html(groupNumber: number): string {
     </div>`).reverse().join('');
   const width = group.channels ? `${group.channels} CH` : '';
   const insertReturn = insRx('sg', groupNumber, group); // Its INSERT return in the bottom screw.
-  return `<section class="wbs-mod mf-mod sg-mod${faders.online ? '' : ' ir-idle'}${insertReturn.className}" data-mf-mod="${groupNumber}" aria-label="${escapeMarkup(`M473 sub group ${groupNumber}`)}">
+  return nameGroupControls(`<section class="wbs-mod mf-mod sg-mod${faders.online ? '' : ' ir-idle'}${insertReturn.className}" data-mf-mod="${groupNumber}" aria-label="${escapeMarkup(`M473 sub group ${groupNumber}`)}">
     <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M473</span></div>
     <div class="mf-page sg-page">
       <!-- INSERT and CH ON above the screen, the AUXes on the right above the meter, the fader the full height, the meter
@@ -91,7 +92,7 @@ export function m473Html(groupNumber: number): string {
     ${maskingTape(names, String(groupNumber), group.label ? group.label.toUpperCase().slice(0, 12) : `GROUP ${groupNumber}`, { className: 'mf-name', attributes: ` data-sg-name="${groupNumber}"` })}
     <div class="wbs-mod-does">SUB GROUP</div>
     ${insertReturn.html}
-  </section>`;
+  </section>`, groupNumber);
 }
 
 /**
@@ -107,14 +108,14 @@ export function m473Html(groupNumber: number): string {
  */
 export function auxiliaryMasterRow(masterNumber: number): string {
   const master = faders.s.aux_masters[masterNumber - 1] ?? { level_db: 0, on: true };
-  return `<div class="sg-auxm">
+  return nameMasterControls(`<div class="sg-auxm">
       <div class="sg-auxvu" data-am-vu="${masterNumber - 1}">${squareVuSvg(undefined, 'crop')}</div>
       ${winkKey(`data-mf-key="am${masterNumber}"`, master.on, 'green', 'ON', `AUX ${masterNumber} ON`)}
       <div class="wr-pan mf-auxknob" style="--rot:${auxiliaryRotation(master.level_db)}deg">${auxiliarySilk(true)}${ELMA_GAIN}
         <input type="range" class="wr-mix-pan" data-mf="am${masterNumber}" min="${AUXILIARY_OFF}" max="${AUXILIARY_MAXIMUM}" step="0.5" value="${master.level_db}" aria-label="${escapeMarkup(`AUX ${masterNumber} master`)}" title="${escapeMarkup(`AUX ${masterNumber} ${dB(master.level_db, AUXILIARY_OFF)} (double-click: 0 dB)`)}"${faders.online ? '' : ' disabled'}></div>
       <span class="mf-lbl" data-auxiliary-open="${masterNumber}" role="button" tabindex="0" title="${escapeMarkup(`AUX ${masterNumber}: touch to put its sends on faders (AUX SENDS)`)}">AUX ${masterNumber}</span>
       ${maskingTape(auxiliaryNames, String(masterNumber), '', { className: 'mf-name sg-auxtape', attributes: ` data-am-name="${masterNumber}"` })}
-    </div>`;
+    </div>`);
 }
 
 /** `top`: the highest auxiliary of the module, auxiliary top … top − 3 from the top down: two M479s hold the eight (user, 2026-12-17: "8 auxiliaries"). */

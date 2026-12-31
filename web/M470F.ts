@@ -38,6 +38,7 @@ import { names, stackedTapes } from './tape-stack';
 import { escapeMarkup } from '../../src/core/escape-markup';
 import { gcaSpoken } from './group-names';
 import { groupMark, groupMarkWords } from './group-state';
+import { nameChannelControls } from './parameter-names';
 
 export { decibelsText as dB, key, winkKey, wink, winkRow } from './strip-keys';
 export { placedLive, placed, levelOf, panOf, pullOf, pushOf, depthOf, followTap, movingAtTap, positionOf, channelName as chName } from './placed';
@@ -327,7 +328,7 @@ export function faderModuleHtml(channelNumber: number, route: boolean, pinned = 
   const routeModel = channelNumber >= M460_FIRST_CHANNEL ? 'M460' : 'M470R';
   const insertReturn = channelInsertReturns(channel);
   const sign = groupSign(channel);
-  return `<section class="wbs-mod mf-mod${route ? ' mf-route' : ''}${pinned ? ' mf-pinned' : ''}${faders.online ? '' : ' ir-idle'}${insertReturn.className}" data-mf-mod="${channelNumber}"${!pinned && channelNumber > 1 && channelNumber % 8 === 1 ? ' data-rack-break="rack"' : ''} aria-label="${escapeMarkup(`${route ? `${routeModel} assignment` : 'M470F fader'} ${name}`)}">
+  return nameChannelControls(`<section class="wbs-mod mf-mod${route ? ' mf-route' : ''}${pinned ? ' mf-pinned' : ''}${faders.online ? '' : ' ir-idle'}${insertReturn.className}" data-mf-mod="${channelNumber}"${!pinned && channelNumber > 1 && channelNumber % 8 === 1 ? ' data-rack-break="rack"' : ''} aria-label="${escapeMarkup(`${route ? `${routeModel} assignment` : 'M470F fader'} ${name}`)}">
     <!-- M470F the fader, M470R its routing page (user, 2026-12-06: "M470F … f Fader", "then the M470R") -->
     <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>${route ? routeModel : 'M470F'}</span></div>
     ${route ? routePage(channel) : faderPage(channel).replace('class="pgf mf-pg"', `class="pgf mf-pg"${pgCapAttribute(names.colours[String(channelNumber)])}`)}
@@ -351,5 +352,5 @@ export function faderModuleHtml(channelNumber: number, route: boolean, pinned = 
          1-12 in the bottom left corner", "they each need a rack and channel ID"): the FADERS rack, channel 1 … 12 -->
     <div class="mod-id" aria-hidden="true">FDR1·${channelNumber}</div>
     ${insertReturn.html}
-  </section>`;
+  </section>`, channelNumber);
 }
