@@ -506,7 +506,8 @@ mod tests {
     }
 
     /// The listen keys, SOLO CLEAR and the mode of SOLO are not in the change log; the mode is marked on air; the two
-    /// console settings are the last parameters of the list.
+    /// console settings come after every parameter from before them (the PRE rules, the second inputs and REPLAY are
+    /// newer, and come after them).
     #[test]
     fn the_listen_keys_and_the_solo_mode_are_without_undo_and_the_new_parameters_are_last() {
         let parameters = super::params();
@@ -518,8 +519,9 @@ mod tests {
             assert!(!of(path).without_undo, "{path} is a setting: an undo may set it back");
         }
         assert!(of("faders/solo_in_place").on_air && of("faders/3/solo").on_air && !of("faders/3/pfl").on_air && !of("faders/pfl_point").on_air);
-        let last_two: Vec<&str> = parameters[parameters.len() - 2..].iter().map(|parameter| parameter.path.as_str()).collect();
-        assert_eq!(last_two, ["faders/solo_in_place", "faders/pfl_point"]);
+        let older = parameters.iter().position(|parameter| parameter.path == "faders/aux/8/on").expect("the ON of the last auxiliary master") + 1;
+        let next_two: Vec<&str> = parameters[older..older + 2].iter().map(|parameter| parameter.path.as_str()).collect();
+        assert_eq!(next_two, ["faders/solo_in_place", "faders/pfl_point"]);
         assert_eq!(of("faders/pfl_point").kind, wbs_plugin::params::Kind::Enum(vec!["input".into(), "pre_eq".into(), "post_eq".into(), "pre_fader".into()]));
         let (_, body) = of("faders/pfl_point").body(&serde_json::json!("post_eq")).unwrap();
         assert_eq!(body, serde_json::json!({"pfl_point": "post_eq"}));
@@ -673,12 +675,13 @@ mod tests {
         assert!(!hop.inputs.contains(&Input::Flow("in-1".into())), "CH 1 off: {}", words(&hop));
     }
 
-    /// The PRE rule of each auxiliary master comes after every parameter from before it (the parameters of the second
-    /// inputs are newer, and come after it), an option list with `channel_on` first, and its body sets the rule.
+    /// The PRE rule of each auxiliary master comes after every parameter from before it (the last of them is the place
+    /// of PFL; the parameters of the second inputs are newer, and come after the rules), an option list with
+    /// `channel_on` first, and its body sets the rule.
     #[test]
     fn the_rules_of_the_sends_before_the_fader_come_after_the_older_parameters() {
         let parameters = super::params();
-        let older = parameters.iter().position(|parameter| parameter.path == "faders/aux/8/on").expect("the ON of the last auxiliary master") + 1;
+        let older = parameters.iter().position(|parameter| parameter.path == "faders/pfl_point").expect("the place of PFL") + 1;
         let last = &parameters[older..older + crate::AUXILIARIES];
         for (index, parameter) in last.iter().enumerate() {
             assert_eq!(parameter.path, format!("faders/aux/{}/pre_rule", index + 1));
@@ -687,7 +690,7 @@ mod tests {
         assert_eq!(last[2].label, "M479 AUX 3 · PRE RULE");
         assert_eq!(last[2].body(&serde_json::json!("cut_when_open")).unwrap().1, serde_json::json!({"aux_master": 3, "pre_rule": "cut_when_open"}));
         assert!(last[2].body(&serde_json::json!("sometimes")).is_err(), "an unknown word is an error");
-        assert_eq!(parameters.len(), older + crate::AUXILIARIES + crate::second_input::parameters().len(), "only the parameters of the second inputs come after");
+        assert_eq!(parameters[older + crate::AUXILIARIES].path, "faders/1/second/input", "the parameters of the second inputs come next");
     }
 
     /// A PRE-FADER send that the PRE rule of its auxiliary master cuts is not on the path of wbs-faders-aux; a send after
