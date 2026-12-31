@@ -44,6 +44,19 @@ Start the Audio Tap (`http://localhost:8467`) and open the XTM.
    again: the bucket comes back.
 5. Open CONSOLE → SUMMING. Select a bus on an M473. Make sure that M1 / M2, the AUX sends and its fader route it to the
    masters and the auxes.
+6. On air with no page (XTM #401). Close every XTM window. Give channel 1 a source:
+   `curl -s localhost:8467/api/faders -d '{"ch":1,"flow":"wbs-flow-ref-tone"}'`. Read
+   `curl -s localhost:8467/api/faders | jq '.channels[0].on_air, .on_air'`: both are `true`. Send `{"ch":1,"on":false}`:
+   both are `false`. Send `{"ch":1,"on":true,"m1":false,"m2":false}`: `false`. Send `{"ch":1,"subs":{"1":true}}`:
+   `true`, and `.groups[0].on_air` is `true`.
+7. Subscribe an NMOS IS-07 receiver to `faders/1/on_air`. Switch CH ON of channel 1 off and on fast. Make sure that the
+   receiver gets each change, in order, and nothing more in the next 3 seconds. Restart the Tap: the receiver has the
+   right value again within some seconds.
+8. Rest the fader of a channel at its bottom and move it a little. Make sure that the tally does not flicker.
+9. Two presses (XTM #400). Set a show ON AIR. On the circuit board of the M475A, push SOLO IN PLACE one time: the key
+   says PRESS AGAIN and nothing changes. Push it again within 3 seconds: solo in place is on. Hold Control and click a
+   fader that is under its −15 mark: PRESS AGAIN is at the top of the fader; a second Control + click moves it. Set the
+   show to REHEARSE: each takes one press.
 
 Last test by hand: not recorded.
 

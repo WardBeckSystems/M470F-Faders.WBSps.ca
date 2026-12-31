@@ -97,7 +97,7 @@
         },
         {
           "name": "Fader",
-          "does": "Sets the level of the channel, from off at the bottom to 15 dB of gain at the top. Unity gain is at the −15 mark. A double-click or Control + click goes to unity.",
+          "does": "Sets the level of the channel, from off at the bottom to 15 dB of gain at the top. Unity gain is at the −15 mark. A double-click or Control + click goes to unity. While the show of the channel is ON AIR, a Control + click that raises the fader takes two presses: the first press says PRESS AGAIN, and the second press within 3 seconds moves the fader.",
           "match": [
             "[data-mf=\"lvl\"]"
           ]

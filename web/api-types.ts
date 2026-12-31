@@ -30,6 +30,8 @@ export interface Faders {
   tracks: Track[];
   /** The eight direct track feeds (the strips of the M460 rack). */
   track_feeds: TrackFeed[];
+  /** Any channel or sub-group is on air (on_air.rs). */
+  on_air: boolean;
 }
 
 /** One M470F channel. Why: the M470F draws itself from it. */
@@ -108,6 +110,8 @@ export interface FaderCh {
   tracks: number[];
   /** PAN TO TRACK: the channel PAN shares the signal between the odd and the even tracks. */
   track_pan: boolean;
+  /** On air: the channel has a source and its gain reaches MASTER, straight or through a sub-group (on_air.rs). */
+  on_air: boolean;
 }
 
 /** One auxiliary send of a strip or a sub-group. Why: the auxiliary keys and knobs of the M470A and the M473 draw from it. */
@@ -157,6 +161,8 @@ export interface Group {
   aux: Aux[];
   /** The peak of each channel, dBFS. */
   dbfs: number[];
+  /** On air: its signal reaches MASTER (on_air.rs). */
+  on_air: boolean;
 }
 
 /** An auxiliary master (M479). Why: the M479 face draws from it. */

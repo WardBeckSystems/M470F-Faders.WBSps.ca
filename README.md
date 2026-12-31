@@ -188,7 +188,7 @@ The Audio Tap mixes the sound on this computer. The source goes through the sens
 | 11 | **SAFE** | Protects the strip: playback never moves it. |
 | 12 | **TRIM** | Makes the mode keys write and play a trim offset in place of the move itself. |
 | 13 | **ALL** | Selects the kind of control that the mode keys set. Each push goes to the next kind: ALL, FADER, CUT, SEND, S.CUT, SOFT. |
-| 14 | **Fader** | Sets the level of the channel, from off at the bottom to 15 dB of gain at the top. Unity gain is at the −15 mark. A double-click or Control + click goes to unity. |
+| 14 | **Fader** | Sets the level of the channel, from off at the bottom to 15 dB of gain at the top. Unity gain is at the −15 mark. A double-click or Control + click goes to unity. While the show of the channel is ON AIR, a Control + click that raises the fader takes two presses: the first press says PRESS AGAIN, and the second press within 3 seconds moves the fader. |
 | 15 | **Meter** | Shows the level of the channel: bars or, in the Ward-Beck.ca and McCurdy.ca looks, a VU meter where 0 VU is −18 dBFS. |
 | 16 | **ROUTE** | Turns this strip to its routing face, the M470R. It does nothing while the bucket with the routing is also on the screen. |
 | 17 | **EQ** | Opens the equalizer of this channel. |
@@ -666,7 +666,7 @@ The Tap answers on `http://localhost:8467`. The answers below are from a Tap wit
 All the routes and fields:
 
 ```
-GET  /api/faders   {channels: [...] ×128, groups: [...] ×8, aux_masters: [...] ×8, gcas: [...] ×8, buses: {master, sub, aux}, outs: [...], error}
+GET  /api/faders   {channels: [...] ×128, groups: [...] ×8, aux_masters: [...] ×8, gcas: [...] ×8, buses: {master, sub, aux}, outs: [...], error, on_air}
 POST /api/faders   {"listen_clear": true}   SOLO CLEAR: every SOLO, PFL and AFL key out
 POST /api/faders   {"solo_in_place": true | false}   the mode of SOLO; a change puts every SOLO key out
 POST /api/faders   {"pfl_point": "input" | "pre_eq" | "post_eq" | "pre_fader"}   where PFL takes each strip
@@ -689,6 +689,7 @@ the nearest limit. The typed schema is in [rust/schema](rust/schema).
 | `filt`, `comp`, `ins` | The EQ (equalizer), COMPRESSOR and INSERT switches |
 | `subs` | `[bool ×8]`, or `{"n": bool}` for SUB n only |
 | `outs` | The summing outputs now: `{flow, label, bus: "sub"|"aux", n}` |
+| `on_air` | Read only, on each channel, on each group and for the whole console. See "On air" below |
 
 The Tap transmits `wbs-faders-master` (2 channels), `wbs-faders-sub` (8 channels) and `wbs-faders-aux` (8 channels) as
 MXL (Media eXchange Layer) flows. It also makes `wbs-faders-s<n>` and `wbs-faders-a<n>` (1 channel) while a strip is
@@ -744,6 +745,29 @@ The listen keys and the console's listen settings are parameters too:
 | `faders/listen_clear` | bool | SOLO CLEAR. Reads true while a SOLO, PFL or AFL key is in. Not in the change log and in no snapshot. |
 | `faders/solo_in_place` | bool | The mode of SOLO. Marked on air: solo in place changes the programme. Not in the change log and in no snapshot. |
 | `faders/pfl_point` | enum | `input`, `pre_eq`, `post_eq`, `pre_fader`. In no snapshot. |
+
+### On air
+
+The engine works out which strips reach the programme (`rust/src/on_air.rs`, XTM #401). The page does not have to.
+
+| Path | Kind | True when |
+|---|---|---|
+| `faders/<n>/on_air`, n = 1 … 128 | bool, read only | Channel n has a source, and its gain to MASTER 1 or MASTER 2 is open |
+| `faders/group/<n>/on_air`, n = 1 … 8 | bool, read only | SUB n is ON, is assigned to a master, and a flow of its own or a channel reaches it |
+| `faders/on_air` | bool, read only | A channel or a group is on air |
+
+- The path of a channel is: source, CH ON, the fader, the GCA (ON and level), PAN, then MASTER 1 or 2 directly, or a SUB
+  and from there the group's ON, level and master assign. Each link can break it.
+- While solo in place is on and a SOLO key is in, only the soloed and the SOLO SAFE channels are on air.
+- An AUX send alone is not on air. PFL, AFL and a SOLO that only feeds the monitor change nothing.
+- The engine uses the gain that the fader goes to, not the ramp. It opens at −75 dB and closes below −78 dB, so a fader
+  that rests near its bottom does not make the tally flicker.
+- The engine sets the three kinds of tally itself at each change, without a page. A quick on, off, on gives three
+  events on NMOS IS-07. The parameters carry the mark `own_tally` for this.
+- The same values are in `GET /api/faders` as `on_air`. An older Tap gives no `on_air`.
+
+`faders/solo_in_place` also carries `"two_presses": "solo_mode"`: while a show is ON AIR, a page asks for a second press
+before it turns solo in place on (XTM #400). The Tap itself acts on one message.
 
 A new parameter goes at the end of the list in `rust/src/plugin.rs`: NMOS IS-12 numbers the parameters in that order.
 
@@ -1043,6 +1067,7 @@ MIDI (Musical Instrument Digital Interface) 2.0: see [midi/README.md](midi/READM
 | `rust/src/worker.rs` | The worker thread: it reads the inputs and the returns, mixes, and writes the buses |
 | `rust/src/clerk.rs` | The work around the inputs on the opener thread: the names, the error text, the save, and the summing outputs that come and go |
 | `rust/src/store.rs` | The settings in `faders.json`, with the loads of older files |
+| `rust/src/on_air.rs` | "On air" for each channel, each group and the console, from the gains of the mix; the thread `faders-on-air` sets the tallies |
 | `rust/src/plugin.rs` | The plugin for the Tap host: the route, the signal path and the parameters |
 | `rust/build.rs` | Writes the endpoint catalogue of the plugin |
 | `web/index.ts` | The FADERS and FADER ROUTE racks: the draw, the clicks, the drags and the paint |
