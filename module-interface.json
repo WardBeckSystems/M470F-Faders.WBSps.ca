@@ -4,12 +4,10 @@
   "path": "SUB MODULE - Faders.WBSps.ca",
   "shell": {
     "repository": "https://github.com/WardBeckSystems/XTM.WBSps.ca.git",
-    "commit": "d7855b03d3ea590b244603b2b699bb0d1f0e24db"
+    "commit": "b9ffeea9005bfe1d02e7f50dd8909aeb028a77d7"
   },
   "takes": {
     "shell": [
-      "SUB MODULE - Status.WBSps.ca/web/m524a",
-      "SUB MODULE - Status.WBSps.ca/web/m526",
       "src/app/announce",
       "src/audio/engine/racks",
       "src/core/escape-markup",
@@ -32,7 +30,10 @@
       "src/state/statebase",
       "src/views/xtm/lib/dot-step"
     ],
-    "otherModules": [],
+    "otherModules": [
+      "SUB MODULE - Status.WBSps.ca/web/m524a",
+      "SUB MODULE - Status.WBSps.ca/web/m526"
+    ],
     "packages": [],
     "audioTapWorkspace": [],
     "gitCrates": [
@@ -40,6 +41,8 @@
     ],
     "outside": []
   },
-  "selfContained": true,
-  "notYet": []
+  "selfContained": false,
+  "notYet": [
+    "imports other modules: SUB MODULE - Status.WBSps.ca"
+  ]
 }
