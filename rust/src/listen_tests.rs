@@ -8,14 +8,14 @@ use crate::{fader_gain, pan_law, Strip};
 #[test]
 fn before_is_at_unity_and_after_follows_the_fader() {
     let mut strip = Strip::new();
-    assert_eq!(listen_gains(&strip, 1.0), [0.0; 3], "no key, nothing on either bus");
+    assert_eq!(listen_gains(&strip, 1.0, false), [0.0; 3], "no key, nothing on either bus");
     (strip.before_fader_listen, strip.after_fader_listen) = (true, true);
     (strip.level_decibels, strip.pan) = (-6.0, -0.5);
     let (left, right) = pan_law(-0.5);
     let after = fader_gain(-6.0) * 0.5;
-    assert_eq!(listen_gains(&strip, 0.5), [1.0, left * after, right * after]);
+    assert_eq!(listen_gains(&strip, 0.5, false), [1.0, left * after, right * after]);
     strip.on = false;
-    assert_eq!(listen_gains(&strip, 0.5), [1.0, 0.0, 0.0], "a muted strip is still heard before the fader");
+    assert_eq!(listen_gains(&strip, 0.5, false), [1.0, 0.0, 0.0], "a muted strip is still heard before the fader");
 }
 
 /// A key ramps in and ramps out, and the bus settles to silence.
@@ -30,4 +30,14 @@ fn a_key_ramps_and_settles() {
         add_listen([&[1.0; 4], &[1.0; 4]], [&[1.0; 4], &[1.0; 4]], &mut current, &[0.0; 3], 0.5, &mut buses);
     }
     assert_eq!(current, [0.0; 3]);
+}
+
+/// SOLO is on AFL while SOLO only feeds the monitor, and not in the solo in place mode.
+#[test]
+fn solo_feeds_the_after_fader_bus_only_out_of_solo_in_place() {
+    let mut strip = Strip::new();
+    strip.solo = true;
+    let (left, right) = pan_law(0.0);
+    assert_eq!(listen_gains(&strip, 1.0, false), [0.0, left, right]);
+    assert_eq!(listen_gains(&strip, 1.0, true), [0.0; 3]);
 }

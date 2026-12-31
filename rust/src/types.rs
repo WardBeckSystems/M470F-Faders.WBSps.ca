@@ -82,6 +82,8 @@ pub struct FaderChannel {
     pub on: bool,
     /// SOLO in place.
     pub solo: bool,
+    /// SOLO SAFE: solo in place does not mute the channel.
+    pub solo_safe: bool,
     /// PFL (pre-fader listen): the strip is on the PFL bus.
     #[serde(rename = "pfl")]
     pub before_fader_listen: bool,
@@ -248,4 +250,7 @@ pub struct Faders {
     /// Where PFL (pre-fader listen) takes each strip.
     #[serde(rename = "pfl_point")]
     pub listen_point: crate::ListenPoint,
+    /// The mode of SOLO: true, solo in place (MASTER and SUB carry only the soloed and the safe strips); false, SOLO only
+    /// feeds the monitor.
+    pub solo_in_place: bool,
 }

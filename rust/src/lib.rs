@@ -59,8 +59,12 @@
 //! input section, this is the way"; its first channel). When nothing is routed there, there is no return flow: only
 //! the send, and the signal stays dry. When it is out, there is no send.
 //!
-//! SOLO (of the M470A) is solo in place. While a strip is soloed, MASTER and SUB carry only the soloed strips. The AUXILIARY
-//! sends do not change (PRE-FADER and POST as before).
+//! SOLO (of the M470A) has one mode for the console, `solo_in_place` (at the start: `SOLO_IN_PLACE_AT_START`):
+//! - off: SOLO only feeds the monitor. The strip goes onto the AFL bus (after the fader, PAN kept); MASTER, SUB and
+//!   AUXILIARY do not change.
+//! - on: solo in place. While a strip is soloed, MASTER and SUB carry only the soloed strips and the solo safe strips.
+//!   The AUXILIARY sends do not change (PRE-FADER and POST as before). A strip that is solo safe (`solo_safe`) is never
+//!   muted by the SOLO of another strip.
 //!
 //! PFL (pre-fader listen) and AFL (after-fader listen) are two listen keys of each strip (listen.rs). They put the strip
 //! on their own buses and change no other bus. They are not saved: after a restart no key is in.
@@ -111,13 +115,13 @@
 //! The bodies, as their JSON (JavaScript Object Notation) keys are written on the wire:
 //! - GET  /api/faders:
 //!   `{channels: [{ch, stereo, flow, label, sens_db, filt, comp, filt_module, comp_module, ins,`
-//!   `ins_send, ins_ret, ins_label, level_db, pan, on, solo, pfl, afl, m1, m2, subs: [8], aux: [{level_db, pre, on}] ×8, dbfs}] ×128,`
+//!   `ins_send, ins_ret, ins_label, level_db, pan, on, solo, solo_safe, pfl, afl, m1, m2, subs: [8], aux: [{level_db, pre, on}] ×8, dbfs}] ×128,`
 //!   `groups, aux_masters, buses: {master|sub|aux: {flow, dbfs}}, outs: [{flow, label, bus: "sub"|"aux", n}], error}`
 //!   (`ins_label` is the label of the return, "" while nothing comes back; `outs` are the summing outputs now)
 //! - … `groups: [{group, flow, label, channels, filt, comp, filt_module, comp_module, ins, ins_send, ins_ret,`
 //!   `ins_label, level_db, on, m1, m2, aux: [{level_db, pre, on}] ×8, dbfs: [channels]}] ×8`
 //! - … `aux_masters: [{level_db, on, talk}] ×8` (`talk`: the INTERCOM talk wbs-coms-aux<n> is read)
-//! - POST /api/faders: `{ch: 1…128, flow?, sens_db?, filt?, comp?, ins?, level_db?, pan?, push?, pull?, on?, solo?, pfl?, afl?, m1?,`
+//! - POST /api/faders: `{ch: 1…128, flow?, sens_db?, filt?, comp?, ins?, level_db?, pan?, push?, pull?, on?, solo?, solo_safe?, pfl?, afl?, m1?,`
 //!   `m2?, subs?: [bool ×8] | {"n": bool}}`
 //! - POST /api/faders: `{ch: 1…128, aux: 1…4, level_db?, pre?, on?}`
 //! - POST /api/faders: `{group: 1…8, flow?, filt?, comp?, ins?, level_db?, on?, m1?, m2?}`
@@ -125,6 +129,7 @@
 //! - POST /api/faders: `{aux_master: 1…8, level_db?, on?}`
 //! - POST /api/faders: `{pfl_point: "input"|"pre_eq"|"post_eq"|"pre_fader"}` (where PFL takes each strip; listen.rs);
 //!   GET gives `pfl_point`
+//! - POST /api/faders: `{solo_in_place: bool}` (the mode of SOLO); GET gives `solo_in_place`
 //! - POST /api/faders: `{gca: 1…8, level_db?, on?}` (a GCA (Group Control Amplifier) master, M470G); `{ch, gca: 0…8}`
 //!   puts a strip on a GCA
 //! - … `gcas: [{gca, level_db, on, strips: [ch]}] ×8`; each channel has `gca`: 0 (none) … 8
@@ -166,6 +171,10 @@ use wbs_mxl::MxlFlow;
 use wbs_rackio::lock;
 use worker::worker;
 
+/// The mode of SOLO on a console that nobody set: false, SOLO only feeds the monitor; true, solo in place.
+///
+/// Why one constant: the user has not decided the start mode yet (2026-12-31).
+pub const SOLO_IN_PLACE_AT_START: bool = false;
 /// The number of channels of the console: 1 … 24 are the placement's, 25 … 128 are the user's own (not placed). 128 =
 /// 16 banks of eight (user, 2026-12-13: "Make the console 128 channels wide").
 ///
@@ -297,8 +306,10 @@ pub struct Strip {
     pub pull: f64,
     /// CHANNEL ON.
     pub on: bool,
-    /// SOLO (solo in place).
+    /// SOLO. What it does is the console's mode (`solo_in_place`).
     pub solo: bool,
+    /// SOLO SAFE: solo in place does not mute this strip.
+    pub solo_safe: bool,
     /// PFL (pre-fader listen): the strip is on the PFL bus.
     pub before_fader_listen: bool,
     /// AFL (after-fader listen): the strip is on the AFL bus.
@@ -347,6 +358,7 @@ impl Strip {
             pull: 0.0,
             on: true,
             solo: false,
+            solo_safe: false,
             before_fader_listen: false,
             after_fader_listen: false,
             listen_gains: [0.0; 3],
@@ -372,8 +384,8 @@ impl Strip {
     /// Gives the coefficient of each bus: [0, 1] master L / R from the left / right shares, [2 … 9] sub 1 … 8,
     /// [10 … 17] auxiliary 1 … 8 (from the mono sum).
     ///
-    /// `any_solo`: a strip is soloed. Then a strip that is not soloed is muted on MASTER and SUB (solo in place). Its
-    /// AUXILIARY sends stay.
+    /// `any_solo`: a strip is soloed in place. Then a strip that is neither soloed nor solo safe is muted on MASTER and
+    /// SUB. Its AUXILIARY sends stay.
     ///
     /// Why: the worker ramps each coefficient to this target.
     pub fn coefficients_with(&self, any_solo: bool) -> [f64; COEFFICIENT_COUNT] {
@@ -383,7 +395,7 @@ impl Strip {
     /// post-fader sends follow it; the pre-fader sends do not (as a VCA (Voltage Controlled Amplifier)). Why: the worker mixes with it.
     pub fn coefficients_with_amplifier(&self, any_solo: bool, amplifier_gain: f64) -> [f64; COEFFICIENT_COUNT] {
         let post_fader_gain = self.post() * amplifier_gain;
-        let bus = if any_solo && !self.solo { 0.0 } else { post_fader_gain };
+        let bus = if any_solo && !self.solo && !self.solo_safe { 0.0 } else { post_fader_gain };
         let (gain_left, gain_right) = pan_law(self.pan);
         let mut coefficients = [0.0; COEFFICIENT_COUNT];
         coefficients[0] = if self.master_1 { gain_left * bus } else { 0.0 };
@@ -530,6 +542,8 @@ struct Rack {
     groups: Vec<Group>,
     bus_peak: [Vec<f32>; 3],
     outputs: [Option<Arc<MxlFlow>>; 3],
+    /// The mode of SOLO: solo in place (true), or SOLO only feeds the monitor.
+    solo_in_place: bool,
     /// The place of each strip that PFL takes, one choice for the console.
     listen_point: ListenPoint,
     /// The PFL and AFL transmitters, and their levels.
@@ -553,7 +567,7 @@ impl Rack {
     ///
     /// Why: `rack` starts with it, and the tests of the reply build their own rack with it.
     fn new() -> Rack {
-        Rack { auxiliary_masters: [AUXILIARY_MASTER_START; AUXILIARIES], group_control_amplifiers: [GROUP_CONTROL_AMPLIFIER_START; GROUP_CONTROL_AMPLIFIERS], auxiliary_gains: [1.0; AUXILIARIES], strips: (0..STRIPS).map(|_| Strip::new()).collect(), groups: (0..GROUPS).map(|_| Group::new()).collect(), bus_peak: Default::default(), outputs: Default::default(), listen_point: Default::default(), listen_outputs: Default::default(), listen_peak: Default::default(), summing_outputs: Default::default(), sends: (0..STRIPS + GROUPS).map(|_| Default::default()).collect(), error: String::new() }
+        Rack { auxiliary_masters: [AUXILIARY_MASTER_START; AUXILIARIES], group_control_amplifiers: [GROUP_CONTROL_AMPLIFIER_START; GROUP_CONTROL_AMPLIFIERS], auxiliary_gains: [1.0; AUXILIARIES], strips: (0..STRIPS).map(|_| Strip::new()).collect(), groups: (0..GROUPS).map(|_| Group::new()).collect(), bus_peak: Default::default(), outputs: Default::default(), solo_in_place: SOLO_IN_PLACE_AT_START, listen_point: Default::default(), listen_outputs: Default::default(), listen_peak: Default::default(), summing_outputs: Default::default(), sends: (0..STRIPS + GROUPS).map(|_| Default::default()).collect(), error: String::new() }
     }
 }
 
@@ -594,7 +608,7 @@ fn reply(state: &Rack) -> types::Faders {
             types::FaderChannel {
                 channel: strip_index + 1, stereo: strip.stereo, flow: strip.flow.clone(), label: strip.label.clone(), sensitivity_decibels: strip.sensitivity_decibels, equaliser: strip.inserts[0], compressor: strip.inserts[1],
                 equaliser_module: insert_module(strip_index, 0), compressor_module: insert_module(strip_index, 1), insert: strip.point, insert_send: insert_send_flow(strip_index), insert_return: insert_return_flow(strip_index), insert_label: strip.insert_label.clone(),
-                level_decibels: strip.level_decibels, pan: strip.pan, push: strip.push, pull: strip.pull, on: strip.on, solo: strip.solo, before_fader_listen: strip.before_fader_listen, after_fader_listen: strip.after_fader_listen, master_1: strip.master_1, master_2: strip.master_2, subs: strip.subs.to_vec(), gca: strip.group_control_amplifier, auxiliary_sends: auxiliary_replies(&strip.auxiliary_sends), dbfs: levels,
+                level_decibels: strip.level_decibels, pan: strip.pan, push: strip.push, pull: strip.pull, on: strip.on, solo: strip.solo, solo_safe: strip.solo_safe, before_fader_listen: strip.before_fader_listen, after_fader_listen: strip.after_fader_listen, master_1: strip.master_1, master_2: strip.master_2, subs: strip.subs.to_vec(), gca: strip.group_control_amplifier, auxiliary_sends: auxiliary_replies(&strip.auxiliary_sends), dbfs: levels,
             }
         })
         .collect();
@@ -635,7 +649,7 @@ fn reply(state: &Rack) -> types::Faders {
     let widths = auxiliary_widths(&state.groups);
     let auxiliary_masters = state.auxiliary_masters.iter().zip(&TALK).zip(widths).map(|((master, talk), channels)| types::AuxiliaryMaster { level_decibels: master.level_decibels, on: master.on, talk: talk.load(Ordering::Relaxed), channels }).collect();
     let group_control_amplifiers = state.group_control_amplifiers.iter().enumerate().map(|(amplifier_index, amplifier)| types::Gca { gca: amplifier_index + 1, level_decibels: amplifier.level_decibels, on: amplifier.on, strips: state.strips.iter().enumerate().filter(|(_, strip)| strip.group_control_amplifier == amplifier_index + 1).map(|(strip_index, _)| strip_index + 1).collect() }).collect();
-    types::Faders { channels, groups, auxiliary_masters, group_control_amplifiers, buses: types::Buses { master: bus(0), sub: bus(1), auxiliary: bus(2), before_fader_listen: listen_bus(listen::BEFORE_FADER), after_fader_listen: listen_bus(listen::AFTER_FADER) }, summing_outputs, error: state.error.clone(), listen_point: state.listen_point }
+    types::Faders { channels, groups, auxiliary_masters, group_control_amplifiers, buses: types::Buses { master: bus(0), sub: bus(1), auxiliary: bus(2), before_fader_listen: listen_bus(listen::BEFORE_FADER), after_fader_listen: listen_bus(listen::AFTER_FADER) }, summing_outputs, error: state.error.clone(), listen_point: state.listen_point, solo_in_place: state.solo_in_place }
 }
 
 /// Gives the devices of the rack (GET /api/plugins): the 128 M470F channels, the eight M473 sub-groups, then the
@@ -671,7 +685,7 @@ fn devices_of(state: &Rack) -> Vec<wbs_plugin::Device> {
             writes: sends(strip_index),
             reads,
             endpoints: endpoints_for(&id),
-            extra: json!({"level_db": strip.level_decibels, "pan": strip.pan, "solo": strip.solo, "pfl": strip.before_fader_listen, "afl": strip.after_fader_listen, "m1": strip.master_1, "m2": strip.master_2, "subs": strip.subs, "filt": strip.inserts[0], "comp": strip.inserts[1], "ins": strip.point}),
+            extra: json!({"level_db": strip.level_decibels, "pan": strip.pan, "solo": strip.solo, "solo_safe": strip.solo_safe, "pfl": strip.before_fader_listen, "afl": strip.after_fader_listen, "m1": strip.master_1, "m2": strip.master_2, "subs": strip.subs, "filt": strip.inserts[0], "comp": strip.inserts[1], "ins": strip.point}),
             id,
         });
     }
@@ -908,7 +922,7 @@ fn post_strip(body: ChannelSet) {
             *target = value;
         }
     }
-    for (value, target) in [(body.on, &mut strip.on), (body.solo, &mut strip.solo), (body.before_fader_listen, &mut strip.before_fader_listen), (body.after_fader_listen, &mut strip.after_fader_listen), (body.master_1, &mut strip.master_1), (body.master_2, &mut strip.master_2)] {
+    for (value, target) in [(body.on, &mut strip.on), (body.solo, &mut strip.solo), (body.solo_safe, &mut strip.solo_safe), (body.before_fader_listen, &mut strip.before_fader_listen), (body.after_fader_listen, &mut strip.after_fader_listen), (body.master_1, &mut strip.master_1), (body.master_2, &mut strip.master_2)] {
         if let Some(value) = value {
             *target = value;
         }
@@ -942,6 +956,7 @@ fn post_strip(body: ChannelSet) {
 pub fn post(body: &Map<String, Value>) -> Result<Value, String> {
     match body::parse(body)? {
         FadersPost::ListenPoint(setting) => lock(rack()).listen_point = setting.listen_point,
+        FadersPost::SoloMode(setting) => lock(rack()).solo_in_place = setting.solo_in_place,
         FadersPost::Group(setting) => post_group(setting),
         FadersPost::GroupAuxiliary(setting) => apply_auxiliary_send(&mut lock(rack()).groups[setting.group - 1].auxiliary_sends[setting.auxiliary - 1], body::SendKeys { level_decibels: setting.level_decibels, before_fader: setting.before_fader, on: setting.on, pan: setting.pan, follow: setting.follow, rear: setting.rear }),
         FadersPost::AuxiliaryMaster(setting) => {
@@ -1179,7 +1194,10 @@ mod tests {
         assert!((soloed[0][0][0] - root_half).abs() < 1e-12 && (soloed[0][1][0] - root_half).abs() < 1e-12, "only the soloed one on the master");
         assert_eq!(soloed[1][0][0], 0.0, "the other muted on its SUB too");
         assert!((soloed[2][0][0] - 1.5).abs() < 1e-12, "AUX untouched by solo");
-        first.solo = false;
+        second.solo_safe = true;
+        let safe = mix(&first, &second);
+        assert!((safe[0][0][0] - 1.5 * root_half).abs() < 1e-12 && (safe[1][0][0] - 0.5 * root_half).abs() < 1e-12, "a solo safe strip is not muted");
+        (first.solo, second.solo_safe) = (false, false);
         let back = mix(&first, &second);
         assert!((back[0][0][0] - 1.5 * root_half).abs() < 1e-12 && (back[1][0][0] - 0.5 * root_half).abs() < 1e-12, "un-solo: both again");
     }

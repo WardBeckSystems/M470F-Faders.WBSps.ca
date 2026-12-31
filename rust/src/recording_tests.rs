@@ -138,6 +138,7 @@ impl Console {
 
     /// Patches the strips and the sub-groups: gains, pans, sends, inserts and flows of each width.
     pub(super) fn patch(&self) {
+        post(json!({"solo_in_place": true}));
         post(json!({"ch": 1, "flow": "test-first", "level_db": -6.0, "pan": -0.5, "subs": [true, true, false, false, false, false, false, false]}));
         post(json!({"ch": 1, "aux": 1, "level_db": -6.0, "pre": true, "on": true}));
         post(json!({"ch": 1, "aux": 2, "level_db": 0.0, "pre": false, "on": true}));

@@ -11,7 +11,8 @@
     "gcas",
     "groups",
     "outs",
-    "pfl_point"
+    "pfl_point",
+    "solo_in_place"
   ],
   "properties": {
     "channels": {
@@ -62,6 +63,10 @@
           "$ref": "#/definitions/ListenPoint"
         }
       ]
+    },
+    "solo_in_place": {
+      "description": "The mode of SOLO: true, solo in place (MASTER and SUB carry only the soloed and the safe strips); false, SOLO only feeds the monitor.",
+      "type": "boolean"
     }
   },
   "definitions": {
@@ -94,6 +99,7 @@
         "push",
         "sens_db",
         "solo",
+        "solo_safe",
         "stereo",
         "subs"
       ],
@@ -177,6 +183,10 @@
         },
         "solo": {
           "description": "SOLO in place.",
+          "type": "boolean"
+        },
+        "solo_safe": {
+          "description": "SOLO SAFE: solo in place does not mute the channel.",
           "type": "boolean"
         },
         "pfl": {

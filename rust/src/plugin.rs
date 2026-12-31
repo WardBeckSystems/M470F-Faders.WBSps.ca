@@ -136,12 +136,12 @@ fn hop_in(status: &Value, flow: &str) -> Option<wbs_plugin::path::Hop> {
     };
     let mut hop = Hop::new();
     let mut parts = Vec::new();
-    // SOLO in place: MASTER and SUB (and so the sub-groups) carry only the soloed strips. No change to auxiliary.
-    let any_solo = status["channels"].as_array()?.iter().any(|channel| on(&channel["solo"]));
+    // Solo in place: MASTER and SUB (and so the sub-groups) carry only the soloed and the safe strips. No change to auxiliary.
+    let any_solo = on(&status["solo_in_place"]) && status["channels"].as_array()?.iter().any(|channel| on(&channel["solo"]));
     let solo = bus != "aux" && any_solo;
     for channel in status["channels"].as_array()? {
         let flow = channel["flow"].as_str().unwrap_or("");
-        if flow.is_empty() || !on(&channel["on"]) || (solo && !on(&channel["solo"])) {
+        if flow.is_empty() || !on(&channel["on"]) || (solo && !heard_in_solo(channel)) {
             continue;
         }
         let number = channel["ch"].as_u64().unwrap_or(0);
@@ -214,7 +214,12 @@ fn hop_in(status: &Value, flow: &str) -> Option<wbs_plugin::path::Hop> {
         Vec::new()
     };
     let off = if off.is_empty() { String::new() } else { format!(" (M479 AUX {} OFF)", off.join(", ")) };
-    Some(hop.step(format!("Summed onto {out}{}{off}", if solo { " (SOLO: the soloed strips only)" } else { "" })))
+    Some(hop.step(format!("Summed onto {out}{}{off}", if solo { " (SOLO IN PLACE: the soloed and the solo safe strips only)" } else { "" })))
+}
+
+/// Tells if solo in place lets a channel through: it is soloed or solo safe.
+fn heard_in_solo(channel: &Value) -> bool {
+    on(&channel["solo"]) || on(&channel["solo_safe"])
 }
 
 /// Gives the signal path of the PFL (pre-fader listen) or AFL (after-fader listen) bus: the strips with its key in.
@@ -222,7 +227,8 @@ fn listen_hop(status: &Value, key: &str, where_taken: &str) -> Option<wbs_plugin
     let mut hop = wbs_plugin::path::Hop::new();
     let mut names = Vec::new();
     for channel in status["channels"].as_array()? {
-        if !on(&channel[key]) || channel["flow"].as_str().unwrap_or("").is_empty() {
+        let by_solo = key == "afl" && on(&channel["solo"]) && !on(&status["solo_in_place"]);
+        if !(on(&channel[key]) || by_solo) || channel["flow"].as_str().unwrap_or("").is_empty() {
             continue;
         }
         hop = hop.flow(strip_out(channel));
@@ -285,7 +291,7 @@ fn strip_out(channel: &Value) -> String {
 /// - Its INSERT point return, or its COMPRESSOR or equaliser module, while they are in (their hops give the rest).
 /// - Else its own flow and each strip on its SUB (after their inserts).
 ///
-/// `any_solo`: a strip is soloed. Then only the soloed strips reach the subs.
+/// `any_solo`: a strip is soloed in place. Then only the soloed and the solo safe strips reach the subs.
 ///
 /// Why: the sub-groups are on the path of MASTER and auxiliary.
 fn group_in(status: &Value, group_index: usize, any_solo: bool) -> Vec<String> {
@@ -293,7 +299,7 @@ fn group_in(status: &Value, group_index: usize, any_solo: bool) -> Vec<String> {
     let own = group["flow"].as_str().filter(|flow| !flow.is_empty());
     let strips: Vec<&Value> = status["channels"]
         .as_array()
-        .map(|channels| channels.iter().filter(|channel| on(&channel["on"]) && on(&channel["subs"][group_index]) && !channel["flow"].as_str().unwrap_or("").is_empty() && (!any_solo || on(&channel["solo"]))).collect())
+        .map(|channels| channels.iter().filter(|channel| on(&channel["on"]) && on(&channel["subs"][group_index]) && (!any_solo || heard_in_solo(channel)) && !channel["flow"].as_str().unwrap_or("").is_empty()).collect())
         .unwrap_or_default();
     if own.is_none() && strips.is_empty() {
         return Vec::new();
@@ -327,6 +333,7 @@ pub fn params() -> Vec<wbs_plugin::params::Parameter> {
         parameters.push(Parameter::number(MODULE, format!("{path}/level"), format!("{name} · LEVEL"), fader_range[0], fader_range[1], "dB", 0.1).read(API_PATH, format!("/channels/{index}/level_db")).write(API_PATH, channel_body("level_db")).on_air());
         parameters.push(Parameter::boolean(MODULE, format!("{path}/on"), format!("{name} · CH ON")).read(API_PATH, format!("/channels/{index}/on")).write(API_PATH, channel_body("on")).on_air());
         parameters.push(Parameter::boolean(MODULE, format!("{path}/solo"), format!("{name} · SOLO")).read(API_PATH, format!("/channels/{index}/solo")).write(API_PATH, channel_body("solo")).on_air());
+        parameters.push(Parameter::boolean(MODULE, format!("{path}/solo_safe"), format!("{name} · SOLO SAFE")).read(API_PATH, format!("/channels/{index}/solo_safe")).write(API_PATH, channel_body("solo_safe")));
         // PFL (pre-fader listen) and AFL (after-fader listen) change what the monitor hears, not the programme.
         parameters.push(Parameter::boolean(MODULE, format!("{path}/pfl"), format!("{name} · PFL")).read(API_PATH, format!("/channels/{index}/pfl")).write(API_PATH, channel_body("pfl")));
         parameters.push(Parameter::boolean(MODULE, format!("{path}/afl"), format!("{name} · AFL")).read(API_PATH, format!("/channels/{index}/afl")).write(API_PATH, channel_body("afl")));

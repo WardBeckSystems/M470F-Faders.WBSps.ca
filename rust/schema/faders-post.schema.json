@@ -23,6 +23,9 @@
     },
     {
       "$ref": "#/definitions/ListenPointSet"
+    },
+    {
+      "$ref": "#/definitions/SoloModeSet"
     }
   ],
   "definitions": {
@@ -90,6 +93,10 @@
         },
         "solo": {
           "description": "SOLO in place.",
+          "type": "boolean"
+        },
+        "solo_safe": {
+          "description": "SOLO SAFE: solo in place does not mute the channel.",
           "type": "boolean"
         },
         "pfl": {
@@ -381,6 +388,19 @@
           ]
         }
       ]
+    },
+    "SoloModeSet": {
+      "description": "The mode of SOLO for the console: `solo_in_place`. Why: the monitor module's circuit board sends it.",
+      "type": "object",
+      "required": [
+        "solo_in_place"
+      ],
+      "properties": {
+        "solo_in_place": {
+          "description": "true: solo in place. false: SOLO only feeds the monitor.",
+          "type": "boolean"
+        }
+      }
     }
   }
 }

@@ -182,6 +182,7 @@ fn the_worker_writes_the_same_blocks() {
     };
 
     wbs_faders::start();
+    post(json!({"solo_in_place": true}));
     post(json!({"ch": 1, "flow": "test-first", "level_db": -6.0, "pan": -0.5, "subs": [true, true, false, false, false, false, false, false]}));
     post(json!({"ch": 1, "aux": 1, "level_db": -6.0, "pre": true, "on": true}));
     post(json!({"ch": 1, "aux": 2, "level_db": 0.0, "pre": false, "on": true}));

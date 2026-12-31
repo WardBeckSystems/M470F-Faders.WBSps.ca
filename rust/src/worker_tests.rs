@@ -116,6 +116,7 @@ fn a_pass_writes_the_listen_flows_from_before_and_after_the_fader() {
     lock(rack()).strips[0].flow = source.flow_id.clone();
     // Channel 2 is in SOLO in place: it mutes channel 1 on the masters, not on a listen bus.
     lock(rack()).strips[1].solo = true;
+    lock(rack()).solo_in_place = true;
     REVISION.fetch_add(1, Ordering::Release);
     let mut worker = Worker::new(RUNNING_CLOCKS, Opener::new(PLACES));
     for transmitter in worker.transmitters.iter().chain(&worker.listen_transmitters) {
@@ -142,7 +143,7 @@ fn a_pass_writes_the_listen_flows_from_before_and_after_the_fader() {
             (strip.before_fader_listen, strip.after_fader_listen, strip.on, strip.solo) = (before, after, on, solo);
             (strip.level_decibels, strip.pan) = (-6.0, -0.5);
             // Settled gains, so that each sample has the gain of its bus.
-            strip.listen_gains = crate::listen::listen_gains(strip, 1.0);
+            strip.listen_gains = crate::listen::listen_gains(strip, 1.0, true);
             strip.coefficients = strip.coefficients_with(true);
         }
         worker.lead.reset(Instant::now());
@@ -208,7 +209,7 @@ fn each_listen_place_takes_the_strip_from_its_own_place() {
             let strip = &mut state.strips[0];
             (strip.inserts, strip.point) = ([true, true], true);
             (strip.before_fader_listen, strip.after_fader_listen) = (true, true);
-            strip.listen_gains = crate::listen::listen_gains(strip, 1.0);
+            strip.listen_gains = crate::listen::listen_gains(strip, 1.0, false);
         }
         worker.lead.reset(Instant::now());
         worker.clock = wbs_mxl::ClockedWriter::default();

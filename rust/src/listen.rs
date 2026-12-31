@@ -9,6 +9,8 @@
 //!   no PRE EQ insert yet, so INPUT and PRE EQ are the same signal until one is there. No PFL place is after the fader.
 //! - AFL takes the strip after its fader, CHANNEL ON and GCA (Group Control Amplifier), with its PAN.
 //!
+//! SOLO goes onto AFL too while the console is not in the solo in place mode (`solo_in_place` off).
+//!
 //! Neither changes MASTER, SUB or AUXILIARY. Each bus is its own flow, written all the time (silence while no key is in).
 //! `listening_flow` names the bus that the monitor controller should play now.
 //!
@@ -89,10 +91,10 @@ pub fn listening_flow() -> Option<&'static str> {
 
 /// Notes which bus has a key in. Why: the worker calls it for each block, so `listening_flow` names only a bus that is
 /// written now.
-pub(crate) fn note_listening(strips: &[Strip]) {
+pub(crate) fn note_listening(strips: &[Strip], solo_in_place: bool) {
     let value = if strips.iter().any(|strip| strip.before_fader_listen) {
         BEFORE_FADER + 1
-    } else if strips.iter().any(|strip| strip.after_fader_listen) {
+    } else if strips.iter().any(|strip| on_after_fader_bus(strip, solo_in_place)) {
         AFTER_FADER + 1
     } else {
         0
@@ -100,11 +102,16 @@ pub(crate) fn note_listening(strips: &[Strip]) {
     LISTENING.store(value as u8, Ordering::Relaxed);
 }
 
+/// Tells if `strip` is on the AFL bus: its AFL key is in, or its SOLO while SOLO only feeds the monitor.
+fn on_after_fader_bus(strip: &Strip, solo_in_place: bool) -> bool {
+    strip.after_fader_listen || (strip.solo && !solo_in_place)
+}
+
 /// Gives the gains that `strip` goes to on the listen buses. `amplifier_gain` is the gain of its GCA master.
 ///
 /// Why: SOLO in place does not change them: a listen key hears its own strip.
-pub(crate) fn listen_gains(strip: &Strip, amplifier_gain: f64) -> ListenGains {
-    let after = if strip.after_fader_listen { strip.post() * amplifier_gain } else { 0.0 };
+pub(crate) fn listen_gains(strip: &Strip, amplifier_gain: f64, solo_in_place: bool) -> ListenGains {
+    let after = if on_after_fader_bus(strip, solo_in_place) { strip.post() * amplifier_gain } else { 0.0 };
     let (gain_left, gain_right) = pan_law(strip.pan);
     [if strip.before_fader_listen { 1.0 } else { 0.0 }, gain_left * after, gain_right * after]
 }

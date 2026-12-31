@@ -376,7 +376,7 @@ impl Worker {
     /// masters, and the meters of the buses.
     fn mix(&mut self, block: Block) {
         let mut state = lock(rack());
-        note_listening(&state.strips);
+        note_listening(&state.strips, state.solo_in_place);
         for channel in self.buses.iter_mut().flatten().chain(self.listen_buses.iter_mut().flatten()) {
             channel.clear();
             channel.resize(block.frame_count, 0.0);
@@ -404,7 +404,8 @@ impl Worker {
     /// The strips: the gains ramped, SENSITIVITY, the inserts, the meter, and onto the buses.
     fn mix_strips(&mut self, state: &mut Rack, block: Block) {
         let frame_count = block.frame_count;
-        let any_solo = state.strips.iter().any(|strip| strip.solo);
+        let solo_in_place = state.solo_in_place;
+        let any_solo = solo_in_place && state.strips.iter().any(|strip| strip.solo);
         let listen_point = state.listen_point;
         let Rack { strips, sends, group_control_amplifiers: gcas, .. } = state;
         let now = (self.clocks.now)();
@@ -416,7 +417,7 @@ impl Worker {
             if input.is_empty() {
                 // No flow is assigned (or no audio comes): no DSP (Digital Signal Processing). The gains go to their targets for the next audio.
                 strip.coefficients = targets;
-                strip.listen_gains = listen_gains(strip, amplifier_gain);
+                strip.listen_gains = listen_gains(strip, amplifier_gain, solo_in_place);
                 strip.peak.clear();
                 continue;
             }
@@ -443,7 +444,7 @@ impl Worker {
             let post_gain = strip.post() * amplifier_gain;
             held_peaks(&mut strip.peak, signal, post_gain);
             apply(&signal[0], &signal[width - 1], &workspace.rows, buses);
-            let listen_targets = listen_gains(strip, amplifier_gain);
+            let listen_targets = listen_gains(strip, amplifier_gain, solo_in_place);
             add_listen([&before[0], &before[width - 1]], [&signal[0], &signal[width - 1]], &mut strip.listen_gains, &listen_targets, *step, listen_buses);
             send_to_auxiliaries(signal, &strip.auxiliary_sends, &mut strip.auxiliary_places, strip.pan, &workspace.rows, &mut workspace.levels, auxiliaries);
         }

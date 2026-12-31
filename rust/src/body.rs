@@ -37,6 +37,13 @@ pub struct ListenPointSet {
     pub listen_point: ListenPoint,
 }
 
+/// The mode of SOLO for the console: `solo_in_place`. Why: the monitor module's circuit board sends it.
+#[derive(Serialize, JsonSchema, Debug, PartialEq, Clone, Default)]
+pub struct SoloModeSet {
+    /// true: solo in place. false: SOLO only feeds the monitor.
+    pub solo_in_place: bool,
+}
+
 /// A change to one M470F strip: `ch` and the keys that change. Why: the M470F keys, knobs and fader send it.
 #[derive(Serialize, JsonSchema, Debug, PartialEq, Clone, Default)]
 #[serde(rename = "ChSet")]
@@ -85,6 +92,9 @@ pub struct ChannelSet {
     /// SOLO in place.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub solo: Option<bool>,
+    /// SOLO SAFE: solo in place does not mute the channel.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub solo_safe: Option<bool>,
     /// PFL (pre-fader listen).
     #[serde(skip_serializing_if = "Option::is_none")]
     #[serde(rename = "pfl")]
@@ -250,6 +260,7 @@ pub enum FadersPost {
     AuxiliaryMaster(AuxiliaryMasterSet),
     Gca(GcaSet),
     ListenPoint(ListenPointSet),
+    SoloMode(SoloModeSet),
 }
 
 /// Reads the number `k` from a POST body and clamps it to `r`. Gives None when the key is not there.
@@ -307,6 +318,9 @@ fn auxiliary_send_keys(body: &Map<String, Value>) -> Result<SendKeys, String> {
 ///
 /// Why: `post` applies the typed form only, so each key that it reads is a key of the schema (see the module document).
 pub fn parse(body: &Map<String, Value>) -> Result<FadersPost, String> {
+    if body.contains_key("solo_in_place") {
+        return Ok(FadersPost::SoloMode(SoloModeSet { solo_in_place: switch(body, "solo_in_place").unwrap_or_default() }));
+    }
     if let Some(value) = body.get("pfl_point") {
         let listen_point = value.as_str().and_then(ListenPoint::from_name).ok_or("pfl_point must be input, pre_eq, post_eq or pre_fader")?;
         return Ok(FadersPost::ListenPoint(ListenPointSet { listen_point }));
@@ -375,6 +389,7 @@ pub fn parse(body: &Map<String, Value>) -> Result<FadersPost, String> {
         insert: switch(body, "ins"),
         on: switch(body, "on"),
         solo: switch(body, "solo"),
+        solo_safe: switch(body, "solo_safe"),
         before_fader_listen: switch(body, "pfl"),
         after_fader_listen: switch(body, "afl"),
         master_1: switch(body, "m1"),
