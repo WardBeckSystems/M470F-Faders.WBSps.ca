@@ -712,7 +712,7 @@ MIDI (Musical Instrument Digital Interface) 2.0: see [midi/README.md](midi/READM
 The XTM mounts `web/` as `Faders.WBSps.ca/`, and the Tap mounts the repo as `modules/Faders.WBSps.ca/`. The face
 imports other modules only through the XTM shell: `src/modules/elma-knob.ts` (WebRouter),
 `src/modules/insert-faces.ts` (Filters, Compressor), `src/modules/channels-bank.ts` (Channels), `src/meters/pod22.ts`
-(POD22) and `src/modules/mic-drawings.ts` (Microphones.Like.audio).
+(POD22) and `src/modules/mic-drawings.ts` (microphones/).
 
 ## Test this repository alone
 

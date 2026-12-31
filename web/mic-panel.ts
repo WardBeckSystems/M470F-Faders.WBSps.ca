@@ -8,13 +8,12 @@
  * board (src/modules/module-board.ts) has:
  *
  * - CIRCUIT: the microphone drawn in silk screen, with its polar pattern on it. The drawings come from the
- *   Microphones.Like.audio submodule (drawings/render.js: body + pattern), through the XTM (Ward-Beck XTM console) shell
+ *   XTM's microphones/ folder (render.ts: body + pattern), through the XTM (Ward-Beck XTM console) shell
  *   (src/modules/mic-drawings.ts).
  * - SETTINGS: MAKER and MODEL (BACK / NEXT rings; a click on the screen lists all), its TYPE, and its PATTERN (a ring
  *   of the patterns of the microphone when it has more than one).
  *
- * The catalogue is public/microphones.json (tools/build-mics.mjs makes it from Research/microphones.json of the
- * submodule). The face gets it the first time a microphone panel opens. This browser keeps the microphone of each channel, as its
+ * The catalogue is public/microphones.json (tools/build-mics.mjs makes it from microphones/microphones.json of the XTM). The face gets it the first time a microphone panel opens. This browser keeps the microphone of each channel, as its
  * name. Used by: index.ts, tape-stack.ts, src/modules/venue/editor.ts.
  */
 
