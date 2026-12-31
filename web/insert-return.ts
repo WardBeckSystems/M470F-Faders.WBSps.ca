@@ -141,7 +141,7 @@ export function channelInsertReturns(channel: FaderCh): { className: string; htm
   const open = receiverSlotOpen(id);
   return {
     className: ` ir-slot${open}`,
-    html: `<div class="wbs-mod-grp ir-rx mf-ins-rx" data-title="INSERT RETURNS" data-mf-returns="${channel.ch}">${open ? channelReturnsHtml(channel) : ''}</div>${screw}`,
+    html: `<div class="wbs-mod-grp ir-rx mf-ins-rx" data-title="INSERT RETURNS" data-mf-returns="${escapeMarkup(channel.ch)}">${open ? channelReturnsHtml(channel) : ''}</div>${screw}`,
   };
 }
 
