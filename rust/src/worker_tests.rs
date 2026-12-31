@@ -2,6 +2,7 @@
 //! The tests of worker.rs, in their own file so that both stay readable.
 
 use super::{block_frames, keep_name, ramp_rows, run_inserts, Input, Worker, COEFFICIENT_COUNT, INSERT_SLOTS, RATE};
+use crate::own_process::alone;
 use crate::{rack, sensitivity_to_gain, REVISION};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
@@ -10,7 +11,7 @@ use wbs_rackio::block_loop::BlockWorker;
 use wbs_mxl::{engine, MxlFlow};
 use wbs_rackio::{lock, Reader, RING_SECONDS};
 
-/// Gives a registered flow that has its ring and keeps its own place, in the shared memory base of the tests.
+/// Gives a registered flow that has its ring and keeps its own place, in the folder of the one test (`alone`).
 fn source_flow(id: &str, channels: usize) -> Arc<MxlFlow> {
     let media_engine = engine();
     let flow = Arc::new(MxlFlow::new(&media_engine.shared_memory_base_folder(), &media_engine.domain_id(), id, id, RATE, channels, RATE as usize * RING_SECONDS, 256, "rack"));
@@ -29,6 +30,9 @@ fn ramp_signal(frame_count: usize, scale: f64) -> Vec<f64> {
 /// SENSITIVITY ramp and of the fader coefficient ramp.
 #[test]
 fn a_pass_writes_every_sample_of_a_strip_onto_the_masters() {
+    if alone(module_path!(), "a_pass_writes_every_sample_of_a_strip_onto_the_masters", &[]) {
+        return;
+    }
     const FRAMES: usize = 480;
     let source = source_flow("wbs-faders-test-source", 1);
     {
@@ -95,6 +99,9 @@ fn a_gain_ramps_to_its_target_across_blocks() {
 /// A running return replaces the signal, at the width of the signal; a slot that is out, or has no send, leaves it.
 #[test]
 fn an_insert_return_replaces_the_signal_sample_by_sample() {
+    if alone(module_path!(), "an_insert_return_replaces_the_signal_sample_by_sample", &[]) {
+        return;
+    }
     const FRAMES: usize = 480;
     let send = source_flow("wbs-faders-test-send", 2);
     let back = source_flow("wbs-faders-test-return", 1);
@@ -123,6 +130,9 @@ fn an_insert_return_replaces_the_signal_sample_by_sample() {
 /// moved for 300 milliseconds leaves the signal dry.
 #[test]
 fn inserts_are_in_series_and_a_stopped_return_leaves_the_signal_dry() {
+    if alone(module_path!(), "inserts_are_in_series_and_a_stopped_return_leaves_the_signal_dry", &[]) {
+        return;
+    }
     const FRAMES: usize = 480;
     let sends = [Some(source_flow("wbs-faders-test-first-send", 1)), Some(source_flow("wbs-faders-test-second-send", 1)), None];
     let backs = [source_flow("wbs-faders-test-first-return", 1), source_flow("wbs-faders-test-second-return", 1)];
