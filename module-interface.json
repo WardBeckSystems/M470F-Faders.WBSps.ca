@@ -9,8 +9,10 @@
   "takes": {
     "shell": [
       "src/app/announce",
+      "src/app/foot-line",
       "src/audio/engine/racks",
       "src/core/escape-markup",
+      "src/core/pinned-strips",
       "src/core/shows",
       "src/core/tap-base",
       "src/core/tap-or-hold",
@@ -24,6 +26,7 @@
       "src/modules/insert-rack",
       "src/modules/masking-tape",
       "src/modules/mic-drawings",
+      "src/modules/module-behaviour",
       "src/modules/pg-fader",
       "src/modules/rack-patch",
       "src/modules/routing-board",
@@ -31,6 +34,7 @@
       "src/modules/venue/current",
       "src/modules/visible-loop",
       "src/state/statebase",
+      "src/views/xtm/lib/dot-select",
       "src/views/xtm/lib/dot-step"
     ],
     "otherModules": [

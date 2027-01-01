@@ -182,7 +182,7 @@ The Audio Tap mixes the sound on this computer. The source goes through the sens
 |---|---|---|
 | 1 | **Source screen** | Selects the flow of the channel, for the input that the IN 1 / IN 2 key shows. When the source goes away, the screen keeps its last name, shows GONE and is inverted. PLAYBACK with a striped edge on the module: REPLAY has put the channel on the recording, and it does not play its input. The screen is then no selector. |
 | 2 | **IN 1 / IN 2** | Shows which of the two inputs of the channel is heard. Push it to fade to the other input in 10 milliseconds. The EQ, the dynamics, the fader and the routes stay. The source screen and SENS then show that input. The key is dim while input 2 has no source: push it to open the circuit board, and select the source of INPUT 2 there. IN 2 with a warning sign: FALL BACK changed to input 2 because input 1 is silent. With an older Audio Tap the key is not there. |
-| 3 | **CH ON** | Turns the channel on or off. Off also stops the aux sends that are set to PRE. It starts on. |
+| 3 | **CH ON** | Turns the channel on or off. Off also stops the aux sends that are set to PRE. It starts on. While a show is ON AIR, CH ON on a channel that carries line-up tone takes two presses: the first press says PRESS AGAIN. |
 | 4 | **PAN** | Moves the sound from left to right. On a stereo source it is the balance, and it shows BAL. A double-click centres it. |
 | 5 | **PUSH** | Moves the sound closer (F) or away (B). A double-click centres it. |
 | 6 | **PICK** | Sets the height of the sound, from the ceiling (C) to the floor (F). A double-click centres it. |
@@ -194,8 +194,8 @@ The Audio Tap mixes the sound on this computer. The source goes through the sens
 | 12 | **SAFE** | Protects the strip: playback never moves it. |
 | 13 | **TRIM** | Makes the mode keys write and play a trim offset in place of the move itself. |
 | 14 | **ALL** | Selects the kind of control that the mode keys set. Each push goes to the next kind: ALL, FADER, CUT, SEND, S.CUT, SOFT. |
-| 15 | **Fader** | Sets the level of the channel, from off at the bottom to 15 dB of gain at the top. Unity gain is at the −15 mark. A double-click or Control + click goes to unity. While its GCA master is off or at the 70 mark or below, the fader is held: the cap is dim and does not move. |
-| 16 | **Meter** | Shows the level of the channel: bars or, in the Ward-Beck.ca and McCurdy.ca looks, a VU meter where 0 VU is −18 dBFS. |
+| 15 | **Fader** | Sets the level of the channel, from off at the bottom to 15 dB of gain at the top. Unity gain is at the −15 mark. A double-click or Control + click goes to unity. While its GCA master is off or at the 70 mark or below, the fader is held: the cap is dim and does not move. While the show of the channel is ON AIR, a Control + click that raises the fader takes two presses: the first press says PRESS AGAIN, and the second press within 3 seconds moves the fader. |
+| 16 | **Meter** | Shows the level of the channel: bars or, in the Ward-Beck.ca and McCurdy.ca looks, a VU meter where 0 VU is −18 dBFS. TONE above the meter means that the channel carries line-up tone. It is lit while the channel is on, and an outline while the channel is off. Its tooltip names the generator. |
 | 17 | **ROUTE** | Turns this strip to its routing face, the M470R. It does nothing while the bucket with the routing is also on the screen. |
 | 18 | **EQ** | Opens the equalizer of this channel. |
 | 19 | **GCA** | Puts the strip on a GCA master. Each push goes to the next one, 1 to 8, and then to none. The key shows the number and lights. A sign in its corner shows a bar while the fader is held. It shows ▲ or ▼ while fader plus master is past the top or the bottom of the range. |
@@ -232,6 +232,14 @@ The Audio Tap mixes the sound on this computer. The source goes through the sens
 5. Push READ and play the take again.
 
 **Result:** The fader follows the move that you made.
+
+#### How to take line-up tone off before air
+
+1. Look for TONE above the meters: each such channel carries tone.
+2. Push TONE OFF in the footer, under CHANGES. The key is lit while tone is on a path of the console.
+3. Read the line at the foot of the window. It names each channel that was closed.
+
+**Result:** CH ON is off on each channel that carried tone, so no tone is in MASTER, SUB or AUX. The generators keep running for other users, and time code is not changed. Push CH ON to bring a channel back.
 
 #### How to keep a strip under the hand while the banks change
 
@@ -344,7 +352,7 @@ It is the same channel as the M470F, seen from the other side. The Audio Tap tak
 | 2 | **SUB 1 to SUB 8** | Send the channel to the sub groups. They work in pairs: an odd number takes the left share of PAN, an even number the right. They start off. |
 | 3 | **Source screen** | Selects the flow of the channel, for the input that the IN 1 / IN 2 key shows. PLAYBACK with a striped edge on the module: REPLAY has put the channel on the recording, and it does not play its input. The screen is then no selector. |
 | 4 | **IN 1 / IN 2** | Shows which of the two inputs of the channel is heard. Push it to fade to the other input in 10 milliseconds. The EQ, the dynamics, the fader and the routes stay. The source screen and SENS then show that input. The key is dim while input 2 has no source: push it to open the circuit board, and select the source of INPUT 2 there. IN 2 with a warning sign: FALL BACK changed to input 2 because input 1 is silent. With an older Audio Tap the key is not there. |
-| 5 | **Meter** | Shows the level of the channel. |
+| 5 | **Meter** | Shows the level of the channel. TONE above the meter means that the channel carries line-up tone. It is lit while the channel is on, and an outline while the channel is off. Its tooltip names the generator. |
 | 6 | **SENS** | Sets the input sensitivity from −20 to +20 dB in five turns. It starts at 0 dB, and a double-click sets it back. It is the sensitivity of the input that the IN 1 / IN 2 key shows. |
 | 7 | **INSERT: PRE FDR** | Puts an insert in the path, after the equalizer and compressor and before the fader. It starts out. |
 | 8 | **INSERT: PRE EQ** | Puts an insert in the path, after SENS and before the equalizer. It starts out. |
@@ -951,7 +959,7 @@ A new parameter goes at the end of the list in `rust/src/plugin.rs`: NMOS IS-12 
 Crate [`wbs-faders`](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tree/main/rust/src)
 
 <details>
-<summary>126 public items</summary>
+<summary>150 public items</summary>
 
 | Public item | What it does |
 |---|---|
@@ -989,10 +997,18 @@ Crate [`wbs-faders`](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tr
 | `fn send_flow(strip_index: usize, which: usize) -> String` | Gives the flow that strip `k` sends to its insert `which`. |
 | `fn after_inserts(strip_index: usize, flow: &str, inserts: [bool; 2]) -> String` | Gives the flow that carries the signal of strip `k` after its inserts (`flow`: its input). |
 | `fn insert_feed(strip_index: usize, flow: &str, inserts: [bool; 2], which: usize) -> String` | Gives the flow that feeds insert `which` of strip `k`: the input, or the output of the equaliser when both inserts are in. |
-| `const OPEN_FROM_DECIBELS: f64 = -75.0` (`on_air`) | A fader at this level or above is open, decibels. |
-| `const CLOSED_BELOW_DECIBELS: f64 = -78.0` (`on_air`) | A fader below this level is closed, decibels. |
+| `const OPEN_DECIBELS: f64 = -75.0` (`on_air`) | A path with this gain or more is open, decibels. |
+| `const CLOSE_DECIBELS: f64 = -78.0` (`on_air`) | A path under this gain is closed, decibels. |
+| `const OPEN_FROM_DECIBELS: f64 = OPEN_DECIBELS` (`on_air`) | The same two levels under the names of the PRE rule of the auxiliary masters (before_fader_rule.rs, XTM issue 433). |
+| `const CLOSED_BELOW_DECIBELS: f64 = CLOSE_DECIBELS` (`on_air`) | – |
 | `fn stays_open(was_open: bool, level_decibels: f64) -> bool` (`on_air`) | Tells if a fader at `level_decibels` is open: open from −75 decibels, closed below −78 decibels, and between the two it stays as it was (`was_open`). |
-| `fn strip_is_on_air(strip: &crate::Strip) -> bool` (`on_air`) | Tells if a strip is on air, in the simple form until the rule of #401 is here: it has a source that is heard, CHANNEL ON is in, its fader with its GCA (Group … |
+| `fn strip_is_on_air(strip: &crate::Strip) -> bool` (`on_air`) | Tells if a strip is on air in the simple form, from the strip alone (the whole rule is `update`): it has a source that is heard, CHANNEL ON is in, its fader … |
+| `struct OnAir` (`on_air`) | What is on air now: each strip, each sub-group, and any of them. |
+| `fn new(strip_count: usize) -> OnAir` (`on_air`, `OnAir`) | Makes the state of a bucket where nothing is on air yet. |
+| `struct Change` (`on_air`) | One tally that changed: its parameter path, its label and its new value. |
+| `fn strip_tally(number: usize) -> (String, String)` (`on_air`) | Gives the path and the label of the tally of strip `number` (1 …). |
+| `fn group_tally(number: usize) -> (String, String)` (`on_air`) | Gives the path and the label of the tally of sub-group `number` (1 …). |
+| `const ANY_TALLY: (&str, &str) = ("faders/on_air", "FADERS · ANY ON AIR")` (`on_air`) | The path and the label of the tally of the whole console. |
 | `fn plug()` | Plugs the faders into the host: the route, the signal path, the parameters and the start. |
 | `fn playback_flow(number: usize) -> String` (`replay`) | Gives the name of the playback flow of strip `number` (1 … 128), as the recorder writes it. |
 | `struct Playback` (`replay`) | REPLAY on one strip. |
@@ -1011,6 +1027,21 @@ Crate [`wbs-faders`](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tr
 | `struct InputKeys` (`second_input`) | The keys of the two inputs in a POST for one strip. |
 | `struct SecondInputReply` (`second_input`) | Input 2 of a channel in the GET reply. |
 | `struct InputsReply` (`second_input`) | The two inputs of a channel in the GET reply. |
+| `const MARK: &str = "tone"` (`tone`) | The mark of a flow that carries line-up tone. |
+| `struct Found` (`tone`) | What one look found. |
+| `fn strip(&self, strip_index: usize) -> &str` (`tone`, `Found`) | Gives the generator on strip `strip_index` ("": none). |
+| `fn group(&self, group_index: usize) -> &str` (`tone`, `Found`) | Gives the generator on sub-group `group_index`: on its own flow, else on its INSERT return ("": none). |
+| `struct Sources` (`tone`) | The flows where the look starts, read from one status of the bucket. |
+| `fn is_empty(&self) -> bool` (`tone`, `Sources`) | Tells if no flow is picked anywhere. |
+| `fn sources(status: &Value) -> Sources` (`tone`) | Gives where a look starts, from the status `status` (GET /api/faders). |
+| `fn look_with(sources: &Sources, own_output: &dyn Fn(&str) -> bool, lookup: &dyn Fn(&str) -> Option<Hop>) -> Found` (`tone`) | Looks for tone upstream of each source of `sources`, with the path lookup `lookup`. |
+| `fn found() -> Found` (`tone`) | Gives what the last look found (nothing, not looked, before the first look). |
+| `fn look() -> Found` (`tone`) | Looks now, from the bucket and the registered paths, and keeps the answer. |
+| `struct Closed` (`tone`) | What a press of TONE OFF closes, or closed. |
+| `fn tone_off(pressed: bool)` (`tone`) | TONE OFF: closes what the last look marked, looks one time more and closes what is new, then looks again so that the reply is true. |
+| `fn status() -> Value` (`tone`) | Gives the reply of GET /api/faders/tone, for the TONE OFF key: `on_console` (a press would change something, or something is left), the channels and sub-groups … |
+| `fn on_console(closed: &Closed) -> bool` (`tone`) | Tells if a press would change something, or something is left. |
+| `fn start()` (`tone`) | Starts the thread `faders-tone`: a look once a second, and at once (within 0.1 s) after a change of a source or an insert (`REVISION`). |
 | `const TRACKS: usize = 32` | The number of track busses: TRACK 1 … 32. |
 | `const TRACK_FLOW: &str = "wbs-faders-track"` | The flow that carries all the tracks, one channel each. |
 | `struct TrackSet(u128)` | A set of tracks. |
@@ -1035,6 +1066,7 @@ Crate [`wbs-faders`](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tr
 | `struct ListenPointSet` (`body`) | The choice of the place that PFL (pre-fader listen) takes: `pfl_point`. |
 | `struct SoloModeSet` (`body`) | The mode of SOLO for the console: `solo_in_place`. |
 | `struct ListenClearSet` (`body`) | SOLO CLEAR: `listen_clear`. |
+| `struct ToneOffSet` (`body`) | TONE OFF: `tone_off`. |
 | `struct ChannelSet` (`body`) | A change to one M470F strip: `ch` and the keys that change. |
 | `struct ChannelAuxiliarySet` (`body`) | A change to one auxiliary send of a strip: `ch`, `aux` and the keys that change. |
 | `struct GroupSet` (`body`) | A change to one M473 sub-group: `group` and the keys that change. |
@@ -1087,7 +1119,7 @@ Crate [`wbs-faders`](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tr
 ### Face
 
 <details>
-<summary>174 exports</summary>
+<summary>175 exports</summary>
 
 | Export | File | What it is |
 |---|---|---|

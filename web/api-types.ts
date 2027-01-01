@@ -32,6 +32,10 @@ export interface Faders {
   track_feeds: TrackFeed[];
   /** REPLAY: on or off, the set, and the strips of the set that stay live. */
   replay: ReplayReply;
+  /** Any channel or sub-group is on air (on_air.rs). */
+  on_air: boolean;
+  /** A press of TONE OFF would change something, or tone is left on an INTERCOM talk (tone.rs). */
+  tone: boolean;
 }
 
 /** One M470F channel. Why: the M470F draws itself from it. */
@@ -112,6 +116,12 @@ export interface FaderCh {
   track_pan: boolean;
   /** The fader with its GCA is open (open from −75 decibels, closed below −78): the PRE rule of an M479 reads it. */
   fader_open: boolean;
+  /** On air: the channel has a source and its gain reaches MASTER, straight or through a sub-group (on_air.rs). */
+  on_air: boolean;
+  /** Line-up tone is upstream of the strip (tone.rs, XTM issue 403). */
+  tone: boolean;
+  /** The generator of that tone ("": none). */
+  tone_from: string;
   /** The input that is picked: 1 or 2. */
   input: number;
   /** The input that is heard: 2 when it is picked, or when the strip fell back to it. */
@@ -192,6 +202,12 @@ export interface Group {
   dbfs: number[];
   /** The LEVEL is open (open from −75 decibels, closed below −78): the PRE rule of an M479 reads it. */
   fader_open: boolean;
+  /** On air: its signal reaches MASTER (on_air.rs). */
+  on_air: boolean;
+  /** Line-up tone is on the flow of its own or on its INSERT return (tone.rs). */
+  tone: boolean;
+  /** The generator of that tone ("": none). */
+  tone_from: string;
 }
 
 /** An auxiliary master (M479). Why: the M479 face draws from it. */
@@ -299,7 +315,7 @@ export interface LiveStrip {
 }
 
 /** The POST /api/faders body: one strip, one send of a strip, one sub-group, one send of a sub-group or one auxiliary master. Why: `post` applies exactly one of them; `group` wins over `aux_master`, and that over `ch`. */
-export type FadersPost = ChSet | ChAuxSet | GroupSet | GroupAuxSet | AuxMasterSet | GcaSet | ListenPointSet | SoloModeSet | ListenClearSet | TrackSet | TrackFeedSet | ReplaySet;
+export type FadersPost = ChSet | ChAuxSet | GroupSet | GroupAuxSet | AuxMasterSet | GcaSet | ListenPointSet | SoloModeSet | ListenClearSet | ToneOffSet | TrackSet | TrackFeedSet | ReplaySet;
 
 /** A change to one M470F strip: `ch` and the keys that change. Why: the M470F keys, knobs and fader send it. */
 export interface ChSet {
