@@ -101,7 +101,7 @@ fn group_to_master(group: &Group) -> f64 {
 
 /// Gives the gain of a strip onto MASTER, straight or through a sub-group; 0 with no source.
 pub(crate) fn strip_gain(strip: &Strip, any_solo: bool, amplifier_gain: f64, groups: &[Group]) -> f64 {
-    if strip.flow.is_empty() {
+    if strip.source().is_empty() {
         return 0.0;
     }
     let coefficients = strip.coefficients_with_amplifier(any_solo, amplifier_gain);
@@ -116,7 +116,7 @@ pub(crate) fn group_gain(group: &Group, feed: f64) -> f64 {
 }
 
 /// Tells if a path with `gain` is open, from what it was: open at `OPEN_DECIBELS`, closed under `CLOSE_DECIBELS`.
-pub(crate) fn stays_open(was_open: bool, gain: f64) -> bool {
+pub(crate) fn gain_stays_open(was_open: bool, gain: f64) -> bool {
     if gain <= 0.0 {
         return false;
     }
@@ -144,9 +144,9 @@ pub(crate) fn update(state: &mut Rack) -> Vec<Change> {
     for (strip_index, strip) in strips.iter().enumerate() {
         let amplifier_gain = group_control_amplifier_gain(group_control_amplifiers, strip);
         let gain = strip_gain(strip, any_solo, amplifier_gain, groups);
-        let open = stays_open(on_air.strips[strip_index], gain);
+        let open = gain_stays_open(on_air.strips[strip_index], gain);
         note(&mut on_air.strips[strip_index], open, strip_tally(strip_index + 1));
-        if !strip.flow.is_empty() {
+        if !strip.source().is_empty() {
             let coefficients = strip.coefficients_with_amplifier(any_solo, amplifier_gain);
             for (feed, share) in feeds.iter_mut().zip(&coefficients[2..2 + GROUPS]) {
                 *feed = feed.max(*share);
@@ -155,7 +155,7 @@ pub(crate) fn update(state: &mut Rack) -> Vec<Change> {
     }
     for (group_index, group) in groups.iter().enumerate().take(GROUPS) {
         let feed = if group.flow.is_empty() { feeds[group_index] } else { 1.0 };
-        let open = stays_open(on_air.groups[group_index], group_gain(group, feed));
+        let open = gain_stays_open(on_air.groups[group_index], group_gain(group, feed));
         note(&mut on_air.groups[group_index], open, group_tally(group_index + 1));
     }
     let any = on_air.strips.iter().any(|open| *open) || on_air.groups.iter().any(|open| *open);

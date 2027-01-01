@@ -156,13 +156,13 @@ fn an_auxiliary_send_alone_is_not_on_air() {
 
 #[test]
 fn it_opens_at_minus_75_and_closes_under_minus_78_and_stays_between() {
-    assert!(!stays_open(false, 0.0));
-    assert!(!stays_open(true, 0.0));
+    assert!(!gain_stays_open(false, 0.0));
+    assert!(!gain_stays_open(true, 0.0));
     let gain = |decibels: f64| 10f64.powf(decibels / 20.0);
-    assert!(stays_open(false, gain(-74.9)) && !stays_open(false, gain(-75.1)));
-    assert!(stays_open(true, gain(-77.9)) && !stays_open(true, gain(-78.1)));
-    assert!(!stays_open(false, gain(-76.5)), "closed stays closed between the two");
-    assert!(stays_open(true, gain(-76.5)), "open stays open between the two");
+    assert!(gain_stays_open(false, gain(-74.9)) && !gain_stays_open(false, gain(-75.1)));
+    assert!(gain_stays_open(true, gain(-77.9)) && !gain_stays_open(true, gain(-78.1)));
+    assert!(!gain_stays_open(false, gain(-76.5)), "closed stays closed between the two");
+    assert!(gain_stays_open(true, gain(-76.5)), "open stays open between the two");
 }
 
 #[test]

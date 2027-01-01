@@ -91,7 +91,14 @@ fn text_at(owner: &Value, key: &str) -> String {
 /// Gives the start flows of one strip of the status: its input, and the flow that brings it to the buses when that
 /// is another one (an INSERT return, or its EQUALISER or COMPRESSOR module). Why: tone can come in at an INSERT.
 fn strip_sources(channel: &Value) -> Vec<String> {
-    let input = text_at(channel, "flow");
+    // The flow that is heard: the playback flow of a strip on playback, else the flow of the input in use.
+    let input = if channel["replay"].as_bool().unwrap_or(false) {
+        text_at(channel, "replay_flow")
+    } else if channel["input_in_use"].as_u64() == Some(2) {
+        channel["second"]["flow"].as_str().unwrap_or_default().to_string()
+    } else {
+        text_at(channel, "flow")
+    };
     if input.is_empty() {
         return Vec::new();
     }
@@ -194,7 +201,7 @@ pub struct Closed {
 /// marked sub-group, and the INTERCOM talk that is left. Why: the key is lit from it, and `close` closes the same.
 pub(crate) fn to_close(state: &Rack, marks: &Found) -> Closed {
     Closed {
-        channels: state.strips.iter().enumerate().filter(|(strip_index, strip)| strip.on && !strip.flow.is_empty() && !marks.strip(*strip_index).is_empty()).map(|(strip_index, _)| strip_index + 1).collect(),
+        channels: state.strips.iter().enumerate().filter(|(strip_index, strip)| strip.on && !strip.source().is_empty() && !marks.strip(*strip_index).is_empty()).map(|(strip_index, _)| strip_index + 1).collect(),
         groups: (0..state.groups.len()).filter(|group_index| !marks.group(*group_index).is_empty()).map(|group_index| group_index + 1).collect(),
         left: marks.talk.iter().enumerate().filter(|(_, generator)| !generator.is_empty()).map(|(master_index, _)| format!("AUX {}: INTERCOM", master_index + 1)).collect(),
     }

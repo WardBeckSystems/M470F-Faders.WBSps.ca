@@ -276,8 +276,10 @@ fn the_parameters_of_the_two_inputs() {
         assert!(read_only.set.is_none() && !read_only.on_air, "{} is read only", read_only.path);
     }
     let all = crate::plugin::params();
-    // Only the parameters of REPLAY (replay.rs) are newer, and come after these.
-    let newer = crate::replay::parameters().len();
-    assert_eq!(all[all.len() - newer - parameters.len()].path, "faders/1/second/input", "after every older parameter");
-    assert_eq!(all[all.len() - newer].path, "faders/replay", "REPLAY comes after the second inputs");
+    // The parameters of REPLAY (replay.rs) are newer and come straight after these; the on-air tallies (XTM #401) and
+    // the tone parameters (XTM #403) come after REPLAY.
+    let first = all.iter().position(|parameter| parameter.path == "faders/1/second/input").expect("the second input of strip 1");
+    assert_eq!(all[first - 1].path, "faders/aux/8/pre_rule", "after every older parameter");
+    assert_eq!(all[first + parameters.len()].path, "faders/replay", "REPLAY comes after the second inputs");
+    assert_eq!(all[first + parameters.len() + crate::replay::parameters().len()].path, "faders/1/on_air", "the on-air tallies come after REPLAY");
 }
