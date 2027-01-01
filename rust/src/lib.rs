@@ -806,7 +806,8 @@ fn devices_of(state: &Rack) -> Vec<wbs_plugin::Device> {
             writes: sends(strip_index),
             reads,
             endpoints: endpoints_for(&id),
-            extra: json!({"level_db": strip.level_decibels, "pan": strip.pan, "solo": strip.solo, "solo_safe": strip.solo_safe, "pfl": strip.before_fader_listen, "afl": strip.after_fader_listen, "m1": strip.master_1, "m2": strip.master_2, "subs": strip.subs, "filt": strip.inserts[0], "comp": strip.inserts[1], "ins": strip.point, "ins_pre_eq": strip.before_equaliser, "ins_post": strip.after_fader}),
+            // `input_places`: one input place, listed also while nothing is connected (XTM (Ward-Beck XTM console) issue 260)
+            extra: json!({"input_places": 1, "level_db": strip.level_decibels, "pan": strip.pan, "solo": strip.solo, "solo_safe": strip.solo_safe, "pfl": strip.before_fader_listen, "afl": strip.after_fader_listen, "m1": strip.master_1, "m2": strip.master_2, "subs": strip.subs, "filt": strip.inserts[0], "comp": strip.inserts[1], "ins": strip.point, "ins_pre_eq": strip.before_equaliser, "ins_post": strip.after_fader}),
             id,
         });
     }
