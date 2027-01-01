@@ -38,11 +38,12 @@ import { faderCapPosition, auxiliaryRotation, FADER_SCALE, key, wink, winkKey, w
 import { escapeMarkup } from '../../src/core/escape-markup';
 import { openBeforeFaderRule } from './before-fader-rule';
 import { announce } from '../../src/app/announce';
+import { nameGroupControls, nameMasterControls } from './parameter-names';
 
 /** The names of the sub-groups on their tapes, kept in this browser. */
 const names = tapeStore('xtm.summing');
 /** The auxiliary tapes of the M479 (user, 2026-12-10: `"masking tape below the aux silk"`). */
-const auxiliaryNames = tapeStore('xtm.summing.aux');
+export const auxiliaryNames = tapeStore('xtm.summing.aux');
 
 /** Tells if `id` is an output of the rack. Why: the selector never offers one (a loop; SUB n is already wired in directly). */
 
@@ -66,7 +67,7 @@ export function m473Html(groupNumber: number): string {
     </div>`).reverse().join('');
   const width = group.channels ? `${group.channels} CH` : '';
   const insertReturn = insRx('sg', groupNumber, group); // Its INSERT return in the bottom screw.
-  return `<section class="wbs-mod mf-mod sg-mod${faders.online ? '' : ' ir-idle'}${insertReturn.className}" data-mf-mod="${groupNumber}" aria-label="${escapeMarkup(`M473 sub group ${groupNumber}`)}">
+  return nameGroupControls(`<section class="wbs-mod mf-mod sg-mod${faders.online ? '' : ' ir-idle'}${insertReturn.className}" data-mf-mod="${groupNumber}" aria-label="${escapeMarkup(`M473 sub group ${groupNumber}`)}">
     <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M473</span></div>
     <div class="mf-page sg-page">
       <!-- INSERT and CH ON above the screen, the AUXes on the right above the meter, the fader the full height, the meter
@@ -92,7 +93,7 @@ export function m473Html(groupNumber: number): string {
     ${maskingTape(names, String(groupNumber), group.label ? group.label.toUpperCase().slice(0, 12) : `GROUP ${groupNumber}`, { className: 'mf-name', attributes: ` data-sg-name="${groupNumber}"` })}
     <div class="wbs-mod-does">SUB GROUP</div>
     ${insertReturn.html}
-  </section>`;
+  </section>`, groupNumber);
 }
 
 /**
@@ -102,9 +103,10 @@ export function m473Html(groupNumber: number): string {
  * An older TAP gives no rule: then the name is only printed.
  */
 function printedName(masterNumber: number, rule: AuxMaster['pre_rule'] | undefined): string {
-  if (!rule) return `<span class="mf-lbl">AUX ${masterNumber}</span>`;
+  // An older TAP has no rule: the name only opens the auxiliary sends bucket (XTM #431). With a rule, the panel of the rule has that key.
+  if (!rule) return `<span class="mf-lbl" data-auxiliary-open="${masterNumber}" role="button" tabindex="0" title="${escapeMarkup(`AUX ${masterNumber}: touch to put its sends on faders (AUX SENDS)`)}">AUX ${masterNumber}</span>`;
   const says = `AUX ${masterNumber}, PRE sends: ${BEFORE_FADER_RULES[rule].says}`;
-  return `<button type="button" class="mf-lbl sg-prerule" data-am-rule="${masterNumber}" data-rule="${rule}" aria-haspopup="dialog" aria-label="${escapeMarkup(says)}" title="${escapeMarkup(`${says}. Click or right click: the PRE rule`)}">AUX ${masterNumber}</button>`;
+  return `<button type="button" class="mf-lbl sg-prerule" data-am-rule="${masterNumber}" data-rule="${rule}" aria-haspopup="dialog" aria-label="${escapeMarkup(says)}" title="${escapeMarkup(`${says}. Click or right click: the PRE rule, and SENDS ON FADERS`)}">AUX ${masterNumber}</button>`;
 }
 
 /**
@@ -114,19 +116,25 @@ function printedName(masterNumber: number, rule: AuxMaster['pre_rule'] | undefin
  *
  * Why: the auxiliary masters are after the sum (TAP: SUB MODULE - Faders.WBSps.ca/rust, /api/faders {aux_master}).
  */
-/** `top`: the highest auxiliary of the module, auxiliary top … top − 3 from the top down: two M479s hold the eight (user, 2026-12-17: "8 auxiliaries"). */
-export function m479Html(top = 4): string {
-  const rows = [top, top - 1, top - 2, top - 3].map((masterNumber) => {
-    const master: Partial<AuxMaster> & Pick<AuxMaster, 'level_db' | 'on'> = faders.s.aux_masters[masterNumber - 1] ?? { level_db: 0, on: true };
-    return `<div class="sg-auxm">
+/**
+ * Gives one row of an M479: the square meter, ON, the level knob, the printed name and the tape of auxiliary master
+ * `masterNumber`. Why: the M479 has four of them, and the M479S of the auxiliary sends bucket has the row of the picked one (XTM #431).
+ */
+export function auxiliaryMasterRow(masterNumber: number): string {
+  const master: Partial<AuxMaster> & Pick<AuxMaster, 'level_db' | 'on'> = faders.s.aux_masters[masterNumber - 1] ?? { level_db: 0, on: true };
+  return nameMasterControls(`<div class="sg-auxm">
       <div class="sg-auxvu" data-am-vu="${masterNumber - 1}">${squareVuSvg(undefined, 'crop')}</div>
       ${winkKey(`data-mf-key="am${masterNumber}"`, master.on, 'green', 'ON', `AUX ${masterNumber} ON`)}
       <div class="wr-pan mf-auxknob" style="--rot:${auxiliaryRotation(master.level_db)}deg">${auxiliarySilk(true)}${ELMA_GAIN}
         <input type="range" class="wr-mix-pan" data-mf="am${masterNumber}" min="${AUXILIARY_OFF}" max="${AUXILIARY_MAXIMUM}" step="0.5" value="${master.level_db}" aria-label="${escapeMarkup(`AUX ${masterNumber} master`)}" title="${escapeMarkup(`AUX ${masterNumber} ${dB(master.level_db, AUXILIARY_OFF)} (double-click: 0 dB)`)}"${faders.online ? '' : ' disabled'}></div>
       ${printedName(masterNumber, master.pre_rule)}
       ${maskingTape(auxiliaryNames, String(masterNumber), '', { className: 'mf-name sg-auxtape', attributes: ` data-am-name="${masterNumber}"` })}
-    </div>`;
-  }).join('');
+    </div>`);
+}
+
+/** `top`: the highest auxiliary of the module, auxiliary top … top − 3 from the top down: two M479s hold the eight (user, 2026-12-17: "8 auxiliaries"). */
+export function m479Html(top = 4): string {
+  const rows = [top, top - 1, top - 2, top - 3].map(auxiliaryMasterRow).join('');
   return `<section class="wbs-mod mf-mod sg-mod sg-m479${faders.online ? '' : ' ir-idle'}" data-mf-mod="m479${top > 4 ? '.2' : ''}" aria-label="M479 aux summing ${top - 3}-${top}">
     <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M479</span></div>
     <div class="mf-page sg-auxms">${rows}</div>

@@ -8,11 +8,15 @@
  * Why a panel: the M479 has no room for a window for each of its four masters. The TAP applies the rule in the mix
  * (rust/src/before_fader_rule.rs), so it holds with no page open and is the same in two windows.
  *
+ * The panel also has SENDS ON FADERS: the auxiliary sends bucket on this bus (XTM #431), because the printed name, which
+ * opens that bucket on an older TAP, is the key of this panel here.
+ *
  * Used by: summing.ts. Style: faders.css (.mf-auxpan, the panel of aux-pan.ts).
  */
 import { faders, type AuxMaster } from './faders';
 import { BEFORE_FADER_RULES } from './M470F';
 import { announce } from '../../src/app/announce';
+import { AUXILIARY_SENDS_EVENT } from './auxiliary-pick';
 
 /** The open panel (one at a time). */
 let panel: HTMLDialogElement | null = null;
@@ -27,6 +31,7 @@ export function openBeforeFaderRule(masterNumber: number, changed: () => void): 
   const words = Object.keys(BEFORE_FADER_RULES) as AuxMaster['pre_rule'][];
   dialog.innerHTML = `<b>AUX ${Number(masterNumber)} · PRE SENDS</b>
     ${words.map((word) => `<button type="button" data-rule="${word}" aria-pressed="${word === master.pre_rule}" title="PRE sends ${BEFORE_FADER_RULES[word].says}">${BEFORE_FADER_RULES[word].window}</button>`).join('')}
+    <button type="button" data-sends title="Put the sends into AUX ${Number(masterNumber)} on the faders (the AUX SENDS bucket)">SENDS ON FADERS</button>
     <button type="button" data-close>CLOSE</button>`;
   dialog.addEventListener('keydown', (keyEvent) => keyEvent.stopPropagation());
   dialog.addEventListener('click', (clickEvent) => {
@@ -37,6 +42,10 @@ export function openBeforeFaderRule(masterNumber: number, changed: () => void): 
       announce(`AUX ${masterNumber}, PRE sends: ${BEFORE_FADER_RULES[rule].says}`);
       changed();
       dialog.close();
+    } else if ((clickEvent.target as Element).closest('[data-sends]')) {
+      // the auxiliary sends bucket on this bus (XTM #431): the switcher of the console opens it
+      dialog.close();
+      window.dispatchEvent(new CustomEvent(AUXILIARY_SENDS_EVENT, { detail: { auxiliary: masterNumber, anchor: document.querySelector(`[data-am-rule="${Number(masterNumber)}"]`) } }));
     } else if (clickEvent.target === dialog || (clickEvent.target as Element).closest('[data-close]')) dialog.close();
   });
   dialog.addEventListener('close', () => { dialog.remove(); if (panel === dialog) panel = null; });

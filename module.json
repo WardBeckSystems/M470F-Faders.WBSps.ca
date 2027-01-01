@@ -95,6 +95,43 @@
       ]
     },
     {
+      "model": "M470S",
+      "name": "Send Fader Module",
+      "foot": "SEND",
+      "does": "ONE SEND TO ONE AUX BUS, ON A FADER",
+      "view": "auxiliarysends",
+      "archive": null,
+      "from": "M470",
+      "core": { "repo": "WardBeckSystems/M470F-Faders.WBSps.ca", "path": "rust/src", "crate": "wbs-faders" },
+      "engine": { "plugin": "faders", "device": "ch*" },
+      "io": { "in": "audio", "out": "audio" },
+      "guide": [
+        "PUSH SEND until the key lights.",
+        "PUSH the fader twice, fast, for 0 dB.",
+        "PUSH PRE for a send before the fader.",
+        "LISTEN. Only this send changes."
+      ]
+    },
+    {
+      "model": "M479S",
+      "name": "Send Bus Module",
+      "foot": "AUX SENDS",
+      "does": "PICKS THE AUX BUS OF THE SEND FADERS",
+      "view": "auxiliarysends",
+      "archive": null,
+      "from": "M470",
+      "core": { "repo": "WardBeckSystems/M470F-Faders.WBSps.ca", "path": "rust/src", "crate": "wbs-faders" },
+      "engine": { "plugin": "faders", "device": "aux*" },
+      "io": { "in": "audio", "out": "audio" },
+      "guide": [
+        "PUSH an AUX key on this module.",
+        "WATCH each strip show that AUX.",
+        "PUSH ON until the key lights.",
+        "TURN the knob for the bus level.",
+        "WATCH the meter move with the sound."
+      ]
+    },
+    {
       "model": "M470G",
       "name": "GCA Master Module",
       "does": "ONE FADER FOR A GROUP OF CHANNELS",

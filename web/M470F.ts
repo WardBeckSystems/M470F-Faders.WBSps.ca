@@ -28,7 +28,7 @@ import { stripBars, stripVu } from './strip-meter';
 import { ELMA_GAIN, PAN_LAW, PUSH_LAW, PICK_LAW, pushRot } from '../../src/modules/elma-knob';
 import { PG_CAP, pgCapAttribute } from '../../src/modules/pg-fader';
 import { flowOptions } from '../../src/modules/flow-options';
-import { faders, FADER_OFF, FADER_MAXIMUM, faderPosition, faderMark, AUXILIARY_OFF, AUXILIARY_MAXIMUM, type FaderCh, type AuxMaster, SUBS, SENSITIVITY_MINIMUM, SENSITIVITY_MAXIMUM } from './faders';
+import { faders, CHANNELS, FADER_OFF, FADER_MAXIMUM, faderPosition, faderMark, AUXILIARY_OFF, AUXILIARY_MAXIMUM, type FaderCh, type AuxMaster, SUBS, SENSITIVITY_MINIMUM, SENSITIVITY_MAXIMUM } from './faders';
 import { decibelsText, key, winkKey, wink, winkRow } from './strip-keys';
 import { levelOf, panOf, pullOf, pushOf, channelName } from './placed';
 import { automationKeys, channelIdentifier } from './automation-keys';
@@ -37,6 +37,9 @@ import { lostSource, sourceGone } from './lost-source';
 import { inputKey, onPlayback, shownFlow, shownInput, shownLabel, shownSensitivity } from './second-input';
 import { names, stackedTapes } from './tape-stack';
 import { escapeMarkup } from '../../src/core/escape-markup';
+import { gcaSpoken } from './group-names';
+import { groupMark, groupMarkWords } from './group-state';
+import { nameChannelControls } from './parameter-names';
 
 export { decibelsText as dB, key, winkKey, wink, winkRow } from './strip-keys';
 export { placedLive, placed, levelOf, panOf, pullOf, pushOf, depthOf, followTap, movingAtTap, positionOf, channelName as chName } from './placed';
@@ -215,8 +218,21 @@ function listenKeys(channel: FaderCh): string {
   return `<div class="mf-solo${inPlace ? ' mf-solo-in-place' : ''}">${solo}${listen('pfl', channel.pfl, 'amber', 'PFL: the monitor hears the channel before its fader')}${listen('afl', channel.afl, 'green', 'AFL: the monitor hears the channel after its fader, PAN kept')}${safe ? safeKey : safeKey.replace('<button ', '<button disabled ')}</div>`;
 }
 
+/** Gives why the fader of a held strip does not move: "GCA (Group Control Amplifier) 1 GUESTS is off. This fader is held until the group opens". */
+export const heldWords = (channel: FaderCh): string => groupMarkWords(channel, faders.masterOf(channel), gcaSpoken(channel.gca ?? 0));
+/**
+ * Gives the sign of a strip on its GCA key (XTM #440): the attribute that draws it in a corner (faders.css), and the
+ * words with the numbers for the title. No sign: both empty.
+ */
+function groupSign(channel: FaderCh): { attribute: string; words: string } {
+  const master = faders.masterOf(channel), mark = groupMark(channel, master);
+  return mark === 'none' ? { attribute: '', words: '' } : { attribute: ` data-group-mark="${mark}"`, words: groupMarkWords(channel, master, gcaSpoken(channel.gca ?? 0)) };
+}
+
 /** Gives the FADER page: the input selector, channel ON, SOLO, PAN · PUSH · PICK, the fader and the meter. */
 function faderPage(channel: FaderCh): string {
+  // a strip on a shut GCA is held (XTM #440): the cap is dim and read only, not disabled, so the keyboard still reaches it and hears why
+  const held = faders.held(channel);
   return `<div class="mf-page mf-fader-page">
     ${pick(channel)}
     <!-- CH ON to the left of the BAL / PAN knob, the knob still centred (user, 2026-12-08: "CH ON should be beside to
@@ -239,8 +255,8 @@ function faderPage(channel: FaderCh): string {
       ${inputKey(channel)}
       ${listenKeys(channel)}
       ${automationKeys(channelIdentifier(channel.ch))}
-      <div class="pgf mf-pg" style="--pos:${faderCapPosition(levelOf(channel))}">${FADER_SCALE}${FADER_SCALE.replace('class="pgf-scale"', 'class="pgf-scale pgf-scale-r"')}<i class="pgf-slot" aria-hidden="true"></i>${PG_CAP}
-        <input type="range" class="pgf-range" data-mf="lvl" data-detents="${faderCapPosition(0).toFixed(3)}" min="0" max="1" step="0.001" value="${faderCapPosition(levelOf(channel)).toFixed(3)}" aria-label="${escapeMarkup(`${channel.ch} level`)}" title="${escapeMarkup(`Level ${faderMark(levelOf(channel))} (bottom = off; Ctrl + click or double-click: −15, unity)`)}"${faders.online ? '' : ' disabled'}></div>
+      <div class="pgf mf-pg"${held ? ' data-group-held' : ''} style="--pos:${faderCapPosition(levelOf(channel))}">${FADER_SCALE}${FADER_SCALE.replace('class="pgf-scale"', 'class="pgf-scale pgf-scale-r"')}<i class="pgf-slot" aria-hidden="true"></i>${PG_CAP}
+        <input type="range" class="pgf-range" data-mf="lvl" data-detents="${faderCapPosition(0).toFixed(3)}" min="0" max="1" step="0.001" value="${faderCapPosition(levelOf(channel)).toFixed(3)}" aria-label="${escapeMarkup(`${channel.ch} level`)}"${held ? ' aria-readonly="true"' : ''} title="${escapeMarkup(held ? `Level ${faderMark(levelOf(channel))}. ${heldWords(channel)}` : `Level ${faderMark(levelOf(channel))} (bottom = off; Ctrl + click or double-click: −15, unity)`)}"${faders.online ? '' : ' disabled'}></div>
       ${meterOf(channel, 'mf-bars')}
     </div>
   </div>`;
@@ -284,7 +300,7 @@ function routePage(channel: FaderCh): string {
   const pageKey = channel.aux.length > 4 ? `<div class="mf-auxpage"><button type="button" class="wbs-key mf-auxpage-key" data-mf-auxpage="${otherPage}" title="${otherName} on the strips">${otherName}</button></div>` : '';
   const auxiliaryHtml = channel.aux.slice(firstSend, firstSend + 4).map((send, pageIndex) => { const sendIndex = firstSend + pageIndex; return `<div class="mf-aux mf-send-row">
       ${sendKnob(send, sendIndex, faders.online, cutRule(send, channel, sendIndex))}
-      <span class="mf-lbl" title="${foldBack(channel, sendIndex) ? 'FOLD BACK' : 'AUX'} ${sendIndex + 1}">${foldBack(channel, sendIndex) ? 'FB' : 'A'}${sendIndex + 1}</span>
+      <span class="mf-lbl" data-auxiliary-open="${sendIndex + 1}" role="button" tabindex="0" title="${foldBack(channel, sendIndex) ? 'FOLD BACK' : 'AUX'} ${sendIndex + 1}: touch to put its sends on faders (AUX SENDS)">${foldBack(channel, sendIndex) ? 'FB' : 'A'}${sendIndex + 1}</span>
     </div>`; }).join('') + pageKey; // 1 2 3 4 from the top down (user, 2026-12-09: `"the aux should be stack 1 2 3 4"`).
   // SENS is the trim of the input that the key IN 1 / IN 2 names.
   const sensitivity = shownSensitivity(channel);
@@ -320,18 +336,40 @@ function routePage(channel: FaderCh): string {
   </div>`;
 }
 
+/** Gives the channels of the bank of a channel as its bank key names them: "17-24". */
+const homeBank = (channelNumber: number): string => { const first = channelNumber - ((channelNumber - 1) % 8); return `${first}-${Math.min(first + 7, CHANNELS)}`; };
+/**
+ * Gives the two turn keys at the foot of a strip. On a strip of a bank: ROUTE (or FADER) and the equaliser key. On a pinned strip (XTM
+ * #441) the same two places hold its home bank, which turns the console there, and UNPIN: a pinned strip never turns over.
+ */
+function turnKeys(channelNumber: number, route: boolean, pinned: boolean): string {
+  if (pinned) {
+    return `<div class="mf-foot-keys mf-foot-route mf-foot-pinned">
+      <button type="button" class="mf-turn mf-home" data-mf-key="home" title="${escapeMarkup(`Channels ${homeBank(channelNumber)}: turn the console to the bank of this strip`)}" aria-label="${escapeMarkup(`Home bank ${homeBank(channelNumber)} of channel ${channelNumber}`)}">${homeBank(channelNumber)}</button>
+      <button type="button" class="mf-turn mf-unpin" data-mf-key="unpin" title="UNPIN: take this strip out of the PINS bucket; it stays in its bank">UNPIN</button>
+    </div>`;
+  }
+  return `<div class="mf-foot-keys mf-foot-route">
+      <button type="button" class="mf-turn" data-mf-key="page" title="${route ? 'FADER: turn this strip over to its fader face (M470F); the others stay' : 'ROUTE: turn this strip over to its router face (M470R: MASTER, SUB, AUX); the others stay'}">${route ? 'FADER' : 'ROUTE'}</button>
+      <!-- the triangle (user, 2026-12-10: "fader and EQ on the router... router and fader on the eq and router and eq
+           buttons on the fader", "it is a triangle now"): EQ opens this channel's EQ rack in this rack's place -->
+      <button type="button" class="mf-turn mf-eq" data-mf-key="eq" title="EQ: this channel's equalizer (CONSOLE EQ)">EQ</button>
+    </div>`;
+}
+
 /**
  * Gives the HTML (HyperText Markup Language) of the module of channel n: the M470F (FADER page) or, with `route`, the M470R (ROUTE page).
  *
  * Why: the user asked for a fader module with two pages (user, 2026-12-06: "a rack of faders from the AMS81 … those
  * should be called M470F for fader", "each should have two pages"). index.ts draws the racks from these modules.
  */
-export function faderModuleHtml(channelNumber: number, route: boolean): string {
+export function faderModuleHtml(channelNumber: number, route: boolean, pinned = false): string {
   const channel = faders.ch(channelNumber);
   const name = channel.stereo ? `ST ${channelNumber}` : channelName(channelNumber);
   const routeModel = channelNumber >= M460_FIRST_CHANNEL ? 'M460' : 'M470R';
   const insertReturn = channelInsertReturns(channel);
-  return `<section class="wbs-mod mf-mod${route ? ' mf-route' : ''}${faders.online ? '' : ' ir-idle'}${onPlayback(channel) ? ' mf-playback' : ''}${insertReturn.className}" data-mf-mod="${channelNumber}"${channelNumber > 1 && channelNumber % 8 === 1 ? ' data-rack-break="rack"' : ''} aria-label="${escapeMarkup(`${route ? `${routeModel} assignment` : 'M470F fader'} ${name}`)}">
+  const sign = groupSign(channel);
+  return nameChannelControls(`<section class="wbs-mod mf-mod${route ? ' mf-route' : ''}${pinned ? ' mf-pinned' : ''}${faders.online ? '' : ' ir-idle'}${onPlayback(channel) ? ' mf-playback' : ''}${insertReturn.className}" data-mf-mod="${channelNumber}"${!pinned && channelNumber > 1 && channelNumber % 8 === 1 ? ' data-rack-break="rack"' : ''} aria-label="${escapeMarkup(`${route ? `${routeModel} assignment` : 'M470F fader'} ${name}`)}">
     <!-- M470F the fader, M470R its routing page (user, 2026-12-06: "M470F … f Fader", "then the M470R") -->
     <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>${route ? routeModel : 'M470F'}</span></div>
     ${route ? routePage(channel) : faderPage(channel).replace('class="pgf mf-pg"', `class="pgf mf-pg"${pgCapAttribute(names.colours[String(channelNumber)])}`)}
@@ -340,16 +378,11 @@ export function faderModuleHtml(channelNumber: number, route: boolean): string {
          no FLT / COMP keys above it (user, 2026-12-07: "get rid of filter and compresor") -->
     <!-- the four keys in one row above the tape (user, 2026-12-14: "the yellow buttons should all be alined above the masking") -->
     <div class="mf-foot-row">
-    <div class="mf-foot-keys mf-foot-route">
-      <button type="button" class="mf-turn" data-mf-key="page" title="${route ? 'FADER: turn this strip over to its fader face (M470F); the others stay' : 'ROUTE: turn this strip over to its router face (M470R: MASTER, SUB, AUX); the others stay'}">${route ? 'FADER' : 'ROUTE'}</button>
-      <!-- the triangle (user, 2026-12-10: "fader and EQ on the router... router and fader on the eq and router and eq
-           buttons on the fader", "it is a triangle now"): EQ opens this channel's EQ rack in this rack's place -->
-      <button type="button" class="mf-turn mf-eq" data-mf-key="eq" title="EQ: this channel's equalizer (CONSOLE EQ)">EQ</button>
-    </div>
+    ${turnKeys(channelNumber, route, pinned)}
     <!-- GCA (user, 2026-12-13: "we need 2 more buttons on the console... GCA,,,, this is assigning it to a GCA"): the
          assign steps the strip through GCA 1 … 8 and off (lit while on one); GCAS opens the M470G rack (SUMMING ▸ GCA) -->
     <div class="mf-foot-keys mf-foot-gca">
-      <button type="button" class="mf-turn mf-gca${channel.gca ? ' lit' : ''}" data-mf-key="gca" aria-pressed="${!!channel.gca}" title="${channel.gca ? `On GCA ${escapeMarkup(channel.gca)}: push for the next GCA (after 8: none)` : 'GCA: push to put this strip on GCA 1, again for the next'}"${faders.online ? '' : ' disabled'}>${channel.gca ? `GCA ${escapeMarkup(channel.gca)}` : 'GCA –'}</button>
+      <button type="button" class="mf-turn mf-gca${channel.gca ? ' lit' : ''}" data-mf-key="gca"${sign.attribute} aria-pressed="${!!channel.gca}" title="${channel.gca ? escapeMarkup(`${sign.words ? `${sign.words}. ` : ''}On GCA ${channel.gca}: push for the next GCA (after 8: none)`) : 'GCA: push to put this strip on GCA 1, again for the next'}"${faders.online ? '' : ' disabled'}>${channel.gca ? `GCA ${escapeMarkup(channel.gca)}` : 'GCA –'}</button>
       <button type="button" class="mf-turn" data-mf-key="gcas" title="GCAS: the eight M470G GCA masters (SUMMING ▸ GCA)">GCAS</button>
     </div>
     </div>
@@ -360,5 +393,5 @@ export function faderModuleHtml(channelNumber: number, route: boolean): string {
          1-12 in the bottom left corner", "they each need a rack and channel ID"): the FADERS rack, channel 1 … 12 -->
     <div class="mod-id" aria-hidden="true">FDR1·${channelNumber}</div>
     ${insertReturn.html}
-  </section>`;
+  </section>`, channelNumber);
 }

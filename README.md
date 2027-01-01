@@ -129,6 +129,8 @@ flowchart LR
 | **M470R Assignment Module** | THE BUSES AND AUX SENDS OF ONE CHANNEL | [#fadersroute](https://xtm.wbsps.ca/#fadersroute) | new; from [M470](https://github.com/WardBeckSystems/MODULES.INPUT-PRE-AMPS.M470-Input-Module) | [wbs-faders](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tree/main/rust/src) |
 | **M473 Submaster Module** | ONE SUB GROUP TO THE MASTERS AND AUXES | [#summing](https://xtm.wbsps.ca/#summing) | [M473](https://github.com/WardBeckSystems/MODULES.SUMMING.M473-Submaster-Module) | [wbs-faders](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tree/main/rust/src) |
 | **M479 AUX Summing Module** | THE FOUR AUX MASTERS, EACH WITH A VU | [#summing](https://xtm.wbsps.ca/#summing) | [M479](https://github.com/WardBeckSystems/MODULES.SUMMING.M479-Dual-Auxiliary-Module) | [wbs-faders](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tree/main/rust/src) |
+| **M470S Send Fader Module** | ONE SEND TO ONE AUX BUS, ON A FADER | [#auxiliarysends](https://xtm.wbsps.ca/#auxiliarysends) | new; from [M470](https://github.com/WardBeckSystems/MODULES.INPUT-PRE-AMPS.M470-Input-Module) | [wbs-faders](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tree/main/rust/src) |
+| **M479S Send Bus Module** | PICKS THE AUX BUS OF THE SEND FADERS | [#auxiliarysends](https://xtm.wbsps.ca/#auxiliarysends) | new; from [M470](https://github.com/WardBeckSystems/MODULES.INPUT-PRE-AMPS.M470-Input-Module) | [wbs-faders](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tree/main/rust/src) |
 | **M470G GCA Master Module** | ONE FADER FOR A GROUP OF CHANNELS | [#gca](https://xtm.wbsps.ca/#gca) | new; from [M470](https://github.com/WardBeckSystems/MODULES.INPUT-PRE-AMPS.M470-Input-Module) | [wbs-faders](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tree/main/rust/src) |
 <!-- /made:top -->
 
@@ -161,6 +163,8 @@ The same manual is in the console: put the pointer on the module and press **?**
 - M473 Submaster Module
 - M479 AUX Summing Module
 - M470G GCA Master Module
+- M470S Send Fader Module
+- M479S Send Bus Module
 
 ### M470F Fader Module
 
@@ -190,11 +194,11 @@ The Audio Tap mixes the sound on this computer. The source goes through the sens
 | 12 | **SAFE** | Protects the strip: playback never moves it. |
 | 13 | **TRIM** | Makes the mode keys write and play a trim offset in place of the move itself. |
 | 14 | **ALL** | Selects the kind of control that the mode keys set. Each push goes to the next kind: ALL, FADER, CUT, SEND, S.CUT, SOFT. |
-| 15 | **Fader** | Sets the level of the channel, from off at the bottom to 15 dB of gain at the top. Unity gain is at the −15 mark. A double-click or Control + click goes to unity. |
+| 15 | **Fader** | Sets the level of the channel, from off at the bottom to 15 dB of gain at the top. Unity gain is at the −15 mark. A double-click or Control + click goes to unity. While its GCA master is off or at the 70 mark or below, the fader is held: the cap is dim and does not move. |
 | 16 | **Meter** | Shows the level of the channel: bars or, in the Ward-Beck.ca and McCurdy.ca looks, a VU meter where 0 VU is −18 dBFS. |
 | 17 | **ROUTE** | Turns this strip to its routing face, the M470R. It does nothing while the bucket with the routing is also on the screen. |
 | 18 | **EQ** | Opens the equalizer of this channel. |
-| 19 | **GCA** | Puts the strip on a GCA master. Each push goes to the next one, 1 to 8, and then to none. The key shows the number and lights. |
+| 19 | **GCA** | Puts the strip on a GCA master. Each push goes to the next one, 1 to 8, and then to none. The key shows the number and lights. A sign in its corner shows a bar while the fader is held. It shows ▲ or ▼ while fader plus master is past the top or the bottom of the range. |
 | 20 | **GCAS** | Opens the bucket of the eight GCA masters. |
 | 21 | **Tape** | Holds the name of the channel. Click it to write (16 characters at most), to colour it or to draw on it. A new source puts a new tape on top. A click on an old strip at its left goes back to that source. |
 | 22 | **INSERT RETURN** | In the drawer under the bottom screw. Selects the flow that comes back into the insert of the channel. |
@@ -229,6 +233,15 @@ The Audio Tap mixes the sound on this computer. The source goes through the sens
 
 **Result:** The fader follows the move that you made.
 
+#### How to keep a strip under the hand while the banks change
+
+1. Push PIN on the M470B at the side of the bucket.
+2. Touch the channel in the list.
+3. Make sure that the strip shows in the PINS bucket at the right end.
+4. Change the bank. The pinned strip stays.
+
+**Result:** The pinned strip and the strip in its bank are one channel: both faders move together.
+
 #### If something is wrong
 
 | What you see or hear | Why | What to do |
@@ -236,6 +249,7 @@ The Audio Tap mixes the sound on this computer. The source goes through the sens
 | The meter moves, but the channel is not in the mix. | Another channel is soloed in place, or no bus is selected. | Push SOLO CLEAR on a monitor module. Then push ROUTE and make sure that M1 and M2 are lit. |
 | The fader moves by itself. | The strip follows a take of the automation. | Push OFF or SAFE on the strip. |
 | The fader is up, but the channel is quiet or silent. | The channel is on a GCA master that is down or off. | Push GCAS and raise that master, or push GCA until no number shows. |
+| The fader does not move, and its cap is dim. | The channel is on a GCA master that is off or almost off, so the page holds the fader. | Push GCAS, then push ON and raise that master. Or push GCA until no number shows. |
 | The source screen shows GONE. | The sender of the flow stopped. | Start the sender again, or pick another flow. |
 | The key shows IN 2 with a warning sign. | FALL BACK is on, and input 1 was silent for 3 seconds. The channel plays input 2. It goes back by itself after input 1 has sound for 1 second. | Find why input 1 is silent. Push the key to stay on input 2, or set FALL BACK off on the circuit board. |
 | The source screen shows PLAYBACK, and the module has a striped edge. | REPLAY is on, and the channel is in its set. It plays the recording of the recorder, not its microphone. This is no fault. GONE on the screen: the recorder does not play, and the channel is silent. | Set REPLAY off to bring every channel back to its input. |
@@ -244,6 +258,8 @@ The Audio Tap mixes the sound on this computer. The source goes through the sens
 
 - The keys of the M470B at the side select which eight channels you see.
 - PUSH moves the sound in depth. It is not a push button.
+- A pinned strip shows its home bank in place of ROUTE, and UNPIN in place of EQ. The home bank key turns the console to that bank.
+- Each window pins up to four strips of its own. A reload keeps them, and a new window starts with the last list.
 
 ### M460 M460 Assignment Module
 
@@ -394,6 +410,10 @@ It is the same channel as the M470F, seen from the other side. The Audio Tap tak
 | The key shows IN 2 with a warning sign. | FALL BACK is on, and input 1 was silent for 3 seconds. The channel plays input 2. It goes back by itself after input 1 has sound for 1 second. | Find why input 1 is silent. Push the key to stay on input 2, or set FALL BACK off on the circuit board. |
 | The source screen shows PLAYBACK, and the module has a striped edge. | REPLAY is on, and the channel is in its set. It plays the recording of the recorder, not its microphone. This is no fault. GONE on the screen: the recorder does not play, and the channel is silent. | Set REPLAY off to bring every channel back to its input. |
 
+#### Good to know
+
+- A touch on the printed number of a send, for example A3, opens the AUX SENDS bucket on that bus.
+
 ### M473 Submaster Module
 
 #### What it is for
@@ -471,7 +491,7 @@ The aux sends of the channels and of the sub groups add up on their bus. The M47
 | 1 | **VU meter** | Shows the level of the bus. 0 VU is −20 dBFS. |
 | 2 | **ON** | Turns the bus on or off. |
 | 3 | **LEVEL** | Sets the level of the bus from off to +10 dB. A double-click sets 0 dB. |
-| 4 | **PRE rule** | The printed name AUX n is the key of the PRE rule. Click it, or right click it, and select when the PRE sends into this bus are cut: CH ONLY, CUT DOWN (also while the fader is closed) or CUT UP (also while the fader is open). It starts at CH ONLY. A mark beside the name shows CUT DOWN or CUT UP. With an older Audio Tap the name is not a key. |
+| 4 | **PRE rule** | The printed name AUX n is the key of the PRE rule. Click it, or right click it, and select when the PRE sends into this bus are cut: CH ONLY, CUT DOWN (also while the fader is closed) or CUT UP (also while the fader is open). It starts at CH ONLY. A mark beside the name shows CUT DOWN or CUT UP. SENDS ON FADERS in the same panel opens the AUX SENDS bucket on this bus. With an older Audio Tap the name opens only that bucket. |
 | 5 | **Tape** | Holds the name of the bus, such as the effect that it feeds. Click it to write. |
 
 #### How to feed an effect from an aux bus
@@ -524,15 +544,15 @@ The M470G is a group fader without sound of its own. Use it to change the level 
 
 #### How it works
 
-No sound goes through a GCA master. It adds its gain to the fader of each channel that has its number on the GCA key. The sends after the fader follow it. The sends before the fader do not. At unity, the −15 mark, it changes nothing.
+No sound goes through a GCA master. It adds its gain to the fader of each channel that has its number on the GCA key. The sends after the fader follow it. The sends before the fader do not. At unity, the −15 mark, it changes nothing. While a master is off, or at the 70 mark or below, the pages hold the faders of its channels. A control surface, a recall and the automation can still move them.
 
 #### On the face
 
 | No. | Control | What it does |
 |---|---|---|
 | 1 | **ON** | Turns the whole GCA on or off. Off mutes each channel on it. It starts on. |
-| 2 | **Channel numbers** | Show the channels on this GCA. Push a number to take that channel off. The list shows NO CHANNELS when it is empty. |
-| 3 | **Fader** | Sets the gain that each channel of the GCA gets, from off to +15 dB. Unity gain is at the −15 mark. A double-click goes to unity. |
+| 2 | **Channel numbers** | Show the channels on this GCA. Push a number to take that channel off. The list shows NO CHANNELS when it is empty. A number carries the same sign as the GCA key of its strip. |
+| 3 | **Fader** | Sets the gain that each channel of the GCA gets, from off to +15 dB. Unity gain is at the −15 mark. A double-click goes to unity. The cap follows a move made in another window. |
 | 4 | **Tape** | Holds the name of the GCA. Click it to write, to colour it or to draw on it. |
 
 #### How to control the guests with one fader
@@ -559,6 +579,87 @@ No sound goes through a GCA master. It adds its gain to the fader of each channe
 | A channel is silent, but its fader is up and CH ON is lit. | Its GCA master is off or at the bottom. | Push ON and raise the fader of the GCA. |
 | A foldback does not follow the GCA. | The send is set to PRE, before the fader. | Set the send to POST on the routing face of the channel. |
 | The level of a channel jumps when you put it on a GCA. | The fader of the GCA is not at unity. | Double-click the fader of the GCA first. |
+| A number on the M470G shows ▲. | The fader of that channel plus the master is above +15 dB, the top of one fader. | Lower the master or the fader of the channel. |
+
+### M470S Send Fader Module
+
+#### What it is for
+
+The M470S puts one send of a channel on a fader. Use it to mix a foldback or an effects feed on faders in place of small knobs.
+
+#### How it works
+
+The AUX SENDS bucket has one M470S for each channel. Its fader is the send of that channel to the auxiliary bus that the M479S picks. It never changes the level of the channel. The scale reads true decibels: +10 at the top, 0 three quarters up, off at the bottom. A send that is off, or at off level, stands at the bottom. The band, the cap and the screen have the colour of the auxiliary buses, so that nobody takes this fader for a channel fader.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **Screen** | Shows the auxiliary bus of this fader and the name on the tape of that bus. |
+| 2 | **SEND** | Turns the send on or off. A send that is off keeps its level, and a thin mark shows it. Push again and the cap goes back to it. |
+| 3 | **PRE** | Takes the send before the fader of the channel when it is lit, and after the fader when it is not. |
+| 4 | **Fader** | Sets the level of the send, from off to +10 dB. The cap shows the bus, for example A3. Moved up from a send that is off, it turns the send on. A double-click, or Control and a click, sets 0 dB. A right-click opens PAN and REAR of the send. |
+| 5 | **CH OFF, FADER OFF** | Say why a send that is on does not reach its bus: the channel is off, or the send is after a fader that is shut. |
+| 6 | **Tape** | Holds the name of the channel, the same tape as on the M470F. Click it to write. |
+
+#### How to mix a foldback feed on faders
+
+1. Push SENDS on the M470B.
+2. Push the key of the auxiliary bus on the M479S.
+3. Make sure that each screen shows that bus.
+4. Raise the fader of each channel that the performer wants to hear.
+
+**Result:** The foldback feed changes. The channel faders and the programme do not.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| The cap is high but the bus is silent | The strip says CH OFF or FADER OFF: the channel is off, or the send is after a shut fader. | Turn the channel on, open its fader, or push PRE. |
+| The strip is dim and reads AVAILABLE | No show uses this bank and nothing is routed to the channel. | Route a source to the channel on the FADERS bucket. |
+
+#### Good to know
+
+- Each window has its own picked auxiliary bus. A reload keeps it. A new start never opens on this bucket.
+- The sends of the sub-groups stay on the M473.
+
+### M479S Send Bus Module
+
+#### What it is for
+
+The M479S picks the auxiliary bus that the send faders of the AUX SENDS bucket show. It also has the master of that bus.
+
+#### How it works
+
+The module has one key for each auxiliary bus, with the name on the tape of the bus. A push changes every M470S of this window to that bus. The row below is the master of the picked bus, the same control as on the M479.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **AUX 1 to AUX 8** | Pick the auxiliary bus of the send faders. The key of the picked bus is lit. With an Audio Tap that has four sends, keys 5 to 8 are off. |
+| 2 | **ON** | Turns the master of the picked auxiliary bus on or off. |
+| 3 | **Level knob** | Sets the level of the picked auxiliary bus. A double-click sets 0 dB. |
+| 4 | **Meter** | Shows the level of the picked auxiliary bus. |
+| 5 | **Tape** | Holds the name of the auxiliary bus. Click it to write. |
+
+#### How to change to another auxiliary bus
+
+1. Let go of every fader.
+2. Push the key of the other bus.
+3. Make sure that the screens and the caps show its number.
+
+**Result:** The faders now show the sends to the other bus. No level changed.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| The bus does not change while a fader is held | The bucket waits until the hand lets go, so that the held fader stays on its bus. | Let go of the fader. |
+
+#### Good to know
+
+- A touch on the printed A3 of an M470R, or on AUX 3 of an M479, opens the AUX SENDS bucket on that bus.
 <!-- /made:manual -->
 
 ## Front
@@ -588,7 +689,7 @@ Hold the model number M470F for 0.6 s: the board opens.
 ## How to use
 
 <!-- made:use -->
-Open the XTM at [#faders](https://xtm.wbsps.ca/#faders), [#fadersroute](https://xtm.wbsps.ca/#fadersroute), [#summing](https://xtm.wbsps.ca/#summing) and [#gca](https://xtm.wbsps.ca/#gca). The [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap) must run on the same computer.
+Open the XTM at [#faders](https://xtm.wbsps.ca/#faders), [#fadersroute](https://xtm.wbsps.ca/#fadersroute), [#summing](https://xtm.wbsps.ca/#summing), [#auxiliarysends](https://xtm.wbsps.ca/#auxiliarysends) and [#gca](https://xtm.wbsps.ca/#gca). The [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap) must run on the same computer.
 
 The steps of each job are in the [Manual](#manual).
 <!-- /made:use -->
@@ -660,6 +761,10 @@ Without the Tap, the buckets are dim and the controls do nothing.
 | M473 | out | `wbs-faders-gfilt-<n>`, `wbs-faders-gcomp-<n>` | – | – |
 | M479 | in | `wbs-coms-aux1`, `wbs-coms-aux2`, `wbs-coms-aux3`, `wbs-coms-aux4` | – | – |
 | M479 | out | `wbs-faders-aux` | – | – |
+| M470S | in | the MXL flow that you pick, `wbs-rack-m462b-<n>` | – | – |
+| M470S | out | `wbs-faders-filt-<n>` | – | – |
+| M479S | in | `wbs-coms-aux1`, `wbs-coms-aux2`, `wbs-coms-aux3`, `wbs-coms-aux4` | – | – |
+| M479S | out | `wbs-faders-aux` | – | – |
 
 Control by a protocol: each line of [Parameters](#parameters) has the same path in NMOS IS-12, NMOS IS-07 (a tally), Ember+ and SMPTE ST 2138. By RPC, `faders/1/level` is `GetFaders1Level` and `SetFaders1Level`; by OSC, the address `/faders/1/level`.
 <!-- /made:io -->
@@ -918,7 +1023,7 @@ Crate [`wbs-faders`](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tr
 ### Face
 
 <details>
-<summary>127 exports</summary>
+<summary>174 exports</summary>
 
 | Export | File | What it is |
 |---|---|---|
@@ -940,13 +1045,28 @@ Crate [`wbs-faders`](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tr
 | `paintSendKnob(slider, held)` | [web/M470F.ts](web/M470F.ts) | Draws a send knob at its slider's place while it turns (the bucket is built again when the hand lets go), and gives that place. |
 | `const FADER_SCALE` | [web/M470F.ts](web/M470F.ts) | Gives the scale of the fader (its marks). |
 | `const NO_TAP_WHY` | [web/M470F.ts](web/M470F.ts) | Why a mixing key does nothing without the TAP (its title, so its description; the source picker says the same). |
+| `const heldWords` | [web/M470F.ts](web/M470F.ts) | Gives why the fader of a held strip does not move: "GCA (Group Control Amplifier) 1 GUESTS is off. |
 | `const M460_FIRST_CHANNEL` | [web/M470F.ts](web/M470F.ts) | From this channel on, the ROUTE page has the assign keys of the M460. |
-| `faderModuleHtml(channelNumber, route)` | [web/M470F.ts](web/M470F.ts) | Gives the HTML (HyperText Markup Language) of the module of channel n: the M470F (FADER page) or, with `route`, the M470R (ROUTE page). |
+| `faderModuleHtml(channelNumber, route, pinned)` | [web/M470F.ts](web/M470F.ts) | Gives the HTML (HyperText Markup Language) of the module of channel n: the M470F (FADER page) or, with `route`, the M470R (ROUTE page). |
 | `const channelIdentifier` | [web/automation-keys.ts](web/automation-keys.ts) | The identifiers of the editor's tracks (AudioAutomation.WBSps.ca/web/sources/console.ts). |
 | `const groupIdentifier` | [web/automation-keys.ts](web/automation-keys.ts) | – |
 | `automationKeys(identifier)` | [web/automation-keys.ts](web/automation-keys.ts) | – |
 | `chooseAutomation(button)` | [web/automation-keys.ts](web/automation-keys.ts) | A press of one of the keys. |
 | `openAuxiliaryPan(channel, auxiliary)` | [web/aux-pan.ts](web/aux-pan.ts) | Opens the panel of send `auxiliary` (1 … 8) of channel `channel`. |
+| `const AUXILIARY_PICK_KEY` | [web/auxiliary-pick.ts](web/auxiliary-pick.ts) | The sessionStorage key of the pick: {"auxiliary": 3}. |
+| `const AUXILIARY_PICKED_EVENT` | [web/auxiliary-pick.ts](web/auxiliary-pick.ts) | The window event after the pick changed. |
+| `const AUXILIARY_SENDS_EVENT` | [web/auxiliary-pick.ts](web/auxiliary-pick.ts) | The window event that asks the switcher for the auxiliary sends bucket: { from?, bank?, auxiliary?, anchor? }. |
+| `const AUXILIARY_BUSES` | [web/auxiliary-pick.ts](web/auxiliary-pick.ts) | The auxiliary buses of the console. |
+| `auxiliaryOf(stored, count)` | [web/auxiliary-pick.ts](web/auxiliary-pick.ts) | Gives a whole auxiliary number 1 … `count` from a stored value, else 1. |
+| `pickedAuxiliary(count)` | [web/auxiliary-pick.ts](web/auxiliary-pick.ts) | Gives the auxiliary bus this window shows on its send faders: 1 at the start, and 1 where `count` sends do not reach the kept one. |
+| `pickAuxiliary(auxiliary)` | [web/auxiliary-pick.ts](web/auxiliary-pick.ts) | Picks the auxiliary bus of this window, keeps it for a reload, and tells the bucket. |
+| `wireAuxiliaryOpen()` | [web/auxiliary-pick.ts](web/auxiliary-pick.ts) | Wires the printed auxiliary numbers (`data-auxiliary-open`: the `A3` of an M470R, the `auxiliary 3` of an M479): a touch, or Enter on it, asks the switcher for … |
+| `const sendCount` | [web/auxiliary-sends.ts](web/auxiliary-sends.ts) | Gives how many auxiliary sends the strips of this Audio Tap have: eight, or four on an older one. |
+| `const shownAuxiliary` | [web/auxiliary-sends.ts](web/auxiliary-sends.ts) | Gives the auxiliary bus that the bucket shows now: the pick of this window, or 1 where this Audio Tap does not have it. |
+| `sendBlocked(channel, auxiliary)` | [web/auxiliary-sends.ts](web/auxiliary-sends.ts) | Gives why a send that is on does not reach its bus, or '': the channel is off, or the send is after the fader and the fader is shut. |
+| `sendStripHtml(channelNumber, auxiliary)` | [web/auxiliary-sends.ts](web/auxiliary-sends.ts) | Gives the HTML (HyperText Markup Language) of the M470S of a channel: the screen of the auxiliary bus, SEND and PRE, the send fader, and the channel's tape. |
+| `sendBusModuleHtml(bank, auxiliary)` | [web/auxiliary-sends.ts](web/auxiliary-sends.ts) | Gives the HTML of the M479S of the row that starts at bank `bank`: the keys auxiliary 1-8 with their tape names, then ON, the level and the meter of the master … |
+| `class AuxiliarySendsView` | [web/auxiliary-sends.ts](web/auxiliary-sends.ts) | The auxiliary sends bucket. |
 | `openBeforeFaderRule(masterNumber, changed)` | [web/before-fader-rule.ts](web/before-fader-rule.ts) | Opens the panel of auxiliary master `masterNumber` (1 … 8). |
 | `const groupEqualiserId` | [web/console-inserts.ts](web/console-inserts.ts) | Gives the equaliser id of sub-group `groupNumber`. |
 | `const groupCompressorId` | [web/console-inserts.ts](web/console-inserts.ts) | Gives the compressor id of sub-group `g`. |
@@ -970,10 +1090,18 @@ Crate [`wbs-faders`](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tr
 | `const OWN` | [web/faders.ts](web/faders.ts) | The transmitters of the bucket. |
 | `const faders` | [web/faders.ts](web/faders.ts) | The one client of the console. |
 | `const GROUP_CONTROL_AMPLIFIERS` | [web/gca.ts](web/gca.ts) | The number of GCA masters (the TAP's group control amplifiers). |
-| `const gcaNames` | [web/gca.ts](web/gca.ts) | The names of the group control amplifiers on their tapes, kept in this browser (in the .WBS too). |
-| `const gcaName` | [web/gca.ts](web/gca.ts) | Gives the name of GCA `n`: its tape, or GCA n. |
 | `m470gHtml(amplifierNumber)` | [web/gca.ts](web/gca.ts) | Gives the HTML (HyperText Markup Language) of the M470G of GCA n. |
 | `class GcaView` | [web/gca.ts](web/gca.ts) | The GCA bucket view. |
+| `const gcaNames` | [web/group-names.ts](web/group-names.ts) | The names of the group control amplifiers on their tapes, kept in this browser (in the .WBS too). |
+| `const gcaName` | [web/group-names.ts](web/group-names.ts) | Gives the name of GCA `n`: its tape, or GCA n. |
+| `const gcaSpoken` | [web/group-names.ts](web/group-names.ts) | Gives the full name of GCA `n` for a sentence: "GCA 1 GUESTS" with a tape, else "GCA 1". |
+| `const GROUP_SHUT_DECIBELS` | [web/group-state.ts](web/group-state.ts) | At or below this level a group is shut: the last printed mark of the fader, 70 (−55 decibels of gain). |
+| `const GROUP_TOP_DECIBELS` | [web/group-state.ts](web/group-state.ts) | The top of a fader, decibels: the same as FADER_MAXIMUM of faders.ts (kept here so that this file imports no page code). |
+| `const GROUP_OFF_DECIBELS` | [web/group-state.ts](web/group-state.ts) | The bottom of a fader, decibels: off, the same as FADER_OFF of faders.ts. |
+| `groupIsShut(master)` | [web/group-state.ts](web/group-state.ts) | Says whether a group is shut: its ON is off, or its level is at or below GROUP_SHUT_DECIBELS. |
+| `groupSum(channel, master)` | [web/group-state.ts](web/group-state.ts) | Gives the sum of the strip's fader and its master, decibels, as the Tap has them (not the level of the map). |
+| `groupMark(channel, master)` | [web/group-state.ts](web/group-state.ts) | Gives the sign of a strip. |
+| `groupMarkWords(channel, master, groupName)` | [web/group-state.ts](web/group-state.ts) | Gives the words of a sign, with the numbers, for the title of the key that carries it: "On GCA 1 GUESTS: +27 decibels, 12 decibels above the top" (the face … |
 | `class FadersView` | [web/index.ts](web/index.ts) | The FADERS or FADER ROUTE bucket view. |
 | `const MICROPHONE_KEYS` | [web/input-in-use.ts](web/input-in-use.ts) | The storage key of the microphones picked on each input, by the number of the strip (mic-panel.ts). |
 | `const inputInUse` | [web/input-in-use.ts](web/input-in-use.ts) | Gives the input that the strip hears now. |
@@ -988,6 +1116,8 @@ Crate [`wbs-faders`](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tr
 | `const CHANNEL_POINTS` | [web/insert-return.ts](web/insert-return.ts) | The three INSERT points of a channel, in the order of the signal. |
 | `channelInsertKeys(channel)` | [web/insert-return.ts](web/insert-return.ts) | Gives the three INSERT keys of a channel, one under the other in the order of the signal, each lit when in. |
 | `channelInsertReturns(channel)` | [web/insert-return.ts](web/insert-return.ts) | Gives the three INSERT returns of a channel in the bottom screw of its module, in the order of the signal. |
+| `shellOf(model)` | [web/lazy-banks.ts](web/lazy-banks.ts) | Gives the empty panel of a module: its own opening tag (classes, data-mf-mod, the bucket break, the label), no inside. |
+| `banksNowShown(element, shells, drawn, owed)` | [web/lazy-banks.ts](web/lazy-banks.ts) | Adds to `drawn` the banks whose empty panels are now on the shown tab, and says whether the bucket must be built again. |
 | `listenKey(channelNumber, keyName, redraw)` | [web/listen-keys.ts](web/listen-keys.ts) | Gives the held key of listen key `keyName` on channel `channelNumber`, or null when the key can do nothing: no TAP, or a TAP without the bus of that key. |
 | `listenKeyAt(target, redraw)` | [web/listen-keys.ts](web/listen-keys.ts) | Gives the held key of the strip key under `target` (`data-mf-key` inside `data-mf-mod`), or null. |
 | `sourceName(flow, label)` | [web/lost-source.ts](web/lost-source.ts) | Gives the name of flow `flow`: `label` (the last one that the TAP knew), else its name in the list, else ''. |
@@ -1005,6 +1135,15 @@ Crate [`wbs-faders`](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tr
 | `rowsOfEight(text)` | [web/mic-panel.ts](web/mic-panel.ts) | Gives a name on the two rows of eight of a screen: whole words where they fit, a longer word with a hyphen (CONDENSER → CONDEN- / SER, SENNHEISER → SENNHEI- / SER). |
 | `paintMicrophonePanel(element, channelNumber, input)` | [web/mic-panel.ts](web/mic-panel.ts) | Paints the screens with the microphone of the channel. |
 | `microphoneClick(clickEvent, channelNumber, redraw, input)` | [web/mic-panel.ts](web/mic-panel.ts) | Handles a click on the microphone boards: a ring step or the list of a screen. |
+| `const nameChannelControls` | [web/parameter-names.ts](web/parameter-names.ts) | Names the controls of the M470F, M470R or M460 strip of a channel. |
+| `const nameGroupControls` | [web/parameter-names.ts](web/parameter-names.ts) | Names the controls of the M473 of a sub-group: its level, ON, the masters and INSERT. |
+| `const nameMasterControls` | [web/parameter-names.ts](web/parameter-names.ts) | Names the level knob and ON of the auxiliary masters in a markup (`am3`: master 3). |
+| `const nameSendControls` | [web/parameter-names.ts](web/parameter-names.ts) | Names the controls of the M470S of a channel: the send fader, SEND and PRE of one auxiliary bus. |
+| `const PIN_MENU_EVENT` | [web/pin-menu.ts](web/pin-menu.ts) | The event a PIN key sends: its key, the first bank of its module and the banks the module shows. |
+| `pinChoices(bank, per)` | [web/pin-menu.ts](web/pin-menu.ts) | Gives the lines of the list: the pinned strips first (a touch lets go), then the channels of the bank or banks. |
+| `const pinnedHere` | [web/pinned-strips.ts](web/pinned-strips.ts) | Gives the pinned channels that this console has, in the order they were pinned. |
+| `pinnedStripsHtml(channels)` | [web/pinned-strips.ts](web/pinned-strips.ts) | Gives the modules of the PINS bucket: one M470F for each pinned channel, with the pinned foot keys. |
+| `class PinnedStripsView` | [web/pinned-strips.ts](web/pinned-strips.ts) | The PINS bucket view. |
 | `const placedLive` | [web/placed.ts](web/placed.ts) | Gives the live placement if channel n is one of its channels (25 … 48 are the user's own, never placed). |
 | `const placed` | [web/placed.ts](web/placed.ts) | Gives the placement if channel n is one of its channels. |
 | `positionOf(channelNumber)` | [web/placed.ts](web/placed.ts) | The position of the placement that channel n is, or 0 for none. |
@@ -1032,6 +1171,17 @@ Crate [`wbs-faders`](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tr
 | `pressInputKey(channelNumber, openBoard)` | [web/second-input.ts](web/second-input.ts) | Handles a press of the key of channel `channelNumber`: picks the other input, or opens the board when input 2 has no source (`openBoard`). |
 | `setShownSource(channelNumber, flow)` | [web/second-input.ts](web/second-input.ts) | Sets the source of the input that the key of the channel names. |
 | `setSensitivity(channelNumber, value, input?)` | [web/second-input.ts](web/second-input.ts) | Sets the SENSITIVITY of input `input` of a channel (the input that its key names when none is given), with LINK. |
+| `taperPosition(taper, decibels)` | [web/send-taper.ts](web/send-taper.ts) | Gives the place of the cap for a level on a taper: 0 bottom … 1 top. |
+| `taperDecibels(taper, position)` | [web/send-taper.ts](web/send-taper.ts) | Gives the level for a place of the cap on a taper, to 0.5 decibels. |
+| `const SEND_OFF` | [web/send-taper.ts](web/send-taper.ts) | The range of a send, decibels: the same as AUXILIARY_OFF and AUXILIARY_MAXIMUM of faders.ts (kept here so that this file imports no page code). |
+| `const SEND_TAPER` | [web/send-taper.ts](web/send-taper.ts) | The taper of a send fader: +10 at the top, 0 three quarters up, then closer marks down to off at the bottom. |
+| `const SEND_MARKS` | [web/send-taper.ts](web/send-taper.ts) | The marks printed beside a send fader: true decibels, and off at the bottom. |
+| `sendFaderPosition(decibels)` | [web/send-taper.ts](web/send-taper.ts) | Gives the place of the cap of a send fader for a level: 0 bottom (off) … 1 top (+10). |
+| `sendFaderDecibels(position)` | [web/send-taper.ts](web/send-taper.ts) | Gives the level of a send for a place of its cap, to 0.5 decibels. |
+| `const sendFeeds` | [web/send-taper.ts](web/send-taper.ts) | Says whether a send feeds its bus: it is ON and above off. |
+| `const sendCapPosition` | [web/send-taper.ts](web/send-taper.ts) | Gives where the cap of a send stands: at its level while it feeds, at the bottom while it is off or at off. |
+| `sendOfCap(position, send)` | [web/send-taper.ts](web/send-taper.ts) | Gives what a move of a send's cap writes. |
+| `const sendMark` | [web/send-taper.ts](web/send-taper.ts) | Gives a send level as its scale reads it: "+4.5 decibels", "0 decibels", "−12 decibels", "OFF". |
 | `const decibelsText` | [web/strip-keys.ts](web/strip-keys.ts) | Gives a level as text: OFF at or below `off`, else ±n.n decibels. |
 | `const key` | [web/strip-keys.ts](web/strip-keys.ts) | Gives a square lamp key. |
 | `const winkKey` | [web/strip-keys.ts](web/strip-keys.ts) | Gives a wink key with its name on the lens, in place of a lamp key: Insert, microphone, ON and PRE / PST of each auxiliary. |
@@ -1040,7 +1190,9 @@ Crate [`wbs-faders`](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tr
 | `const stripBars` | [web/strip-meter.ts](web/strip-meter.ts) | Gives the slots of the bars, one for each channel (`cls`: the classes of the host). |
 | `const stripVu` | [web/strip-meter.ts](web/strip-meter.ts) | Gives the vertical VU. |
 | `class StripMeters` | [web/strip-meter.ts](web/strip-meter.ts) | The meters of each strip below a root, after a render: `[data-strip-meter="<key>"]` holds `.strip-bars` and `.strip-vu`. |
+| `const auxiliaryNames` | [web/summing.ts](web/summing.ts) | The auxiliary tapes of the M479. |
 | `m473Html(groupNumber)` | [web/summing.ts](web/summing.ts) | Gives the HTML (HyperText Markup Language) of the M473 of sub-group n. |
+| `auxiliaryMasterRow(masterNumber)` | [web/summing.ts](web/summing.ts) | Gives one row of an M479: the square meter, ON, the level knob, the printed name and the tape of auxiliary master `masterNumber`. |
 | `m479Html(top)` | [web/summing.ts](web/summing.ts) | `top`: the highest auxiliary of the module, auxiliary top … top − 3 from the top down: two M479s hold the eight. |
 | `class SummingView` | [web/summing.ts](web/summing.ts) | The SUMMING bucket view. |
 | `const names` | [web/tape-stack.ts](web/tape-stack.ts) | The names of the channels on their tapes, kept in this browser (both FADERS buckets share them). |
@@ -1052,9 +1204,9 @@ Crate [`wbs-faders`](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tr
 
 </details>
 
-`data-*` handles (the code looks for them): `data-am-name`, `data-am-rule`, `data-am-vu`, `data-automation`, `data-ceq-ch`, `data-ceq-to`, `data-close`, `data-dm-ink`, `data-dm-state`, `data-follow`, `data-gca`, `data-gca-key`, `data-gca-mod`, `data-gca-off`, `data-ir-face`, `data-ir-rx-screw`, `data-meter-ch`, `data-mf`, `data-mf-automation`, `data-mf-auxpage`, `data-mf-back`, `data-mf-back-flow`, `data-mf-bank`, `data-mf-ch`, `data-mf-eq`, `data-mf-eq-up`, `data-mf-insret`, `data-mf-key`, `data-mf-mod`, `data-mf-name`, `data-mf-shell`, `data-mic-step`, `data-mic-val`, `data-mtape`, `data-pan`, `data-pan-says`, `data-rack-across`, `data-rack-to`, `data-rb-turn`, `data-rear`, `data-rule`, `data-sg-group`, `data-si`, `data-si-board`, `data-si-level`, `data-si-sens`, `data-step`, `data-stereo`, `data-strip-meter`, `data-tap`, `data-vu-w`, `data-wink-at`, `data-writing`.
+`data-*` handles (the code looks for them): `data-am-name`, `data-am-rule`, `data-am-vu`, `data-automation`, `data-auxiliary-open`, `data-ceq-ch`, `data-ceq-to`, `data-close`, `data-dm-ink`, `data-dm-state`, `data-follow`, `data-gca`, `data-gca-key`, `data-gca-mod`, `data-gca-off`, `data-ir-face`, `data-ir-rx-screw`, `data-meter-ch`, `data-mf`, `data-mf-automation`, `data-mf-auxpage`, `data-mf-back`, `data-mf-back-flow`, `data-mf-bank`, `data-mf-ch`, `data-mf-eq`, `data-mf-eq-up`, `data-mf-insret`, `data-mf-key`, `data-mf-mod`, `data-mf-name`, `data-mf-returns`, `data-mf-send`, `data-mf-shell`, `data-mic-step`, `data-mic-val`, `data-mtape`, `data-pan`, `data-pan-says`, `data-rack-across`, `data-rack-to`, `data-rb-turn`, `data-rear`, `data-rule`, `data-sends`, `data-sends-auxiliary`, `data-sends-pick`, `data-sg-group`, `data-si`, `data-si-board`, `data-si-level`, `data-si-sens`, `data-step`, `data-stereo`, `data-strip-meter`, `data-tap`, `data-vu-w`, `data-wink-at`, `data-writing`.
 
-`data-*` marks (the face writes them; the XTM's shell or CSS reads them): `data-cut`, `data-detents`, `data-dm-cols`, `data-dm-rows`, `data-dm-split`, `data-flow-pick`, `data-gca-name`, `data-input`, `data-on`, `data-rack-break`, `data-rack-seen`, `data-replay`, `data-second`, `data-sg-name`, `data-state`, `data-title`, `data-turns`.
+`data-*` marks (the face writes them; the XTM's shell or CSS reads them): `data-cut`, `data-detents`, `data-dm-cols`, `data-dm-rows`, `data-dm-split`, `data-flow-pick`, `data-gca-name`, `data-group-held`, `data-group-mark`, `data-input`, `data-on`, `data-parameter`, `data-rack-break`, `data-rack-seen`, `data-replay`, `data-second`, `data-sends-master`, `data-sends-why`, `data-sg-name`, `data-state`, `data-title`, `data-turns`, `data-view-key`.
 <!-- /made:hooks -->
 
 ## Build with it

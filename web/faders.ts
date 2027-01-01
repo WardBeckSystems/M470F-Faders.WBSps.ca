@@ -33,6 +33,8 @@ const DAEMON = tapBase();
  */
 export type { Aux, FaderCh, Group, AuxMaster, Gca, Bus, Buses, SumOut, OutBus, Faders, FadersPost } from './api-types';
 import type { Aux, Bus, FaderCh, Faders, FadersPost, Gca, Group } from './api-types';
+import { groupIsShut, groupMark, groupSum } from './group-state';
+import { taperDecibels, taperPosition } from './send-taper';
 /** An INSERT return: the ROUTER destination `INS CH n` / `INS SG n` (apps/router of the TAP, out 13 … 44). `inputs`: what
  *  is routed there. `channels` > 0 while its flow runs (no flow while nothing is routed). */
 export interface InsertReturn { flow: string; label: string; inputs: string[]; channels: number }
@@ -92,21 +94,11 @@ export const FADER_TAPER: [number, number][] = [
 export const faderMark = (decibels: number): string => (decibels <= FADER_OFF ? 'OFF' : decibels === 0 ? '−15 dB (unity)' : decibels >= FADER_MAXIMUM ? '0 dB (full)' : `−${(FADER_MAXIMUM - decibels).toFixed(1)} dB`);
 /** Gives the position of the cap for a level in decibels: 0 bottom … 1 top. Why: the faders draw the cap from the level. */
 export function faderPosition(decibels: number): number {
-  const clamped = Math.max(FADER_OFF, Math.min(FADER_MAXIMUM, decibels));
-  for (let taperIndex = 1; taperIndex < FADER_TAPER.length; taperIndex++) {
-    const [decibelsBelow, positionBelow] = FADER_TAPER[taperIndex - 1], [decibelsAbove, positionAbove] = FADER_TAPER[taperIndex];
-    if (clamped >= decibelsAbove) return positionAbove + ((clamped - decibelsAbove) / (decibelsBelow - decibelsAbove)) * (positionBelow - positionAbove);
-  }
-  return 0;
+  return taperPosition(FADER_TAPER, decibels);
 }
 /** Gives the level in decibels for a position of the cap, to 0.5 decibels (the bottom is off). Why: a drag sets the level. */
 export function faderDecibels(position: number): number {
-  const clamped = Math.max(0, Math.min(1, position));
-  for (let taperIndex = 1; taperIndex < FADER_TAPER.length; taperIndex++) {
-    const [decibelsBelow, positionBelow] = FADER_TAPER[taperIndex - 1], [decibelsAbove, positionAbove] = FADER_TAPER[taperIndex];
-    if (clamped >= positionAbove) return Math.round((decibelsAbove + ((clamped - positionAbove) / (positionBelow - positionAbove)) * (decibelsBelow - decibelsAbove)) * 2) / 2;
-  }
-  return FADER_OFF;
+  return taperDecibels(FADER_TAPER, position);
 }
 /** The transmitters of the rack. Why: a channel must not take them (a loop). */
 export const OWN = ['wbs-faders-master', 'wbs-faders-sub', 'wbs-faders-aux'];
@@ -196,7 +188,9 @@ class FadersClient {
     if (this.polls++ % 4 === 0) await this.pollReturns();
     // Draw again only when a value other than the meters (and the fader in the hand) changed.
     const shape = JSON.stringify([Object.values(this.ret).map((returns) => returns.map((insertReturn) => [insertReturn.inputs, insertReturn.channels > 0])),this.s.channels.map((channel) => [channel.flow, channel.label, channel.on, channel.solo, channel.solo_safe, channel.pfl, channel.afl, channel.filt, channel.comp, channel.ins, channel.ins_label, channel.ins_pre_eq, channel.ins_pre_eq_label, channel.ins_post, channel.ins_post_label, channel.m1, channel.m2, channel.subs, channel.gca, channel.fader_open, channel.input, channel.input_in_use, channel.second?.flow, channel.second?.label, channel.trims_linked, channel.fall_back, channel.replay, channel.replay_flow, channel.aux.map((send) => [send.pre, send.on])]),
-      this.s.groups.map((group) => [group.flow, group.label, group.channels, group.ins, group.ins_label, group.on, group.m1, group.m2, group.fader_open, group.aux.map((send) => [send.pre, send.on])]), this.s.aux_masters.map((master) => [master.on, master.pre_rule]), this.s.error, this.s.solo_in_place, !!this.s.buses.pfl, !!this.s.buses.afl]);
+      this.s.groups.map((group) => [group.flow, group.label, group.channels, group.ins, group.ins_label, group.on, group.m1, group.m2, group.fader_open, group.aux.map((send) => [send.pre, send.on])]), this.s.aux_masters.map((master) => [master.on, master.pre_rule]), this.s.error, this.s.solo_in_place, !!this.s.buses.pfl, !!this.s.buses.afl,
+      // the GCA masters (XTM #440): ON, shut or open, and the sign of each strip on one, with its sum while it carries a sign
+      this.s.gcas.map((amplifier) => [amplifier.on, groupIsShut(amplifier)]), this.s.channels.filter((channel) => channel.gca).map((channel) => this.groupShape(channel))]);
     if (shape !== this.shape) { this.shape = shape; this.emit(); }
   }
 
@@ -234,6 +228,23 @@ class FadersClient {
   /** Gives GCA (Group Control Amplifier) master `n` (M470G), or its defaults (0 decibels, ON, no strips) before the first poll or on an older TAP. */
   gca(amplifierNumber: number): Gca {
     return this.s.gcas.find((amplifier) => amplifier.gca === amplifierNumber) ?? { gca: amplifierNumber, level_db: 0, on: true, strips: [] };
+  }
+
+  /** Gives the GCA master of a strip, or null when the strip is on none. Why: the hold and the signs ask it (group-state.ts). */
+  masterOf(channel: Pick<FaderCh, 'gca'>): Gca | null {
+    return channel.gca ? this.gca(channel.gca) : null;
+  }
+
+  /** Says whether a strip is held: it is on a GCA that is shut (XTM #440). On an older TAP without the masters: never. */
+  held(channel: Pick<FaderCh, 'gca'>): boolean {
+    const master = this.masterOf(channel);
+    return !!master && groupIsShut(master);
+  }
+
+  /** Gives what the redraw test keeps of a strip on a GCA: its sign, and its sum while it carries one (the title names it). */
+  private groupShape(channel: FaderCh): [string, number] {
+    const master = this.masterOf(channel), mark = groupMark(channel, master);
+    return [mark, master && (mark === 'above' || mark === 'below') ? groupSum(channel, master) : 0];
   }
 
   /** Gives sub-group `n`, or its defaults before the first poll. */
