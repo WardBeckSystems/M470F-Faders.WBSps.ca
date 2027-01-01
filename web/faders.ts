@@ -20,6 +20,7 @@
 
 import { ShownTimer } from '../../src/modules/visible-loop';
 import { tapBase } from '../../src/core/tap-base';
+import { clearKeyName, clearListenKeys, listenKeysLit, listenWords, type ListenKeysLit } from './listen-clear';
 
 /** The address of the TAP. Why: the TAP does the mixing and keeps the state. */
 const DAEMON = tapBase();
@@ -131,7 +132,7 @@ const freshGroup = (group: number): Group => ({
 });
 
 /** The reply as a TAP gives it: one from before the SOLO mode, the PFL point, "on air" (XTM #401) or the tone look (XTM #403) has none of them. */
-type Reply = Omit<Faders, 'solo_in_place' | 'pfl_point' | 'listen_clear' | 'replay' | 'on_air' | 'tone'> & Partial<Pick<Faders, 'solo_in_place' | 'pfl_point' | 'listen_clear' | 'replay' | 'on_air' | 'tone'>>;
+type Reply = Omit<Faders, 'solo_in_place' | 'pfl_point' | 'listen_clear' | 'listen' | 'replay' | 'on_air' | 'tone'> & Partial<Pick<Faders, 'solo_in_place' | 'pfl_point' | 'listen_clear' | 'listen' | 'replay' | 'on_air' | 'tone'>>;
 
 /** The state of the console, its poll and its changes. Why: one client for all the racks of the console. */
 class FadersClient {
@@ -160,6 +161,32 @@ class FadersClient {
     return this.online && (this.s.solo_in_place ?? true);
   }
 
+  /** Gives the channels whose SOLO, PFL or AFL key is lit. Why: each clear key lights from it and names it. */
+  listenKeysLit(): ListenKeysLit {
+    return this.online ? listenKeysLit(this.s) : { any: false, solo: [], beforeFader: [], afterFader: [] };
+  }
+
+  /** Gives the words for what is lit (`PFL 3, 7; SOLO 12`), or '' for nothing. Why: the M460 in the console shows them. */
+  listenWords(): string {
+    return listenWords(this.listenKeysLit(), this.soloInPlace());
+  }
+
+  /** Gives the name of clear key `keyName` with what is lit: `SOLO CLEAR: PFL 3, 7; SOLO 12`. */
+  clearKeyName(keyName: string): string {
+    return clearKeyName(keyName, this.listenKeysLit(), this.soloInPlace());
+  }
+
+  /**
+   * SOLO CLEAR: puts every SOLO, PFL and AFL key out, then reads the Tap again. Gives false when the Tap did not take
+   * it. Why: S/OFF of the M524A, the M460 in the console and each monitor module press the same action (XTM issue 404).
+   */
+  async clearListenKeys(): Promise<boolean> {
+    if (!this.online) return false;
+    const done = await clearListenKeys(`${DAEMON}/api/faders`, this.listenKeysLit(), (address, request) => fetch(address, request));
+    await this.poll();
+    return done;
+  }
+
   /** Gives channel `n`, or its defaults before the first poll. */
   ch(channelNumber: number): FaderCh {
     return this.s.channels.find((channel) => channel.ch === channelNumber) ?? freshChannel(channelNumber);
@@ -175,7 +202,7 @@ class FadersClient {
     this.busy = true;
     try {
       const reply: Partial<Faders> = await (await fetch(`${DAEMON}/api/faders`, { cache: 'no-store' })).json();
-      this.s = { solo_in_place: reply.solo_in_place, pfl_point: reply.pfl_point, channels: reply.channels ?? [], groups: reply.groups ?? [], aux_masters: reply.aux_masters ?? [], gcas: reply.gcas ?? [], buses: reply.buses ?? this.s.buses, outs: reply.outs ?? [], error: reply.error ?? '', tracks: reply.tracks ?? [], track_feeds: reply.track_feeds ?? [], replay: reply.replay, on_air: reply.on_air, tone: reply.tone };
+      this.s = { solo_in_place: reply.solo_in_place, pfl_point: reply.pfl_point, listen_clear: reply.listen_clear, listen: reply.listen, channels: reply.channels ?? [], groups: reply.groups ?? [], aux_masters: reply.aux_masters ?? [], gcas: reply.gcas ?? [], buses: reply.buses ?? this.s.buses, outs: reply.outs ?? [], error: reply.error ?? '', tracks: reply.tracks ?? [], track_feeds: reply.track_feeds ?? [], replay: reply.replay, on_air: reply.on_air, tone: reply.tone };
       this.online = true;
       this.stamp++;
     } catch {

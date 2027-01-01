@@ -152,6 +152,8 @@
 //! - POST /api/faders: `{solo_in_place: bool}` (the mode of SOLO; a change puts every SOLO key out); GET gives `solo_in_place`
 //! - POST /api/faders: `{listen_clear: true}` (SOLO CLEAR: every SOLO, PFL and AFL key out; SOLO SAFE and the mode stay); GET
 //!   gives `listen_clear`: true while one of those keys is in
+//! - GET gives `listen`: {`pfl`, `afl`, `active`, `solo_in_place`}: the triggers of the listen buses (listen.rs). Each is
+//!   true while a key holds that bus active. They are read-only.
 //! - POST /api/faders: `{gca: 1…8, level_db?, on?}` (a GCA (Group Control Amplifier) master, M470G); `{ch, gca: 0…8}`
 //!   puts a strip on a GCA
 //! - … `gcas: [{gca, level_db, on, strips: [ch]}] ×8`; each channel has `gca`: 0 (none) … 8
@@ -193,7 +195,7 @@ pub use mix::{apply, auxiliary_gain, fader_gain, fold, pan_law, send_live, sensi
 pub use names::{after_fader_return_flow, after_fader_send_flow, before_equaliser_return_flow, before_equaliser_send_flow, after_inserts, group_insert_return_flow, group_insert_send_flow, group_insert_module, group_send_flow, insert_return_flow, insert_send_flow, insert_feed, insert_module, rack_out, send_flow};
 pub use plugin::plug;
 pub use before_fader_rule::{before_fader_gain, BeforeFaderRule};
-pub use listen::{listening_flow, ListenPoint, LISTEN_OUTPUTS};
+pub use listen::{active_buses, listening_flow, ListenPoint, LISTEN_OUTPUTS};
 pub use tracks::{TrackSend, TrackSet, TRACKS, TRACK_FLOW};
 
 use body::{ChannelSet, FadersPost, GroupSet};
@@ -768,7 +770,7 @@ fn reply_with(state: &Rack, marks: &tone::Found) -> types::Faders {
     let widths = auxiliary_widths(&state.groups);
     let auxiliary_masters = state.auxiliary_masters.iter().zip(&TALK).zip(widths).map(|((master, talk), channels)| types::AuxiliaryMaster { level_decibels: master.level_decibels, on: master.on, talk: talk.load(Ordering::Relaxed), channels, before_fader_rule: master.before_fader_rule }).collect();
     let group_control_amplifiers = state.group_control_amplifiers.iter().enumerate().map(|(amplifier_index, amplifier)| types::Gca { gca: amplifier_index + 1, level_decibels: amplifier.level_decibels, on: amplifier.on, strips: state.strips.iter().enumerate().filter(|(_, strip)| strip.group_control_amplifier == amplifier_index + 1).map(|(strip_index, _)| strip_index + 1).collect() }).collect();
-    types::Faders { channels, groups, auxiliary_masters, group_control_amplifiers, buses: types::Buses { master: bus(0), sub: bus(1), auxiliary: bus(2), before_fader_listen: listen_bus(listen::BEFORE_FADER), after_fader_listen: listen_bus(listen::AFTER_FADER) }, summing_outputs, error: state.error.clone(), listen_point: state.listen_point, solo_in_place: state.solo_in_place, listen_clear: any_listen_key(&state.strips), tracks: tracks::replies(state), track_feeds: tracks::feed_replies(state), replay: replay::status(state.replay_on, &state.strips), on_air: state.on_air.any, tone: tone::on_console(&tone::to_close(state, marks)) }
+    types::Faders { channels, groups, auxiliary_masters, group_control_amplifiers, buses: types::Buses { master: bus(0), sub: bus(1), auxiliary: bus(2), before_fader_listen: listen_bus(listen::BEFORE_FADER), after_fader_listen: listen_bus(listen::AFTER_FADER) }, summing_outputs, error: state.error.clone(), listen_point: state.listen_point, solo_in_place: state.solo_in_place, listen_clear: any_listen_key(&state.strips), listen: listen::triggers(&state.strips, state.solo_in_place), tracks: tracks::replies(state), track_feeds: tracks::feed_replies(state), replay: replay::status(state.replay_on, &state.strips), on_air: state.on_air.any, tone: tone::on_console(&tone::to_close(state, marks)) }
 }
 
 /// Gives the devices of the rack (GET /api/plugins): the 128 M470F channels, the eight M473 sub-groups, then the

@@ -823,6 +823,7 @@ GET  /api/faders   {channels: [...] ×128, groups: [...] ×8, aux_masters: [...]
 GET  /api/faders/tone   {on_console, channels: [n], groups: [n], left: ["AUX 2: INTERCOM"], looked}   what TONE OFF would close now
 POST /api/faders   {"tone_off": true}   TONE OFF: closes every channel and sub-group input that carries line-up tone
 POST /api/faders   {"listen_clear": true}   SOLO CLEAR: every SOLO, PFL and AFL key out
+GET  /api/faders   "listen": {"pfl", "afl", "active", "solo_in_place"}   the triggers of the listen buses (read-only)
 POST /api/faders   {"ch": 1…128, "flow"?, "sens_db"?, "filt"?, "comp"?, "ins"?, "level_db"?, "pan"?, "push"?, "pull"?, "on"?, "solo"?, "solo_safe"?, "pfl"?, "afl"?, "m1"?, "m2"?, "subs"?, "gca"?: 0…8}
 POST /api/faders   {"ch": 1…128, "aux": 1…8, "level_db"?, "pre"?, "on"?}
 POST /api/faders   {"group": 1…8, "flow"?, "filt"?, "comp"?, "ins"?, "level_db"?, "on"?, "m1"?, "m2"?}
@@ -950,6 +951,15 @@ The engine finds line-up tone on the console (`rust/src/tone.rs`, XTM #403). One
 before it turns solo in place on (XTM #400). The Tap itself acts on one message.
 
 A new parameter goes at the end of the list in `rust/src/plugin.rs`: NMOS IS-12 numbers the parameters in that order.
+
+The triggers of the listen buses are read-only parameters, the last of the list (XTM #452):
+
+| Path | Kind | Notes |
+|---|---|---|
+| `faders/listen/pfl` | bool, read-only | The trigger of the PFL bus: a PFL key is in. |
+| `faders/listen/afl` | bool, read-only | The trigger of the AFL bus: an AFL key is in, or a SOLO while solo in place is off. |
+| `faders/listen/active` | bool, read-only | Either of the two buses is active. |
+| `faders/listen/solo_in_place` | bool, read-only | A SOLO is lit in the solo in place mode. It moves no monitor. |
 
 ## Hooks and handles
 

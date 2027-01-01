@@ -277,7 +277,8 @@ fn the_parameters_of_the_two_inputs() {
     }
     let all = crate::plugin::params();
     // The parameters of REPLAY (replay.rs) are newer and come straight after these; the on-air tallies (XTM #401) and
-    // the tone parameters (XTM #403) come after REPLAY.
+    // the tone parameters (XTM #403) come after REPLAY, and the four
+    // triggers of the listen buses (XTM #452) are the last.
     let first = all.iter().position(|parameter| parameter.path == "faders/1/second/input").expect("the second input of strip 1");
     assert_eq!(all[first - 1].path, "faders/aux/8/pre_rule", "after every older parameter");
     assert_eq!(all[first + parameters.len()].path, "faders/replay", "REPLAY comes after the second inputs");

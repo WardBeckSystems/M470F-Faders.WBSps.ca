@@ -245,7 +245,9 @@ fn a_pass_writes_the_listen_flows_from_before_and_after_the_fader() {
         worker.pass();
         worker.opener.desk().look(Instant::now(), &mut FadersClerk);
         let told = std::path::Path::new(&engine().shared_memory_base_folder()).join(crate::listen::LISTEN_FILE);
-        assert_eq!(std::fs::read_to_string(told).expect("the monitor controller is told"), heard.unwrap_or_default());
+        // The file names each active bus on its own line, PFL first: the first line is the bus that is heard.
+        let written = std::fs::read_to_string(told).expect("the monitor controller is told");
+        assert_eq!((written.lines().next().unwrap_or_default(), written.as_str()), (heard.unwrap_or_default(), crate::active_buses().text().as_str()));
     }
     *lock(rack()) = crate::Rack::new();
 }

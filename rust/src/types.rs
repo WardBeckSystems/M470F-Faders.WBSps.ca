@@ -309,6 +309,8 @@ pub struct Faders {
     pub solo_in_place: bool,
     /// A SOLO, PFL or AFL key is in on some channel: the lamp of SOLO CLEAR.
     pub listen_clear: bool,
+    /// The triggers of the listen buses.
+    pub listen: ListenTriggers,
     /// The 32 track busses (multitrack outputs).
     pub tracks: Vec<Track>,
     /// The eight direct track feeds (the strips of the M460 rack).
@@ -319,6 +321,22 @@ pub struct Faders {
     pub on_air: bool,
     /// A press of TONE OFF would change something, or tone is left on an INTERCOM talk (tone.rs).
     pub tone: bool,
+}
+
+/// The triggers of the listen buses: a solo input is the sound of a bus and a control signal that says "this bus is
+/// active" (XTM issue 452). Why: the monitor modules, LOGIC and the control protocols act on them.
+#[derive(Serialize, JsonSchema, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ListenTriggers {
+    /// A PFL (pre-fader listen) key is in.
+    #[serde(rename = "pfl")]
+    pub before_fader: bool,
+    /// An AFL (after-fader listen) key is in, or a SOLO key while SOLO only feeds the monitor.
+    #[serde(rename = "afl")]
+    pub after_fader: bool,
+    /// Either bus has a key in.
+    pub active: bool,
+    /// A SOLO key is in while the console is in the solo in place mode. It moves no monitor.
+    pub solo_in_place: bool,
 }
 
 /// One track bus (multitrack out). Why: the track keys and the track output controls draw from it.

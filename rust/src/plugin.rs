@@ -487,6 +487,10 @@ pub fn params() -> Vec<wbs_plugin::params::Parameter> {
     for number in 1..=crate::GROUPS {
         parameters.push(Parameter::text(MODULE, format!("faders/group/{number}/input"), format!("M473 SUB {number} · INPUT")).read(API_PATH, format!("/groups/{}/flow", number - 1)).write(API_PATH, format!(r#"{{"group": {number}, "flow": $v}}"#)).on_air());
     }
+    // The triggers of the listen buses (XTM issue 452): read-only, so LOGIC, IS-07 and the control protocols see them.
+    for (key, label) in [("pfl", "PFL ACTIVE"), ("afl", "AFL ACTIVE"), ("active", "SOLO INPUT ACTIVE"), ("solo_in_place", "SOLO IN PLACE ACTIVE")] {
+        parameters.push(Parameter::boolean(MODULE, format!("faders/listen/{key}"), format!("FADERS · {label}")).read(API_PATH, format!("/listen/{key}")));
+    }
     parameters
 }
 
@@ -555,7 +559,7 @@ mod tests {
 
     /// The listen keys, SOLO CLEAR and the mode of SOLO are not in the change log; the mode is marked on air; the two
     /// console settings come after every parameter from before them (the PRE rules, the second inputs and REPLAY are
-    /// newer, and come after them).
+    /// newer, and come after them). The four triggers of the listen buses are the last of the list.
     #[test]
     fn the_listen_keys_and_the_solo_mode_are_without_undo_and_the_new_parameters_are_last() {
         let parameters = super::params();
@@ -572,20 +576,26 @@ mod tests {
         assert_eq!(next_two, ["faders/solo_in_place", "faders/pfl_point"]);
         // The on-air tallies came after them (XTM issue 401): 128 channels, eight sub-groups and the console, the last.
         // The tone parameters came after those (XTM issue 403): 128 marks, eight marks, the console, the action, and
-        // the inputs of the eight sub-groups, the last.
+        // the inputs of the eight sub-groups. The four triggers of the listen buses are the last (XTM issue 452).
         let tallies = crate::STRIPS + crate::GROUPS + 1;
         let tones = crate::STRIPS + crate::GROUPS + 2 + crate::GROUPS;
-        let tone_list: Vec<&str> = parameters[parameters.len() - tones..].iter().map(|parameter| parameter.path.as_str()).collect();
+        let before_triggers = parameters.len() - 4;
+        let tone_list: Vec<&str> = parameters[before_triggers - tones..before_triggers].iter().map(|parameter| parameter.path.as_str()).collect();
         assert_eq!((tone_list[0], tone_list[crate::STRIPS], tone_list[tallies - 1], tone_list[tallies], tone_list[tallies + 1], tone_list[tones - 1]), ("faders/1/tone", "faders/group/1/tone", "faders/tone", "faders/tone_off", "faders/group/1/input", "faders/group/8/input"));
         assert!(of("faders/3/tone").set.is_none() && of("faders/tone").set.is_none() && of("faders/tone_off").kind == wbs_plugin::params::Kind::Action);
         assert_eq!(of("faders/group/2/input").body(&serde_json::json!("wbs-test")).unwrap().1, serde_json::json!({"group": 2, "flow": "wbs-test"}));
-        let on_air = &parameters[parameters.len() - tones - tallies..parameters.len() - tones];
+        let on_air = &parameters[before_triggers - tones - tallies..before_triggers - tones];
         assert_eq!((on_air[0].path.as_str(), on_air[crate::STRIPS].path.as_str(), on_air[tallies - 1].path.as_str()), ("faders/1/on_air", "faders/group/1/on_air", "faders/on_air"));
         // They only read, they are no "can take signal off air" mark, and the rack sets their tallies itself.
         assert!(on_air.iter().all(|parameter| parameter.set.is_none() && !parameter.on_air && parameter.own_tally && parameter.kind == wbs_plugin::params::Kind::Bool));
         assert!(!of("faders/3/on").own_tally);
         // The second press for solo in place belongs to the page (XTM issue 400): the mark names the row of the table.
         assert_eq!(of("faders/solo_in_place").two_presses, Some("solo_mode"));
+        let last_four: Vec<&str> = parameters[parameters.len() - 4..].iter().map(|parameter| parameter.path.as_str()).collect();
+        assert_eq!(last_four, ["faders/listen/pfl", "faders/listen/afl", "faders/listen/active", "faders/listen/solo_in_place"]);
+        for path in &last_four {
+            assert!(of(path).set.is_none() && !of(path).on_air, "{path} is a trigger: read-only");
+        }
         assert_eq!(of("faders/pfl_point").kind, wbs_plugin::params::Kind::Enum(vec!["input".into(), "pre_eq".into(), "post_eq".into(), "pre_fader".into()]));
         let (_, body) = of("faders/pfl_point").body(&serde_json::json!("post_eq")).unwrap();
         assert_eq!(body, serde_json::json!({"pfl_point": "post_eq"}));

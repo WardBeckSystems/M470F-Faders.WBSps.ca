@@ -26,6 +26,8 @@ export interface Faders {
   solo_in_place: boolean;
   /** A SOLO, PFL or AFL key is in on some channel: the lamp of SOLO CLEAR. */
   listen_clear: boolean;
+  /** The triggers of the listen buses. */
+  listen: ListenTriggers;
   /** The 32 track busses (multitrack outputs). */
   tracks: Track[];
   /** The eight direct track feeds (the strips of the M460 rack). */
@@ -272,6 +274,18 @@ export type OutBus = "sub" | "aux";
 
 /** The place of the strip that PFL takes, one choice for the console. In the order of the signal. */
 export type ListenPoint = "input" | "pre_eq" | "post_eq" | "pre_fader";
+
+/** The triggers of the listen buses: a solo input is the sound of a bus and a control signal that says "this bus is active" (XTM issue 452). Why: the monitor modules, LOGIC and the control protocols act on them. */
+export interface ListenTriggers {
+  /** A PFL (pre-fader listen) key is in. */
+  pfl: boolean;
+  /** An AFL (after-fader listen) key is in, or a SOLO key while SOLO only feeds the monitor. */
+  afl: boolean;
+  /** Either bus has a key in. */
+  active: boolean;
+  /** A SOLO key is in while the console is in the solo in place mode. It moves no monitor. */
+  solo_in_place: boolean;
+}
 
 /** One track bus (multitrack out). Why: the track keys and the track output controls draw from it. */
 export interface Track {
