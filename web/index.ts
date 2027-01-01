@@ -18,6 +18,8 @@ import { InsertRack } from '../../src/modules/insert-rack';
 import { CONSOLE_EQUALISER_FACES } from './console-inserts';
 import { StripMeters, toneOf } from './strip-meter';
 import { racks } from '../../src/audio/engine/racks';
+import { setSign } from '../../src/modules/module-behaviour';
+import { sourceGone } from './lost-source';
 import { shownFrames, isShown, onShown } from '../../src/modules/visible-loop';
 import { faders, CHANNELS, SUBS, faderDecibels, faderPosition, FADER_OFF } from './faders';
 import { chooseAutomation } from './automation-keys';
@@ -176,7 +178,7 @@ export class FadersView {
     }, true);
     this.element.addEventListener('click', (clickEvent) => {
       // CHANNELS: the console to another bank. On the FADER ROUTE rack, ROUTE / equaliser / FADER turn the rack.
-      // paired: the fader rack stays. Its EQ bank key turns the router rack, and its ROUTE key has nothing to do.
+      // paired: the fader rack stays. Its equaliser bank key turns the router rack, and its ROUTE key has nothing to do.
       const turn = this.paired ? (clickEvent.target as HTMLElement).closest<HTMLElement>('.mf-banks [data-rack-to]') : null;
       if (turn && (this.routeRack ? turn.dataset.rackTo === 'faders' : true)) {
         clickEvent.stopPropagation();
@@ -548,10 +550,9 @@ export class FadersView {
       if (connected && channel.dbfs.some((level) => level > -119)) this.sounded.set(channelNumber, now);
       const ink = connected && now - (this.sounded.get(channelNumber) ?? -Infinity) < 2000 ? 'green' : 'red';
       if ((select.dataset.dmInk ?? 'red') !== ink) select.dataset.dmInk = ink;
-      // the window's state (editable-screens.ts): no flow picked, sounding, or picked and silent
-      const state = !channel.flow ? 'none' : ink === 'green' ? 'flowing' : 'dead';
-      const screen = select.nextElementSibling as HTMLElement | null;
-      if (screen && screen.dataset.dmState !== state) screen.dataset.dmState = state;
+      // the window's sign (XTM #428): a flow that the Tap no longer has is offline (inverted); nothing picked and a
+      // silent flow are plain, because silence is no fault
+      setSign(select.nextElementSibling as HTMLElement | null, channel.flow && sourceGone(channel.flow) ? 'offline' : 'plain');
     });
   }
   /** The meter of each strip, by theme (strip-meter.ts). */

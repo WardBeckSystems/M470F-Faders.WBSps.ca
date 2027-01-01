@@ -176,7 +176,7 @@ The Audio Tap mixes the sound on this computer. The source goes through the sens
 
 | No. | Control | What it does |
 |---|---|---|
-| 1 | **Source screen** | Selects the flow of the channel. When the source goes away, the screen keeps its last name and shows GONE. |
+| 1 | **Source screen** | Selects the flow of the channel. When the source goes away, the screen keeps its last name, shows GONE and is inverted. |
 | 2 | **CH ON** | Turns the channel on or off. Off also stops the aux sends that are set to PRE. It starts on. While a show is ON AIR, CH ON on a channel that carries line-up tone takes two presses: the first press says PRESS AGAIN. |
 | 3 | **PAN** | Moves the sound from left to right. On a stereo source it is the balance, and it shows BAL. A double-click centres it. |
 | 4 | **PUSH** | Moves the sound closer (F) or away (B). A double-click centres it. |
@@ -243,7 +243,7 @@ The Audio Tap mixes the sound on this computer. The source goes through the sens
 | The meter moves, but the channel is not in the mix. | Another channel is soloed in place, or no bus is selected. | Push SOLO CLEAR on a monitor module. Then push ROUTE and make sure that M1 and M2 are lit. |
 | The fader moves by itself. | The strip follows a take of the automation. | Push OFF or SAFE on the strip. |
 | The fader is up, but the channel is quiet or silent. | The channel is on a GCA master that is down or off. | Push GCAS and raise that master, or push GCA until no number shows. |
-| The source screen shows GONE. | The sender of the flow stopped. | Start the sender again, or pick another flow. |
+| The source screen is inverted and shows GONE. | The sender of the flow stopped. | Start the sender again, or pick another flow. |
 
 #### Good to know
 
@@ -1070,7 +1070,7 @@ Crate [`wbs-faders`](https://github.com/WardBeckSystems/M470F-Faders.WBSps.ca/tr
 
 </details>
 
-`data-*` handles (the code looks for them): `data-am-name`, `data-am-vu`, `data-automation`, `data-ceq-ch`, `data-ceq-to`, `data-close`, `data-dm-ink`, `data-dm-state`, `data-follow`, `data-gca`, `data-gca-key`, `data-gca-mod`, `data-gca-off`, `data-ir-face`, `data-ir-rx-screw`, `data-meter-ch`, `data-mf`, `data-mf-automation`, `data-mf-auxpage`, `data-mf-back`, `data-mf-back-flow`, `data-mf-bank`, `data-mf-ch`, `data-mf-eq`, `data-mf-eq-up`, `data-mf-insret`, `data-mf-key`, `data-mf-mod`, `data-mf-name`, `data-mf-shell`, `data-mic-step`, `data-mic-val`, `data-mtape`, `data-pan`, `data-pan-says`, `data-rack-across`, `data-rack-to`, `data-rb-turn`, `data-rear`, `data-sg-group`, `data-step`, `data-stereo`, `data-strip-meter`, `data-tap`, `data-vu-w`, `data-wink-at`, `data-writing`.
+`data-*` handles (the code looks for them): `data-am-name`, `data-am-vu`, `data-automation`, `data-ceq-ch`, `data-ceq-to`, `data-close`, `data-dm-ink`, `data-follow`, `data-gca`, `data-gca-key`, `data-gca-mod`, `data-gca-off`, `data-ir-face`, `data-ir-rx-screw`, `data-meter-ch`, `data-mf`, `data-mf-automation`, `data-mf-auxpage`, `data-mf-back`, `data-mf-back-flow`, `data-mf-bank`, `data-mf-ch`, `data-mf-eq`, `data-mf-eq-up`, `data-mf-insret`, `data-mf-key`, `data-mf-mod`, `data-mf-name`, `data-mf-returns`, `data-mf-shell`, `data-mic-step`, `data-mic-val`, `data-mtape`, `data-pan`, `data-pan-says`, `data-rack-across`, `data-rack-to`, `data-rb-turn`, `data-rear`, `data-sg-group`, `data-step`, `data-stereo`, `data-strip-meter`, `data-tap`, `data-vu-w`, `data-wink-at`, `data-writing`.
 
 `data-*` marks (the face writes them; the XTM's shell or CSS reads them): `data-detents`, `data-dm-cols`, `data-dm-rows`, `data-dm-split`, `data-gca-name`, `data-on`, `data-rack-break`, `data-rack-seen`, `data-sg-name`, `data-title`, `data-turns`.
 <!-- /made:hooks -->

@@ -8,7 +8,7 @@
       "controls": [
         {
           "name": "Source screen",
-          "does": "Selects the flow of the channel. When the source goes away, the screen keeps its last name and shows GONE.",
+          "does": "Selects the flow of the channel. When the source goes away, the screen keeps its last name, shows GONE and is inverted.",
           "match": [
             ".mf-pick",
             "[data-mf-ch]"
@@ -213,7 +213,7 @@
           "remedy": "Push GCAS and raise that master, or push GCA until no number shows."
         },
         {
-          "sign": "The source screen shows GONE.",
+          "sign": "The source screen is inverted and shows GONE.",
           "cause": "The sender of the flow stopped.",
           "remedy": "Start the sender again, or pick another flow."
         }
