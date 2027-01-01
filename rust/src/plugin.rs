@@ -4,6 +4,7 @@
 //!
 //! Why a separate file: the connection to the host is one job, apart from the rack (lib.rs). lib.rs re-exports `plug`.
 
+use crate::second_input::source_of;
 use serde_json::Value;
 use wbs_plugin::reply::loads_object;
 use wbs_plugin::{json_reply, Plugin, RouteResult};
@@ -149,7 +150,7 @@ fn hop_in(status: &Value, flow: &str) -> Option<wbs_plugin::path::Hop> {
     let any_solo = on(&status["solo_in_place"]) && status["channels"].as_array()?.iter().any(|channel| on(&channel["solo"]));
     let solo = bus != "aux" && any_solo;
     for channel in status["channels"].as_array()? {
-        let flow = channel["flow"].as_str().unwrap_or("");
+        let flow = source_of(channel);
         if flow.is_empty() || !on(&channel["on"]) || (solo && !heard_in_solo(channel)) {
             continue;
         }
@@ -164,7 +165,7 @@ fn hop_in(status: &Value, flow: &str) -> Option<wbs_plugin::path::Hop> {
                 let subs: Vec<String> = channel["subs"].as_array()?.iter().enumerate().filter(|(_, assigned)| on(assigned)).map(|(sub_index, _)| (sub_index + 1).to_string()).collect();
                 (!subs.is_empty()).then(|| format!("{name}: {fader}, {pan}, CH ON, to SUB {}", subs.join(", ")))
             }
-            _ => sends(channel).map(|sends_text| format!("{name}: {fader}, CH ON, {sends_text}")),
+            _ => sends(channel, &status["aux_masters"]).map(|sends_text| format!("{name}: {fader}, CH ON, {sends_text}")),
         };
         if let Some(words) = what {
             hop = hop.flow(strip_out(channel));
@@ -179,7 +180,7 @@ fn hop_in(status: &Value, flow: &str) -> Option<wbs_plugin::path::Hop> {
             }
             let number = group_index + 1;
             let fader = level(group["level_db"].as_f64().unwrap_or(0.0));
-            let what = if bus == "master" { masters(group).map(|masters_text| format!("M473 SUB-GROUP {number}: {fader}, ON, to {masters_text}")) } else { sends(group).map(|sends_text| format!("M473 SUB-GROUP {number}: {fader}, ON, {sends_text}")) };
+            let what = if bus == "master" { masters(group).map(|masters_text| format!("M473 SUB-GROUP {number}: {fader}, ON, to {masters_text}")) } else { sends(group, &status["aux_masters"]).map(|sends_text| format!("M473 SUB-GROUP {number}: {fader}, ON, {sends_text}")) };
             let Some(words) = what else { continue };
             let feeds = group_in(status, group_index, any_solo);
             if feeds.is_empty() {
@@ -237,7 +238,7 @@ fn listen_hop(status: &Value, key: &str, where_taken: &str) -> Option<wbs_plugin
     let mut names = Vec::new();
     for channel in status["channels"].as_array()? {
         let by_solo = key == "afl" && on(&channel["solo"]) && !on(&status["solo_in_place"]);
-        if !(on(&channel[key]) || by_solo) || channel["flow"].as_str().unwrap_or("").is_empty() {
+        if !(on(&channel[key]) || by_solo) || source_of(channel).is_empty() {
             continue;
         }
         hop = hop.flow(if key == "pfl" { strip_listened(channel, status["pfl_point"].as_str().unwrap_or("pre_fader")) } else { strip_out(channel) });
@@ -252,7 +253,7 @@ fn listen_hop(status: &Value, key: &str, where_taken: &str) -> Option<wbs_plugin
 
 /// Gives the flow that PFL (pre-fader listen) hears of a strip, at the place `point`. Why: PFL takes nothing after that place.
 fn strip_listened(channel: &Value, point: &str) -> String {
-    let flow = channel["flow"].as_str().unwrap_or("").to_string();
+    let flow = source_of(channel).to_string();
     match point {
         "input" => flow,
         "pre_eq" => strip_input(channel),
@@ -280,15 +281,23 @@ fn masters(owner: &Value) -> Option<String> {
 }
 
 /// Gives the live auxiliary sends of a strip or a group ("AUX 2 −6.0 dB post fader"), or None. A send is live by the same
-/// rule as the mix (`crate::send_live`): its ON key on and its level above off.
+/// rule as the mix (`crate::send_live`): its ON key on and its level above off. A PRE-FADER send that the PRE rule of its
+/// auxiliary master cuts now (`masters`, the `aux_masters` of the status; before_fader_rule.rs) is left out.
 ///
 /// Why: the path of wbs-faders-aux names only the sends that the auxiliary bus hears (Faders.WBSps.ca#1).
-fn sends(owner: &Value) -> Option<String> {
+fn sends(owner: &Value, masters: &Value) -> Option<String> {
+    // An older status has no `fader_open` and no `pre_rule`: the fader counts as open, the rule is that of the start.
+    let fader_is_open = owner["fader_open"].as_bool().unwrap_or(true);
+    let is_cut = |send_index: usize, send: &Value| {
+        let rule = masters[send_index]["pre_rule"].as_str().and_then(crate::BeforeFaderRule::from_word).unwrap_or_default();
+        on(&send["pre"]) && crate::before_fader_gain(rule, true, fader_is_open) == 0.0
+    };
     let live: Vec<String> = owner["aux"]
         .as_array()?
         .iter()
         .enumerate()
         .filter(|(_, send)| crate::send_live(on(&send["on"]), send["level_db"].as_f64().unwrap_or(crate::AUXILIARY_RANGE[0])))
+        .filter(|(send_index, send)| !is_cut(*send_index, send))
         .map(|(send_index, send)| format!("AUX {} {:+.1} dB {}", send_index + 1, send["level_db"].as_f64().unwrap_or(0.0), if on(&send["pre"]) { "pre fader" } else { "post fader" }))
         .collect();
     (!live.is_empty()).then(|| live.join(", "))
@@ -301,7 +310,7 @@ fn point_hop(status: &Value, rest: &str) -> Option<wbs_plugin::path::Hop> {
     let number = number_text.parse::<usize>().ok().filter(|candidate| (1..=crate::STRIPS).contains(candidate))?;
     let channel = &status["channels"][number - 1];
     let (feed, words) = if before_equaliser {
-        (channel["flow"].as_str().unwrap_or("").to_string(), format!("PRE EQ INSERT send (after SENSITIVITY, before the EQ), back from the ROUTER's {}", crate::before_equaliser_return_flow(number - 1)))
+        (source_of(channel).to_string(), format!("PRE EQ INSERT send (after SENSITIVITY, before the EQ), back from the ROUTER's {}", crate::before_equaliser_return_flow(number - 1)))
     } else {
         (strip_before_fader(channel), format!("POST FADER INSERT send (after the fader, before the PAN and the assigns), back from the ROUTER's {}", crate::after_fader_return_flow(number - 1)))
     };
@@ -325,7 +334,7 @@ fn strip_input(channel: &Value) -> String {
     if comes_back(channel, "ins_pre_eq") {
         crate::before_equaliser_return_flow(strip_index_of(channel))
     } else {
-        channel["flow"].as_str().unwrap_or("").to_string()
+        source_of(channel).to_string()
     }
 }
 
@@ -359,7 +368,7 @@ fn group_in(status: &Value, group_index: usize, any_solo: bool) -> Vec<String> {
     let own = group["flow"].as_str().filter(|flow| !flow.is_empty());
     let strips: Vec<&Value> = status["channels"]
         .as_array()
-        .map(|channels| channels.iter().filter(|channel| on(&channel["on"]) && on(&channel["subs"][group_index]) && (!any_solo || heard_in_solo(channel)) && !channel["flow"].as_str().unwrap_or("").is_empty()).collect())
+        .map(|channels| channels.iter().filter(|channel| on(&channel["on"]) && on(&channel["subs"][group_index]) && (!any_solo || heard_in_solo(channel)) && !source_of(channel).is_empty()).collect())
         .unwrap_or_default();
     if own.is_none() && strips.is_empty() {
         return Vec::new();
@@ -449,7 +458,27 @@ pub fn params() -> Vec<wbs_plugin::params::Parameter> {
     parameters.push(Parameter::boolean(MODULE, "faders/solo_in_place", "FADERS · SOLO IN PLACE").read(API_PATH, "/solo_in_place").write(API_PATH, r#"{"solo_in_place": $v}"#).on_air().without_undo());
     let listen_points: Vec<&str> = crate::ListenPoint::ALL.iter().map(|point| point.name()).collect();
     parameters.push(Parameter::options(MODULE, "faders/pfl_point", "FADERS · PFL POINT", &listen_points).read(API_PATH, "/pfl_point").write(API_PATH, r#"{"pfl_point": $v}"#));
+    parameters.extend(before_fader_rule_parameters());
+    parameters.extend(crate::second_input::parameters());
+    parameters.extend(crate::replay::parameters());
     parameters
+}
+
+/// Gives the PRE rule of each auxiliary master (faders/aux/<k>/pre_rule; XTM #433). They come after every parameter
+/// from before them.
+///
+/// Why there: IS-12 numbers its objects in the order of the list, so a new parameter must not move an older one.
+fn before_fader_rule_parameters() -> Vec<wbs_plugin::params::Parameter> {
+    use wbs_plugin::params::Parameter;
+    let words: Vec<&str> = crate::before_fader_rule::RULE_WORDS.iter().map(|(_, word)| *word).collect();
+    (1..=crate::AUXILIARIES)
+        .map(|auxiliary| {
+            Parameter::options("faders", format!("faders/aux/{auxiliary}/pre_rule"), format!("M479 AUX {auxiliary} · PRE RULE"), &words)
+                .read("/api/faders", format!("/aux_masters/{}/pre_rule", auxiliary - 1))
+                .write("/api/faders", format!(r#"{{"aux_master": {auxiliary}, "pre_rule": $v}}"#))
+                .on_air()
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -470,12 +499,16 @@ mod tests {
                 wbs_plugin::params::Kind::Enum(options) => serde_json::json!(options[0]),
                 _ => serde_json::json!(0),
             };
-            parameter.body(&probe).unwrap_or_else(|error| panic!("{error}"));
+            // A parameter that is read only (a tally) has no body.
+            if parameter.set.is_some() {
+                parameter.body(&probe).unwrap_or_else(|error| panic!("{error}"));
+            }
         }
     }
 
     /// The listen keys, SOLO CLEAR and the mode of SOLO are not in the change log; the mode is marked on air; the two
-    /// console settings are the last parameters of the list.
+    /// console settings come after every parameter from before them (the PRE rules, the second inputs and REPLAY are
+    /// newer, and come after them).
     #[test]
     fn the_listen_keys_and_the_solo_mode_are_without_undo_and_the_new_parameters_are_last() {
         let parameters = super::params();
@@ -487,8 +520,9 @@ mod tests {
             assert!(!of(path).without_undo, "{path} is a setting: an undo may set it back");
         }
         assert!(of("faders/solo_in_place").on_air && of("faders/3/solo").on_air && !of("faders/3/pfl").on_air && !of("faders/pfl_point").on_air);
-        let last_two: Vec<&str> = parameters[parameters.len() - 2..].iter().map(|parameter| parameter.path.as_str()).collect();
-        assert_eq!(last_two, ["faders/solo_in_place", "faders/pfl_point"]);
+        let older = parameters.iter().position(|parameter| parameter.path == "faders/aux/8/on").expect("the ON of the last auxiliary master") + 1;
+        let next_two: Vec<&str> = parameters[older..older + 2].iter().map(|parameter| parameter.path.as_str()).collect();
+        assert_eq!(next_two, ["faders/solo_in_place", "faders/pfl_point"]);
         assert_eq!(of("faders/pfl_point").kind, wbs_plugin::params::Kind::Enum(vec!["input".into(), "pre_eq".into(), "post_eq".into(), "pre_fader".into()]));
         let (_, body) = of("faders/pfl_point").body(&serde_json::json!("post_eq")).unwrap();
         assert_eq!(body, serde_json::json!({"pfl_point": "post_eq"}));
@@ -567,6 +601,21 @@ mod tests {
         assert!(hop.inputs.contains(&wbs_plugin::path::Input::Flow(crate::rack_out(&crate::group_insert_module(2, 0)))));
     }
 
+    /// The path of wbs-faders-master names the source that is heard: input 2 when it is in use (XTM #429), also with
+    /// no source on input 1.
+    #[test]
+    fn the_master_path_names_the_input_in_use() {
+        use wbs_plugin::path::Input;
+        let mut status = rack();
+        status["channels"][0]["second"] = serde_json::json!({"flow": "in-spare"});
+        let inputs = |status: &serde_json::Value| super::hop_in(status, "wbs-faders-master").unwrap().inputs;
+        assert!(inputs(&status).contains(&Input::Flow("in-1".into())) && !inputs(&status).contains(&Input::Flow("in-spare".into())));
+        status["channels"][0]["input_in_use"] = 2.into();
+        assert!(inputs(&status).contains(&Input::Flow("in-spare".into())) && !inputs(&status).contains(&Input::Flow("in-1".into())));
+        status["channels"][0]["flow"] = "".into();
+        assert!(inputs(&status).contains(&Input::Flow("in-spare".into())));
+    }
+
     /// A live group auxiliary send and the INTERCOM talk are on the path of wbs-faders-aux; an auxiliary master that is OFF shows.
     #[test]
     fn group_sends_and_talk_are_on_the_auxiliary_path() {
@@ -625,6 +674,44 @@ mod tests {
         status["channels"][0]["on"] = false.into();
         let hop = super::hop_in(&status, "wbs-faders-master").unwrap();
         assert!(!hop.inputs.contains(&Input::Flow("in-1".into())), "CH 1 off: {}", words(&hop));
+    }
+
+    /// The PRE rule of each auxiliary master comes after every parameter from before it (the last of them is the place
+    /// of PFL; the parameters of the second inputs are newer, and come after the rules), an option list with
+    /// `channel_on` first, and its body sets the rule.
+    #[test]
+    fn the_rules_of_the_sends_before_the_fader_come_after_the_older_parameters() {
+        let parameters = super::params();
+        let older = parameters.iter().position(|parameter| parameter.path == "faders/pfl_point").expect("the place of PFL") + 1;
+        let last = &parameters[older..older + crate::AUXILIARIES];
+        for (index, parameter) in last.iter().enumerate() {
+            assert_eq!(parameter.path, format!("faders/aux/{}/pre_rule", index + 1));
+            assert!(matches!(&parameter.kind, wbs_plugin::params::Kind::Enum(options) if options[0] == "channel_on" && options.len() == 3));
+        }
+        assert_eq!(last[2].label, "M479 AUX 3 · PRE RULE");
+        assert_eq!(last[2].body(&serde_json::json!("cut_when_open")).unwrap().1, serde_json::json!({"aux_master": 3, "pre_rule": "cut_when_open"}));
+        assert!(last[2].body(&serde_json::json!("sometimes")).is_err(), "an unknown word is an error");
+        assert_eq!(parameters[older + crate::AUXILIARIES].path, "faders/1/second/input", "the parameters of the second inputs come next");
+    }
+
+    /// A PRE-FADER send that the PRE rule of its auxiliary master cuts is not on the path of wbs-faders-aux; a send after
+    /// the fader follows no rule.
+    #[test]
+    fn a_send_that_its_rule_cuts_is_not_on_the_path() {
+        let path_words = |status: &serde_json::Value| words(&super::hop_in(status, "wbs-faders-aux").unwrap());
+        for (rule, fader_open, heard) in [("channel_on", true, true), ("channel_on", false, true), ("cut_when_closed", true, true), ("cut_when_closed", false, false), ("cut_when_open", true, false), ("cut_when_open", false, true)] {
+            let mut status = rack();
+            status["channels"][0]["aux"][1] = serde_json::json!({"level_db": -6.0, "pre": true, "on": true});
+            status["channels"][0]["fader_open"] = fader_open.into();
+            status["groups"][2]["aux"][1] = serde_json::json!({"level_db": -3.0, "pre": true, "on": true});
+            status["groups"][2]["fader_open"] = fader_open.into();
+            status["aux_masters"][1]["pre_rule"] = rule.into();
+            let words_text = path_words(&status);
+            assert_eq!(words_text.contains("M470F CH 1: fader +0.0 dB, CH ON, AUX 2 -6.0 dB pre fader"), heard, "{rule}, open {fader_open}: {words_text}");
+            assert_eq!(words_text.contains("M473 SUB-GROUP 3: fader +0.0 dB, ON, AUX 2 -3.0 dB pre fader"), heard, "{rule}, open {fader_open}: {words_text}");
+            status["channels"][0]["aux"][1]["pre"] = false.into();
+            assert!(path_words(&status).contains("AUX 2 -6.0 dB post fader"), "a send after the fader stays, {rule}");
+        }
     }
 
     /// The path and the mix share one rule for a live send.

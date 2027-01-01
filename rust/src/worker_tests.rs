@@ -225,7 +225,7 @@ fn each_listen_place_takes_the_strip_from_its_own_place() {
             (strip.before_fader_listen, strip.after_fader_listen) = (true, true);
             strip.tracks.assigned.put(0, true);
             // Every gain is where it goes: no ramp in this block.
-            strip.coefficients = strip.coefficients_after_fader(soloed, if after_fader { 1.0 } else { fader });
+            strip.coefficients = strip.coefficients_after_fader(soloed, if after_fader { 1.0 } else { fader }, &crate::before_fader_rule::RULES_AT_THE_START);
             strip.after_fader_gain = after_fader.then_some(fader);
             strip.listen_gains = crate::listen::listen_gains(strip, 1.0, true);
             strip.tracks.settle(if after_fader { 1.0 } else { fader }, strip.pan);

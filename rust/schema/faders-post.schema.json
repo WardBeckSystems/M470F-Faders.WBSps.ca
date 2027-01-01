@@ -35,6 +35,9 @@
     },
     {
       "$ref": "#/definitions/TrackFeedSet"
+    },
+    {
+      "$ref": "#/definitions/ReplaySet"
     }
   ],
   "definitions": {
@@ -156,6 +159,32 @@
         "track_pan": {
           "description": "PAN TO TRACK.",
           "type": "boolean"
+        },
+        "replay_set": {
+          "description": "The channel is in the set that REPLAY flips (replay.rs).",
+          "type": "boolean"
+        },
+        "second": {
+          "description": "Input 2: its flow and its SENSITIVITY.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/SecondInputSet"
+            }
+          ]
+        },
+        "input": {
+          "description": "The input to hear: 1 or 2. Input 2 with no source is an error, and changes nothing.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        },
+        "trims_linked": {
+          "description": "The face moves both SENSITIVITY trims together.",
+          "type": "boolean"
+        },
+        "fall_back": {
+          "description": "FALL BACK: input 2 is heard while input 1 is silent.",
+          "type": "boolean"
         }
       }
     },
@@ -177,6 +206,21 @@
           }
         }
       ]
+    },
+    "SecondInputSet": {
+      "description": "The second input in a POST: `{\"ch\": 3, \"second\": {\"flow\": \"wbs-mic-b\", \"sens_db\": -4}}`.",
+      "type": "object",
+      "properties": {
+        "flow": {
+          "description": "The MXL (Media eXchange Layer) flow of input 2 (\"\" for none). It cannot be an output of the rack.",
+          "type": "string"
+        },
+        "sens_db": {
+          "description": "The SENSITIVITY trim of input 2, decibels (−20 … +20).",
+          "type": "number",
+          "format": "double"
+        }
+      }
     },
     "ChAuxSet": {
       "description": "A change to one auxiliary send of a strip: `ch`, `aux` and the keys that change. Why: the M470A of the strip sends it.",
@@ -341,8 +385,42 @@
         },
         "on": {
           "type": "boolean"
+        },
+        "pre_rule": {
+          "description": "The PRE rule: when the PRE-FADER sends into this bus are cut.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/BeforeFaderRule"
+            }
+          ]
         }
       }
+    },
+    "BeforeFaderRule": {
+      "description": "When the PRE-FADER sends into one auxiliary bus are cut.",
+      "oneOf": [
+        {
+          "description": "CHANNEL ON alone decides (as before the rule existed).",
+          "type": "string",
+          "enum": [
+            "channel_on"
+          ]
+        },
+        {
+          "description": "Also cut while the fader is closed: a foldback that stops with the fader.",
+          "type": "string",
+          "enum": [
+            "cut_when_closed"
+          ]
+        },
+        {
+          "description": "Also cut while the fader is open: a cue feed that stops on air.",
+          "type": "string",
+          "enum": [
+            "cut_when_open"
+          ]
+        }
+      ]
     },
     "GcaSet": {
       "description": "A change to one GCA master (M470G): `gca` 1 … 8 and the keys that change. Why: the GCA rack sends it.",
@@ -488,6 +566,19 @@
           "additionalProperties": {
             "type": "boolean"
           }
+        }
+      }
+    },
+    "ReplaySet": {
+      "description": "The REPLAY switch in a POST: `{\"replay\": true}`. Why: the REPLAY key, the parameter `faders/replay` and LOGIC send it.",
+      "type": "object",
+      "required": [
+        "replay"
+      ],
+      "properties": {
+        "replay": {
+          "description": "true: the strips of the set go to playback. false: every strip goes back to its inputs.",
+          "type": "boolean"
         }
       }
     }

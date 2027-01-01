@@ -14,7 +14,7 @@ pub(crate) fn manifests() -> Vec<MixManifest> {
     let mut first = MixManifest { master: "M1".into(), flow: master_flow.clone(), label: "FADERS MASTER".into(), sources: Vec::new() };
     let mut second = MixManifest { master: "M2".into(), flow: master_flow, label: "FADERS MASTER".into(), sources: Vec::new() };
     for channel in console["channels"].as_array().into_iter().flatten() {
-        let flow = channel["flow"].as_str().unwrap_or_default();
+        let flow = crate::second_input::source_of(channel);
         if flow.is_empty() || !channel["on"].as_bool().unwrap_or(false) {
             continue;
         }

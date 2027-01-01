@@ -13,6 +13,8 @@
 //!
 //! The names of the structs are the names of the TypeScript types.
 
+use crate::before_fader_rule::{BeforeFaderRule, RULE_WORDS};
+use crate::second_input::{InputKeys, SecondInputSet};
 use crate::{own_out, ListenPoint, AUXILIARY_RANGE, FADER_RANGE, GROUP_CONTROL_AMPLIFIERS, GROUPS, INSERTS, SENSITIVITY_RANGE, STRIPS, SUBS};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -138,6 +140,12 @@ pub struct ChannelSet {
     /// PAN TO TRACK.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub track_pan: Option<bool>,
+    /// The second input, the pick between the two inputs, the link of the trims and the fall back (second_input.rs).
+    #[serde(flatten)]
+    pub inputs: InputKeys,
+    /// The channel is in the set that REPLAY flips (replay.rs).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub replay_set: Option<bool>,
 }
 
 /// A change to one auxiliary send of a strip: `ch`, `aux` and the keys that change. Why: the M470A of the strip sends it.
@@ -250,6 +258,17 @@ pub struct AuxiliaryMasterSet {
     pub level_decibels: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub on: Option<bool>,
+    /// The PRE rule: when the PRE-FADER sends into this bus are cut.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(rename = "pre_rule")]
+    pub before_fader_rule: Option<BeforeFaderRule>,
+}
+
+/// Reads the PRE rule `pre_rule` from a POST body. Why: a word that is not a rule is an error, and changes nothing.
+fn before_fader_rule(body: &Map<String, Value>) -> Result<Option<BeforeFaderRule>, String> {
+    let Some(value) = body.get("pre_rule") else { return Ok(None) };
+    let words: Vec<&str> = RULE_WORDS.iter().map(|(_, word)| *word).collect();
+    value.as_str().and_then(BeforeFaderRule::from_word).map(Some).ok_or_else(|| format!("pre_rule is one of {}", words.join(", ")))
 }
 
 /// A change to one GCA master (M470G): `gca` 1 … 8 and the keys that change. Why: the GCA rack sends it.
@@ -313,6 +332,7 @@ pub enum FadersPost {
     Track(TrackOutputSet),
     #[serde(rename = "TrackFeed")]
     TrackFeed(TrackFeedSet),
+    Replay(crate::replay::ReplaySet),
 }
 
 /// Reads the number `k` from a POST body and clamps it to `r`. Gives None when the key is not there.
@@ -378,12 +398,32 @@ fn track_assigns(body: &Map<String, Value>) -> Result<Option<BTreeMap<String, bo
     Ok(Some(assigns))
 }
 
+/// Reads the keys of the two inputs of channel `channel`: `second` {flow, sens_db}, `input` (1 or 2, also as text: an
+/// option parameter sends text), `trims_linked` and `fall_back`.
+fn input_keys(body: &Map<String, Value>, channel: usize) -> Result<InputKeys, String> {
+    let second = match body.get("second") {
+        None => None,
+        Some(value) => {
+            let keys = value.as_object().ok_or("second must be {flow?, sens_db?}")?;
+            Some(SecondInputSet { flow: flow(keys, &format!("channel {channel} input 2"), "own output")?, sensitivity_decibels: number_at(keys, "sens_db", SENSITIVITY_RANGE)? })
+        }
+    };
+    let input = match body.get("input") {
+        None => None,
+        Some(value) => Some(value.as_u64().or_else(|| value.as_str().and_then(|text| text.parse().ok())).filter(|pick| (1..=2).contains(pick)).ok_or("input must be 1 or 2")? as usize),
+    };
+    Ok(InputKeys { second, input, trims_linked: switch(body, "trims_linked"), fall_back: switch(body, "fall_back") })
+}
+
 /// Reads a POST /api/faders body into its typed form, with the errors that `post` gives.
 ///
 /// Why: `post` applies the typed form only, so each key that it reads is a key of the schema (see the module document).
 pub fn parse(body: &Map<String, Value>) -> Result<FadersPost, String> {
     if body.contains_key("listen_clear") {
         return Ok(FadersPost::ListenClear(ListenClearSet { listen_clear: switch(body, "listen_clear").unwrap_or_default() }));
+    }
+    if body.contains_key("replay") {
+        return Ok(FadersPost::Replay(crate::replay::ReplaySet { replay: switch(body, "replay").unwrap_or_default() }));
     }
     if body.contains_key("solo_in_place") {
         return Ok(FadersPost::SoloMode(SoloModeSet { solo_in_place: switch(body, "solo_in_place").unwrap_or_default() }));
@@ -423,7 +463,7 @@ pub fn parse(body: &Map<String, Value>) -> Result<FadersPost, String> {
     }
     if body.contains_key("aux_master") {
         let auxiliary_master = index(body, "aux_master", crate::AUXILIARIES, "aux_master must be 1 … 8")?;
-        return Ok(FadersPost::AuxiliaryMaster(AuxiliaryMasterSet { auxiliary_master, level_decibels: number_at(body, "level_db", AUXILIARY_RANGE)?, on: switch(body, "on") }));
+        return Ok(FadersPost::AuxiliaryMaster(AuxiliaryMasterSet { auxiliary_master, level_decibels: number_at(body, "level_db", AUXILIARY_RANGE)?, on: switch(body, "on"), before_fader_rule: before_fader_rule(body)? }));
     }
     // a GCA master: `gca` without `ch` (with `ch`, `gca` puts the strip on a GCA)
     if body.contains_key("gca") && !body.contains_key("ch") {
@@ -453,6 +493,8 @@ pub fn parse(body: &Map<String, Value>) -> Result<FadersPost, String> {
     };
     let tracks = track_assigns(body)?;
     Ok(FadersPost::Channel(ChannelSet {
+        inputs: input_keys(body, channel)?,
+        replay_set: switch(body, "replay_set"),
         tracks,
         track_pan: switch(body, "track_pan"),
         channel,

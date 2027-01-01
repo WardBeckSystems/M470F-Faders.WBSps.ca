@@ -8,10 +8,17 @@
       "controls": [
         {
           "name": "Source screen",
-          "does": "Selects the flow of the channel. When the source goes away, the screen keeps its last name, shows GONE and is inverted.",
+          "does": "Selects the flow of the channel, for the input that the IN 1 / IN 2 key shows. When the source goes away, the screen keeps its last name, shows GONE and is inverted. PLAYBACK with a striped edge on the module: REPLAY has put the channel on the recording, and it does not play its input. The screen is then no selector.",
           "match": [
             ".mf-pick",
             "[data-mf-ch]"
+          ]
+        },
+        {
+          "name": "IN 1 / IN 2",
+          "does": "Shows which of the two inputs of the channel is heard. Push it to fade to the other input in 10 milliseconds. The EQ, the dynamics, the fader and the routes stay. The source screen and SENS then show that input. The key is dim while input 2 has no source: push it to open the circuit board, and select the source of INPUT 2 there. IN 2 with a warning sign: FALL BACK changed to input 2 because input 1 is silent. With an older Audio Tap the key is not there.",
+          "match": [
+            ".mf-input-key"
           ]
         },
         {
@@ -97,7 +104,7 @@
         },
         {
           "name": "Fader",
-          "does": "Sets the level of the channel, from off at the bottom to 15 dB of gain at the top. Unity gain is at the −15 mark. A double-click or Control + click goes to unity.",
+          "does": "Sets the level of the channel, from off at the bottom to 15 dB of gain at the top. Unity gain is at the −15 mark. A double-click or Control + click goes to unity. While its GCA master is off or at the 70 mark or below, the fader is held: the cap is dim and does not move.",
           "match": [
             "[data-mf=\"lvl\"]"
           ]
@@ -127,7 +134,7 @@
         },
         {
           "name": "GCA",
-          "does": "Puts the strip on a GCA master. Each push goes to the next one, 1 to 8, and then to none. The key shows the number and lights.",
+          "does": "Puts the strip on a GCA master. Each push goes to the next one, 1 to 8, and then to none. The key shows the number and lights. A sign in its corner shows a bar while the fader is held. It shows ▲ or ▼ while fader plus master is past the top or the bottom of the range.",
           "match": [
             "[data-mf-key=\"gca\"]"
           ]
@@ -185,6 +192,16 @@
             "Push READ and play the take again."
           ],
           "result": "The fader follows the move that you made."
+        },
+        {
+          "title": "keep a strip under the hand while the banks change",
+          "steps": [
+            "Push PIN on the M470B at the side of the bucket.",
+            "Touch the channel in the list.",
+            "Make sure that the strip shows in the PINS bucket at the right end.",
+            "Change the bank. The pinned strip stays."
+          ],
+          "result": "The pinned strip and the strip in its bank are one channel: both faders move together."
         }
       ],
       "faults": [
@@ -204,14 +221,31 @@
           "remedy": "Push GCAS and raise that master, or push GCA until no number shows."
         },
         {
+          "sign": "The fader does not move, and its cap is dim.",
+          "cause": "The channel is on a GCA master that is off or almost off, so the page holds the fader.",
+          "remedy": "Push GCAS, then push ON and raise that master. Or push GCA until no number shows."
+        },
+        {
           "sign": "The source screen is inverted and shows GONE.",
           "cause": "The sender of the flow stopped.",
           "remedy": "Start the sender again, or pick another flow."
+        },
+        {
+          "sign": "The key shows IN 2 with a warning sign.",
+          "cause": "FALL BACK is on, and input 1 was silent for 3 seconds. The channel plays input 2. It goes back by itself after input 1 has sound for 1 second.",
+          "remedy": "Find why input 1 is silent. Push the key to stay on input 2, or set FALL BACK off on the circuit board."
+        },
+        {
+          "sign": "The source screen shows PLAYBACK, and the module has a striped edge.",
+          "cause": "REPLAY is on, and the channel is in its set. It plays the recording of the recorder, not its microphone. This is no fault. GONE on the screen: the recorder does not play, and the channel is silent.",
+          "remedy": "Set REPLAY off to bring every channel back to its input."
         }
       ],
       "notes": [
         "The keys of the M470B at the side select which eight channels you see.",
-        "PUSH moves the sound in depth. It is not a push button."
+        "PUSH moves the sound in depth. It is not a push button.",
+        "A pinned strip shows its home bank in place of ROUTE, and UNPIN in place of EQ. The home bank key turns the console to that bank.",
+        "Each window pins up to four strips of its own. A reload keeps them, and a new window starts with the last list."
       ]
     },
     {
@@ -405,7 +439,7 @@
       "model": "M470R",
       "name": "Assignment Module",
       "purpose": "The M470R is the routing face of channels 1 to 56. Use it to select where a channel goes: the masters, the eight sub groups and the eight aux sends. The sensitivity, the insert and the microphone data are also here.",
-      "works": "It is the same channel as the M470F, seen from the other side. The Audio Tap takes the source and applies SENS. The sound then goes through the equalizer, the compressor, the insert and the fader to the buses that are lit. Each aux send takes the sound before the fader (PRE) or after it (POST).",
+      "works": "It is the same channel as the M470F, seen from the other side. The Audio Tap takes the source and applies SENS. The sound then goes through the equalizer, the compressor, the insert and the fader to the buses that are lit. Each aux send takes the sound before the fader (PRE) or after it (POST). Each channel has two inputs. Each input has its own source, sensitivity and microphone. The channel plays one of them, and the Audio Tap fades between them in 10 milliseconds before the inserts. Input 2 has no source at the start, and the channel then works as a channel with one input.",
       "controls": [
         {
           "name": "M1 and M2",
@@ -423,9 +457,16 @@
         },
         {
           "name": "Source screen",
-          "does": "Selects the flow of the channel.",
+          "does": "Selects the flow of the channel, for the input that the IN 1 / IN 2 key shows. PLAYBACK with a striped edge on the module: REPLAY has put the channel on the recording, and it does not play its input. The screen is then no selector.",
           "match": [
             ".mf-pick"
+          ]
+        },
+        {
+          "name": "IN 1 / IN 2",
+          "does": "Shows which of the two inputs of the channel is heard. Push it to fade to the other input in 10 milliseconds. The EQ, the dynamics, the fader and the routes stay. The source screen and SENS then show that input. The key is dim while input 2 has no source: push it to open the circuit board, and select the source of INPUT 2 there. IN 2 with a warning sign: FALL BACK changed to input 2 because input 1 is silent. With an older Audio Tap the key is not there.",
+          "match": [
+            ".mf-input-key"
           ]
         },
         {
@@ -438,7 +479,7 @@
         },
         {
           "name": "SENS",
-          "does": "Sets the input sensitivity from −20 to +20 dB in five turns. It starts at 0 dB, and a double-click sets it back.",
+          "does": "Sets the input sensitivity from −20 to +20 dB in five turns. It starts at 0 dB, and a double-click sets it back. It is the sensitivity of the input that the IN 1 / IN 2 key shows.",
           "match": [
             "[data-mf=\"sens\"]"
           ]
@@ -468,6 +509,13 @@
           "name": "Multitrack outs TRACK 1 to TRACK 32",
           "where": "On the circuit board: hold the model number for 0.6 s, then open CIRCUIT and SETTINGS",
           "does": "Send this channel to the tracks, after its fader and its POST FDR insert. SOLO does not change a track."
+        },
+        {
+          "name": "INPUT 2 (circuit board)",
+          "does": "Hold the model number to open the circuit board. INPUT 2 is at the top of SETTINGS. SOURCE selects the flow of the second input. SENS sets its sensitivity from −20 to +20 dB. LEVEL shows the level of each input after its SENS. The IN key changes the input. LINK moves the two SENS by the same step, and they stop when one reaches its end. FALL BACK plays input 2 while input 1 is silent (below −60 dBFS for 3 seconds). It goes back after input 1 has sound for 1 second. It starts off. The microphone on the board is the microphone of the input that is heard: each input has its own.",
+          "match": [
+            ".si-board"
+          ]
         },
         {
           "name": "TRANSDUCER",
@@ -575,6 +623,17 @@
             "Push INSERT until it lights."
           ],
           "result": "The sound goes through the processor before the fader, and the screw is lit."
+        },
+        {
+          "title": "change to the spare microphone",
+          "steps": [
+            "Push the dim IN 1 key of the channel. The circuit board opens.",
+            "Under INPUT 2, select the flow of the spare microphone at SOURCE.",
+            "Set its SENS until LEVEL shows the same level for IN 1 and IN 2.",
+            "Close the board.",
+            "Push IN 1 when the first microphone fails."
+          ],
+          "result": "The key shows IN 2, and the channel plays the spare microphone. The EQ, the dynamics, the fader and the routes did not change."
         }
       ],
       "faults": [
@@ -592,7 +651,20 @@
           "sign": "The aux send stops when you pull the fader down.",
           "cause": "The knob is on the POST side.",
           "remedy": "Double-click the knob: it goes to PRE at the same level."
+        },
+        {
+          "sign": "The key shows IN 2 with a warning sign.",
+          "cause": "FALL BACK is on, and input 1 was silent for 3 seconds. The channel plays input 2. It goes back by itself after input 1 has sound for 1 second.",
+          "remedy": "Find why input 1 is silent. Push the key to stay on input 2, or set FALL BACK off on the circuit board."
+        },
+        {
+          "sign": "The source screen shows PLAYBACK, and the module has a striped edge.",
+          "cause": "REPLAY is on, and the channel is in its set. It plays the recording of the recorder, not its microphone. This is no fault. GONE on the screen: the recorder does not play, and the channel is silent.",
+          "remedy": "Set REPLAY off to bring every channel back to its input."
         }
+      ],
+      "notes": [
+        "A touch on the printed number of a send, for example A3, opens the AUX SENDS bucket on that bus."
       ]
     },
     {
@@ -747,7 +819,7 @@
       "model": "M479",
       "name": "AUX Summing Module",
       "purpose": "The M479 has the masters of four aux buses. Use it to set the level that leaves the console for an effect, a foldback or another user of the bus.",
-      "works": "The aux sends of the channels and of the sub groups add up on their bus. The M479 sets the level of that sum, and the Audio Tap sends it out as a flow. One module has AUX 1 to AUX 4, and the other has AUX 5 to AUX 8. From top to bottom the highest number comes first. Each master starts on, at 0 dB.",
+      "works": "The aux sends of the channels and of the sub groups add up on their bus. The M479 sets the level of that sum, and the Audio Tap sends it out as a flow. One module has AUX 1 to AUX 4, and the other has AUX 5 to AUX 8. From top to bottom the highest number comes first. Each master starts on, at 0 dB. Each master also has a PRE rule. It says when the PRE sends into its bus are cut. CH ONLY: only CH ON of the channel cuts them. This is the rule at the start. CUT DOWN: they are also cut while the fader is closed. CUT UP: they are also cut while the fader is open. CH ON off cuts a PRE send under each rule. A fader is open from −75 dB and closed below −78 dB. The fader of a channel includes its GCA. A closed GCA, or a GCA that is off, counts as a closed fader. For a sub group, the fader is its level. The POST sends and the INTERCOM talk do not follow the rule.",
       "controls": [
         {
           "name": "VU meter",
@@ -769,6 +841,13 @@
           "does": "Sets the level of the bus from off to +10 dB. A double-click sets 0 dB.",
           "match": [
             "[data-mf^=\"am\"]"
+          ]
+        },
+        {
+          "name": "PRE rule",
+          "does": "The printed name AUX n is the key of the PRE rule. Click it, or right click it, and select when the PRE sends into this bus are cut: CH ONLY, CUT DOWN (also while the fader is closed) or CUT UP (also while the fader is open). It starts at CH ONLY. A mark beside the name shows CUT DOWN or CUT UP. SENDS ON FADERS in the same panel opens the AUX SENDS bucket on this bus. With an older Audio Tap the name opens only that bucket.",
+          "match": [
+            ".sg-prerule"
           ]
         },
         {
@@ -798,6 +877,25 @@
             "Push its ON key."
           ],
           "result": "The lamp of the key is out, and the bus is silent. The sends of the channels do not change."
+        },
+        {
+          "title": "stop a cue feed when the channel goes on air",
+          "steps": [
+            "Set the cue send of each channel to PRE: turn its knob left from the 6 o'clock position.",
+            "Find the AUX master of the cue bus on the M479.",
+            "Click its printed name, and select CUT UP.",
+            "Open the fader of one channel.",
+            "Close the fader again."
+          ],
+          "result": "The cue feed of a channel is silent while its fader is open, and comes back when the fader is closed. On the routing face, the blue light of a send that is cut is a ring."
+        },
+        {
+          "title": "make a foldback follow the faders",
+          "steps": [
+            "Find the AUX master of the foldback on the M479.",
+            "Click its printed name, and select CUT DOWN."
+          ],
+          "result": "Each PRE send into this bus is silent while its fader is closed. The level of the send does not follow the fader."
         }
       ],
       "faults": [
@@ -810,6 +908,11 @@
           "sign": "The needle moves, but the receiver is silent.",
           "cause": "The receiver does not take the flow of this bus.",
           "remedy": "Pick the aux flow in the source list of the receiver."
+        },
+        {
+          "sign": "A PRE send is silent, and the blue light in its knob is a ring.",
+          "cause": "The PRE rule of its AUX master cuts the send now.",
+          "remedy": "Click the printed name of that AUX master and select CH ONLY, or move the fader."
         }
       ]
     },
@@ -817,7 +920,7 @@
       "model": "M470G",
       "name": "GCA Master Module",
       "purpose": "The M470G is a group fader without sound of its own. Use it to change the level of many channels together when they do not go to the same bus. The console has eight of them, GCA 1 to GCA 8.",
-      "works": "No sound goes through a GCA master. It adds its gain to the fader of each channel that has its number on the GCA key. The sends after the fader follow it. The sends before the fader do not. At unity, the −15 mark, it changes nothing.",
+      "works": "No sound goes through a GCA master. It adds its gain to the fader of each channel that has its number on the GCA key. The sends after the fader follow it. The sends before the fader do not. At unity, the −15 mark, it changes nothing. While a master is off, or at the 70 mark or below, the pages hold the faders of its channels. A control surface, a recall and the automation can still move them.",
       "controls": [
         {
           "name": "ON",
@@ -828,14 +931,14 @@
         },
         {
           "name": "Channel numbers",
-          "does": "Show the channels on this GCA. Push a number to take that channel off. The list shows NO CHANNELS when it is empty.",
+          "does": "Show the channels on this GCA. Push a number to take that channel off. The list shows NO CHANNELS when it is empty. A number carries the same sign as the GCA key of its strip.",
           "match": [
             ".gca-chs"
           ]
         },
         {
           "name": "Fader",
-          "does": "Sets the gain that each channel of the GCA gets, from off to +15 dB. Unity gain is at the −15 mark. A double-click goes to unity.",
+          "does": "Sets the gain that each channel of the GCA gets, from off to +15 dB. Unity gain is at the −15 mark. A double-click goes to unity. The cap follows a move made in another window.",
           "match": [
             "[data-gca=\"lvl\"]"
           ]
@@ -884,7 +987,154 @@
           "sign": "The level of a channel jumps when you put it on a GCA.",
           "cause": "The fader of the GCA is not at unity.",
           "remedy": "Double-click the fader of the GCA first."
+        },
+        {
+          "sign": "A number on the M470G shows ▲.",
+          "cause": "The fader of that channel plus the master is above +15 dB, the top of one fader.",
+          "remedy": "Lower the master or the fader of the channel."
         }
+      ]
+    },
+    {
+      "model": "M470S",
+      "name": "Send Fader Module",
+      "purpose": "The M470S puts one send of a channel on a fader. Use it to mix a foldback or an effects feed on faders in place of small knobs.",
+      "works": "The AUX SENDS bucket has one M470S for each channel. Its fader is the send of that channel to the auxiliary bus that the M479S picks. It never changes the level of the channel. The scale reads true decibels: +10 at the top, 0 three quarters up, off at the bottom. A send that is off, or at off level, stands at the bottom. The band, the cap and the screen have the colour of the auxiliary buses, so that nobody takes this fader for a channel fader.",
+      "controls": [
+        {
+          "name": "Screen",
+          "does": "Shows the auxiliary bus of this fader and the name on the tape of that bus.",
+          "match": [
+            ".sends-screen"
+          ]
+        },
+        {
+          "name": "SEND",
+          "does": "Turns the send on or off. A send that is off keeps its level, and a thin mark shows it. Push again and the cap goes back to it.",
+          "match": [
+            "[data-mf-key=\"send\"]"
+          ]
+        },
+        {
+          "name": "PRE",
+          "does": "Takes the send before the fader of the channel when it is lit, and after the fader when it is not.",
+          "match": [
+            "[data-mf-key=\"pre\"]"
+          ]
+        },
+        {
+          "name": "Fader",
+          "does": "Sets the level of the send, from off to +10 dB. The cap shows the bus, for example A3. Moved up from a send that is off, it turns the send on. A double-click, or Control and a click, sets 0 dB. A right-click opens PAN and REAR of the send.",
+          "match": [
+            "[data-mf-send]"
+          ]
+        },
+        {
+          "name": "CH OFF, FADER OFF",
+          "does": "Say why a send that is on does not reach its bus: the channel is off, or the send is after a fader that is shut.",
+          "match": [
+            ".sends-why"
+          ]
+        },
+        {
+          "name": "Tape",
+          "does": "Holds the name of the channel, the same tape as on the M470F. Click it to write.",
+          "match": [
+            ".mf-name"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "mix a foldback feed on faders",
+          "steps": [
+            "Push SENDS on the M470B.",
+            "Push the key of the auxiliary bus on the M479S.",
+            "Make sure that each screen shows that bus.",
+            "Raise the fader of each channel that the performer wants to hear."
+          ],
+          "result": "The foldback feed changes. The channel faders and the programme do not."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "The cap is high but the bus is silent",
+          "cause": "The strip says CH OFF or FADER OFF: the channel is off, or the send is after a shut fader.",
+          "remedy": "Turn the channel on, open its fader, or push PRE."
+        },
+        {
+          "sign": "The strip is dim and reads AVAILABLE",
+          "cause": "No show uses this bank and nothing is routed to the channel.",
+          "remedy": "Route a source to the channel on the FADERS bucket."
+        }
+      ],
+      "notes": [
+        "Each window has its own picked auxiliary bus. A reload keeps it. A new start never opens on this bucket.",
+        "The sends of the sub-groups stay on the M473."
+      ]
+    },
+    {
+      "model": "M479S",
+      "name": "Send Bus Module",
+      "purpose": "The M479S picks the auxiliary bus that the send faders of the AUX SENDS bucket show. It also has the master of that bus.",
+      "works": "The module has one key for each auxiliary bus, with the name on the tape of the bus. A push changes every M470S of this window to that bus. The row below is the master of the picked bus, the same control as on the M479.",
+      "controls": [
+        {
+          "name": "AUX 1 to AUX 8",
+          "does": "Pick the auxiliary bus of the send faders. The key of the picked bus is lit. With an Audio Tap that has four sends, keys 5 to 8 are off.",
+          "match": [
+            "[data-sends-pick]"
+          ]
+        },
+        {
+          "name": "ON",
+          "does": "Turns the master of the picked auxiliary bus on or off.",
+          "match": [
+            ".sends-master [data-mf-key]"
+          ]
+        },
+        {
+          "name": "Level knob",
+          "does": "Sets the level of the picked auxiliary bus. A double-click sets 0 dB.",
+          "match": [
+            ".sends-master input"
+          ]
+        },
+        {
+          "name": "Meter",
+          "does": "Shows the level of the picked auxiliary bus.",
+          "match": [
+            ".sends-master .sg-auxvu"
+          ]
+        },
+        {
+          "name": "Tape",
+          "does": "Holds the name of the auxiliary bus. Click it to write.",
+          "match": [
+            ".sends-master .mf-name"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "change to another auxiliary bus",
+          "steps": [
+            "Let go of every fader.",
+            "Push the key of the other bus.",
+            "Make sure that the screens and the caps show its number."
+          ],
+          "result": "The faders now show the sends to the other bus. No level changed."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "The bus does not change while a fader is held",
+          "cause": "The bucket waits until the hand lets go, so that the held fader stays on its bus.",
+          "remedy": "Let go of the fader."
+        }
+      ],
+      "notes": [
+        "A touch on the printed A3 of an M470R, or on AUX 3 of an M479, opens the AUX SENDS bucket on that bus."
       ]
     }
   ]
