@@ -8,7 +8,7 @@
       "controls": [
         {
           "name": "Source screen",
-          "does": "Selects the flow of the channel, for the input that the IN 1 / IN 2 key shows. When the source goes away, the screen keeps its last name and shows GONE. PLAYBACK with a striped edge on the module: REPLAY has put the channel on the recording, and it does not play its input. The screen is then no selector.",
+          "does": "Selects the flow of the channel, for the input that the IN 1 / IN 2 key shows. When the source goes away, the screen keeps its last name, shows GONE and is inverted. PLAYBACK with a striped edge on the module: REPLAY has put the channel on the recording, and it does not play its input. The screen is then no selector.",
           "match": [
             ".mf-pick",
             "[data-mf-ch]"
@@ -226,7 +226,7 @@
           "remedy": "Push GCAS, then push ON and raise that master. Or push GCA until no number shows."
         },
         {
-          "sign": "The source screen shows GONE.",
+          "sign": "The source screen is inverted and shows GONE.",
           "cause": "The sender of the flow stopped.",
           "remedy": "Start the sender again, or pick another flow."
         },
