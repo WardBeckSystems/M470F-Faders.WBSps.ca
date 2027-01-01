@@ -28,6 +28,8 @@ import { tapOrHold } from '../../src/core/tap-or-hold';
 
 import { pushRot } from '../../src/modules/elma-knob';
 import { announce } from '../../src/app/announce';
+import { footLine } from '../../src/app/foot-line';
+import { gcaSpoken } from './group-names';
 import { positionOf, faderModuleHtml, NO_TAP_WHY, setAuxiliaryPage, auxiliaryRotation, sensitivityRotation, names, levelOf, faderCapPosition, depthOf, panOf, pushOf, pullOf, placed, placedLive, followTap, movingAtTap, tapeStack, setTapeStack, stackSource, sendOfPosition, sendPosition, paintSendKnob } from './M470F';
 import { placement, placementLive, onPlacement, type PlaceLink } from '../../src/modules/venue/current';
 import { onState } from '../../src/state/statebase';
@@ -35,22 +37,17 @@ import { installPgDefinitions } from '../../src/modules/pg-fader';
 import { editTape, tapeBusy } from '../../src/modules/masking-tape';
 import { microphoneExtra, loadMicrophones, anyMicrophone } from './mic-panel';
 import { boardSource, openBoardOf } from '../../src/modules/board-parts';
+import { pressInputKey, setSensitivity, setShownSource, shownFlow, shownInput, shownSensitivity } from './second-input';
+import { secondInputExtra, withParts } from './second-input-board';
 import { routingExtra, withMicrophone } from './routing-circuit';
-import { channelsHtml, channelsClick, consoleViews, bankOf, BANK, banksPerRow, setBanksAvailable } from '../../src/modules/channels-bank';
+import { channelsHtml, channelsClick, consoleViews, bankOf, bankTo, BANK, banksPerRow, setBanksAvailable } from '../../src/modules/channels-bank';
+import { setPinned, PINNED_STRIPS_EVENT } from '../../src/core/pinned-strips';
+import { pinnedStripsHtml } from './pinned-strips';
+import { shellOf, banksNowShown } from './lazy-banks';
+import './pin-menu';
 import { bankInUse, SHOWS_EVENT } from '../../src/core/shows';
 import { m526Html } from '../../SUB MODULE - Status.WBSps.ca/web/m526';
 import { m524aHtml, wireM524a } from '../../SUB MODULE - Status.WBSps.ca/web/m524a';
-
-/**
- * Gives the empty panel of a module: its own opening tag (classes, data-mf-mod, the rack break, the label), no inside.
- *
- * Why: the rack places and sizes a module by its tag (src/app/rack-ratio.ts reads its classes and --rack-units), so
- * the panel takes the same place and the same tab as the module that will replace it (XTM.WBSps.ca#39).
- */
-function shellOf(model: string): string {
-  const open = model.slice(0, model.indexOf('>') + 1);
-  return `${open.replace(/^<section /, '<section data-mf-shell ')}</section>`;
-}
 
 /** The localStorage key of the flipped strips: { faders: [n …], fadersroute: [n …] }. */
 const FLIP_KEY = 'xtm.faders.flip';
@@ -85,7 +82,8 @@ export class FadersView {
   /** The channels turned to their equaliser face, in this rack only (user, 2026-12-13: `"pushing these EQ buttons should only`
    *  `flip the EQ of the module being pushed"`), kept as the flips are (flipLoad, `'<rack>eq'`). */
   private eq = new Set<number>();
-  constructor(private element: HTMLElement, private routeRack = false) { this.route = flipLoad(this.rackKey); this.eq = flipLoad(`${this.rackKey}eq`); }
+  /** `only`: the PINS bucket (pinned-strips.ts, XTM #441). It gives the channels to draw: only those strips, each with the pinned foot keys, without CHANNELS and status modules, empty panels, flips, pairing or circuit boards. */
+  constructor(private element: HTMLElement, private routeRack = false, private only: (() => readonly number[]) | null = null) { this.route = flipLoad(this.rackKey); this.eq = flipLoad(`${this.rackKey}eq`); }
   /** The name of this rack in the kept flips ('faders' or 'fadersroute'). */
   private get rackKey(): 'faders' | 'fadersroute' { return this.routeRack ? 'fadersroute' : 'faders'; }
 
@@ -112,17 +110,19 @@ export class FadersView {
     onPlacement(() => this.follow());
     // a show on or off the air, or another one shown: the blocks of channels in use change with it
     window.addEventListener(SHOWS_EVENT, () => this.renderSoon());
+    // a strip pinned or let go: the PIN key of the CHANNELS modules lights while any strip is pinned
+    window.addEventListener(PINNED_STRIPS_EVENT, () => this.renderSoon());
     // A name or a tape changed in another window (the statebase). Only the keys of the faders, of the placement and the
     // names (user, 2026-12-10: "when i let go of a fader things get slow": each statebase change built all the strips again).
     onState((storageKey) => /^xtm\.(faders|placement)|names/.test(storageKey), () => this.renderSoon());
     this.render();
     // The circuit board of a strip (hold its model number; src/modules/module-board.ts): its channel is its copy, and the
     // M470R has its microphone on it. #mix/mxl/m470r.3 opens it again.
-    boardSource({
+    if (!this.only) boardSource({
       root: this.element,
       of: (module) => {
         const channelNumber = +(module.dataset.mfMod ?? 0), route = module.classList.contains('mf-route');
-        return channelNumber ? { id: `${route ? 'm470r' : 'm470f'}${channelNumber > 1 ? `.${channelNumber}` : ''}`, model: route ? 'M470R' : 'M470F', copy: channelNumber, open: async () => ({ ...(route ? withMicrophone(routingExtra(channelNumber), microphoneExtra(channelNumber), () => this.microphoneAsked === channelNumber, () => { this.microphoneAsked = 0; }) : routingExtra(channelNumber)), stages: ['SENS', 'EQ', 'COMP', 'INSERT', '*'], levels: () => this.boardLevels(channelNumber) }) } : null;
+        return channelNumber ? { id: `${route ? 'm470r' : 'm470f'}${channelNumber > 1 ? `.${channelNumber}` : ''}`, model: route ? 'M470R' : 'M470F', copy: channelNumber, open: async () => ({ ...withParts(route ? withMicrophone(routingExtra(channelNumber), microphoneExtra(channelNumber, () => shownInput(faders.ch(channelNumber))), () => this.microphoneAsked === channelNumber, () => { this.microphoneAsked = 0; }) : routingExtra(channelNumber), secondInputExtra(channelNumber)), stages: ['SENS', 'EQ', 'COMP', 'INSERT', '*'], levels: () => this.boardLevels(channelNumber) }) } : null;
       },
       find: (id) => {
         const match = /^m470([rf])(?:\.(\d+))?$/.exec(id);
@@ -131,7 +131,7 @@ export class FadersView {
     });
     this.element.addEventListener('change', (changeEvent) => {
       const select = (changeEvent.target as HTMLElement).closest<HTMLSelectElement>('select[data-mf-ch]');
-      if (select) faders.set({ ch: +select.dataset.mfCh!, flow: select.value });
+      if (select) setShownSource(+select.dataset.mfCh!, select.value);
       const slider = (changeEvent.target as HTMLElement).closest<HTMLInputElement>('input[data-mf]');
       if (slider) this.send(slider, true);
     });
@@ -139,7 +139,7 @@ export class FadersView {
       const slider = (inputEvent.target as HTMLElement).closest<HTMLInputElement>('input[data-mf]');
       if (slider) this.send(slider, false);
     });
-    this.element.addEventListener('pointerdown', (pointerEvent) => { if ((pointerEvent.target as HTMLElement).closest('input[data-mf]')) this.held = true; });
+    this.element.addEventListener('pointerdown', (pointerEvent) => { if ((pointerEvent.target as HTMLElement).closest('input[data-mf]')) { this.held = true; this.refused.clear(); } });
     // On release: build again only if a build was held back while the fader moved (render() returned early).
     for (const eventName of ['pointerup', 'pointercancel'] as const) window.addEventListener(eventName, () => { if (this.held) { this.held = false; if (this.owed) this.render(); } });
     // A rack that is not on the screen is drawn again once when it shows, not at each change while it is hidden.
@@ -207,6 +207,10 @@ export class FadersView {
       if (!key || !module) return;
       const channelNumber = +module.dataset.mfMod!, keyName = key.dataset.mfKey!, channel = faders.ch(channelNumber);
       if (keyName === 'mic') { this.microphoneAsked = channelNumber; openBoardOf(module); return; } // TRANSDUCER: the microphone, on the circuit board.
+      if (keyName === 'input') { pressInputKey(channelNumber, () => openBoardOf(module)); this.render(); return; } // IN 1 / IN 2 (second-input.ts)
+      // a pinned strip (XTM #441): its home bank turns the console there, UNPIN lets it go; the strip in its bank stays
+      if (keyName === 'home') { bankTo(bankOf(channelNumber)); return; }
+      if (keyName === 'unpin') { setPinned(channelNumber, false); return; }
       if (keyName === 'gcas') { window.dispatchEvent(new CustomEvent('xtm-rack-swap', { detail: { from: this.rackKey, to: 'gca', page: 0 } })); return; }
       if (keyName === 'gca') { if (faders.online) faders.set({ ch: channelNumber, gca: ((channel.gca ?? 0) + 1) % 9 }); this.render(); return; }
       if (keyName === 'eq' && this.paired && !this.routeRack && CONSOLE_EQUALISER_FACES[channelNumber - 1]) {
@@ -266,6 +270,8 @@ export class FadersView {
   private send(slider: HTMLInputElement, now: boolean): void {
     // The range of the fader is the position of the cap (0 … 1). The level comes from the P&G taper (faders.ts faderDb).
     const channelNumber = +slider.closest<HTMLElement>('[data-mf-mod]')!.dataset.mfMod!, keyName = slider.dataset.mf!, value = keyName === 'lvl' ? faderDecibels(+slider.value) : +slider.value;
+    // a strip on a shut GCA is held (XTM #440): the test comes before the drawing, the POST and the map
+    if (keyName === 'lvl' && this.refuse(slider, channelNumber, now)) return;
     if (keyName === 'lvl') slider.closest<HTMLElement>('.pgf')?.style.setProperty('--pos', slider.value);
     else if (keyName === 'push' || keyName === 'pull') slider.closest<HTMLElement>('.wr-pan')?.style.setProperty('--rot', `${pushRot(value)}deg`);
     else if (keyName === 'pan') slider.closest<HTMLElement>('.wr-pan')?.style.setProperty('--rot', `${value * 135}deg`);
@@ -286,7 +292,29 @@ export class FadersView {
       if (placement) { const [across, depth] = placement.position(positionOf(channelNumber)); placement.setPosition(positionOf(channelNumber), keyName === 'pan' ? value : across, keyName === 'push' ? depthOf(value)! : depth); }
     } else if (keyName === 'pull') { faders.set({ ch: channelNumber, pull: value }); placedLive(channelNumber)?.setHeight?.(positionOf(channelNumber), -value); }
     else if (auxiliaryMatch) faders.set({ ch: channelNumber, aux: +auxiliaryMatch[1], ...sendOfPosition(+slider.value) });
-    else if (keyName === 'sens') faders.set({ ch: channelNumber, sens_db: value });
+    else if (keyName === 'sens') setSensitivity(channelNumber, value);
+  }
+
+  /** The strips whose fader was refused in this touch. Why: one foot line for each touch, and a group that opens during a refused drag does not make the cap jump to the finger. */
+  private refused = new Set<number>();
+  /**
+   * Refuses a move of the fader of a held strip (its GCA (Group Control Amplifier) master is off or almost off, XTM #440):
+   * the cap goes back to the level of the TAP, nothing is sent, and the first try of each touch says why at the foot.
+   * Gives true when the move was refused. Why: a member raised unheard is a surprise when the group returns.
+   */
+  private refuse(slider: HTMLInputElement, channelNumber: number, now: boolean): boolean {
+    const channel = faders.ch(channelNumber), first = !this.refused.has(channelNumber);
+    if (first && !faders.held(channel)) return false;
+    const at = faderCapPosition(channel.level_db).toFixed(3);
+    slider.value = at;
+    slider.closest<HTMLElement>('.pgf')?.style.setProperty('--pos', at);
+    if (first) {
+      this.refused.add(channelNumber);
+      footLine(`CH ${channelNumber}: ${gcaSpoken(channel.gca ?? 0)} is off. Its fader is held`, { key: { lettering: 'GCAS', name: 'GCAS: show the eight GCA masters', press: () => window.dispatchEvent(new CustomEvent('xtm-rack-swap', { detail: { from: this.rackKey, to: 'gca', page: 0 } })) } });
+    }
+    // a move without a hand on it (a key of the keyboard, a double-click) is one touch: the next one says why again
+    if (now && !this.held) this.refused.delete(channelNumber);
+    return true;
   }
 
   /** The placement that the rack follows. */
@@ -305,6 +333,8 @@ export class FadersView {
   }
   /** The channel whose TRANSDUCER key asked for its board (0: none): the board then opens on the microphone. */
   private microphoneAsked = 0;
+  /** Draws the rack again in the next frame. Why: the PINS bucket asks at each change of its list (pinned-strips.ts). */
+  redraw(): void { this.renderSoon(); }
   /** The frame request of the next build (0: none). */
   private soon = 0;
   /** Builds once in the next frame, for all requests (a placement change made three: its pick, its poll, the statebase). */
@@ -384,7 +414,7 @@ export class FadersView {
       .filter((channelNumber) => !bankInUse(bankOf(channelNumber)) && !faders.ch(channelNumber).flow));
     setBanksAvailable(new Set(Array.from({ length: CHANNELS / BANK }, (_, bank) => bank)
       .filter((bank) => Array.from({ length: BANK }, (_, strip) => bank * BANK + strip + 1).every((channelNumber) => available.has(channelNumber)))));
-    const mods = Array.from({ length: CHANNELS }, (_, channelIndex) => {
+    const mods = this.only ? pinnedStripsHtml(this.only()) : Array.from({ length: CHANNELS }, (_, channelIndex) => {
       // a strip turned to its equaliser: a stand-in, filled with its equaliser module once (equaliserMount); patchRack keeps it while it stays
       const channelNumber = channelIndex + 1;
       // paired: the kept flips wait; the fader rack is all faders, the router rack routers and equalisers
@@ -404,7 +434,7 @@ export class FadersView {
     }).join('');
     // The same rack as the last time (the poll of a placement asks each second): build nothing (#66, a trace 2026-12-11:
     // the whole rack was built and fitted again at each poll, about 0.3 s each time).
-    const html = `<div class="wbs-bay mf-bay">${mods}</div>`;
+    const html = `<div class="wbs-bay mf-bay${this.only ? ' mf-pinned-bay' : ''}">${mods}</div>`;
     if (html === this.built && this.element.querySelector('.mf-bay')) return;
     this.built = html;
     // Only the modules that changed are drawn again (src/modules/rack-patch.ts).
@@ -442,16 +472,7 @@ export class FadersView {
    * that a fit has had (data-rack-seen) and that is without it is on screen, so its bank is built now (the panel has the module's place and width, so nothing moves).
    */
   private drawShown(): void {
-    if (!this.element.classList.contains('rack-fitted')) return; // before the first fit no tab is known
-    let more = false;
-    for (const shell of this.shells) {
-      if (!shell.hasAttribute('data-rack-seen') || shell.classList.contains('rack-spill')) continue;
-      // a strip's panel, or a row's CHANNELS module (data-mf-bank: its first bank)
-      const bank = shell.dataset.mfMod ? bankOf(+shell.dataset.mfMod) : +(shell.dataset.mfBank ?? 0);
-      // A bank asked for while a control was in the hand is still an empty panel here: render() held back, so ask again.
-      if (!this.drawn.has(bank) || this.owed) { this.drawn.add(bank); more = true; }
-    }
-    if (more) this.render();
+    if (banksNowShown(this.element, this.shells, this.drawn, this.owed)) this.render();
   }
 
   /** The empty panels of the rack. */
@@ -492,7 +513,7 @@ export class FadersView {
   private paint(): void {
     this.drawShown();
     // the other half of the console came on screen, or left it: the strips are drawn again (rack-pair.ts)
-    const together = paired(this.element, this.rackKey);
+    const together = !this.only && paired(this.element, this.rackKey);
     if (together !== this.paired) { this.paired = together; this.element.classList.toggle('mf-paired', together); this.render(); }
     // The levels of the placement as they move (dragged on the map): the caps follow, but not the cap in the hand.
     // Each value is as the TAP has it, so that two windows on one TAP show the same (user, 2026-12-09: "say i have two
@@ -502,7 +523,7 @@ export class FadersView {
       for (const { slider, keyName, channelNumber, knob } of this.sliders) {
         const channel = faders.ch(channelNumber), auxiliaryMatch = /^aux(\d)$/.exec(keyName);
         const send = auxiliaryMatch ? channel.aux[+auxiliaryMatch[1] - 1] : undefined;
-        const value = keyName === 'pull' ? pullOf(channel) : keyName === 'sens' ? channel.sens_db ?? 0 : send ? +sendPosition(send).toFixed(3) : undefined;
+        const value = keyName === 'pull' ? pullOf(channel) : keyName === 'sens' ? shownSensitivity(channel) : send ? +sendPosition(send).toFixed(3) : undefined;
         if (value === undefined || +slider.value === value) continue;
         slider.value = String(value);
         if (send) paintSendKnob(slider, true);
@@ -541,13 +562,14 @@ export class FadersView {
     const now = performance.now();
     this.element.querySelectorAll<HTMLSelectElement>('select.mf-pick[data-mf-ch]').forEach((select) => {
       const channelNumber = +select.dataset.mfCh!, channel = faders.ch(channelNumber);
-      const connected = faders.online && !!channel.flow;
+      const flowShown = shownFlow(channel);
+      const connected = faders.online && !!flowShown;
       if (connected && channel.dbfs.some((level) => level > -119)) this.sounded.set(channelNumber, now);
       const ink = connected && now - (this.sounded.get(channelNumber) ?? -Infinity) < 2000 ? 'green' : 'red';
       if ((select.dataset.dmInk ?? 'red') !== ink) select.dataset.dmInk = ink;
-      // the window's sign (XTM #428): a flow that the Tap no longer has is offline (inverted); nothing picked and a
+      // the window's sign (XTM #428): a flow (of the input in use, XTM #429) that the Tap no longer has is offline (inverted); nothing picked and a
       // silent flow are plain, because silence is no fault
-      setSign(select.nextElementSibling as HTMLElement | null, channel.flow && sourceGone(channel.flow) ? 'offline' : 'plain');
+      setSign(select.nextElementSibling as HTMLElement | null, flowShown && sourceGone(flowShown) ? 'offline' : 'plain');
     });
   }
   /** The meter of each strip, by theme (strip-meter.ts). */

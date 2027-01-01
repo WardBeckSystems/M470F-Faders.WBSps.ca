@@ -57,4 +57,17 @@ fn a_warm_pass_allocates_nothing_and_opens_no_file() {
     console.make_again("test-first", 2);
     assert_eq!(watched(&mut console, 100), Found::NOTHING, "in the passes after a source was made again");
     assert!(console.worker.inputs[0].reader.as_ref().is_some_and(|reader| reader.reader().channels() == 2), "the new flow is read");
+
+    // A second input on channel 2 (XTM (Ward-Beck XTM console) #429), and picks between the two inputs while the audio runs.
+    let post = |body: serde_json::Value| crate::post(body.as_object().expect("an object")).expect("the rack takes the body");
+    post(serde_json::json!({"ch": 2, "second": {"flow": "test-surround", "sens_db": -3.0}, "fall_back": true}));
+    console.settle();
+    assert!(console.worker.seconds[1].reader.is_some(), "the second input is read");
+    for pick in [2, 1, 2] {
+        post(serde_json::json!({"ch": 2, "input": pick}));
+        assert_eq!(watched(&mut console, 100), Found::NOTHING, "in the passes after a pick of input {pick}");
+    }
+    let channel = &crate::status()["channels"][1];
+    assert_eq!((&channel["input_in_use"], channel["input_dbfs"][1].as_array().map(Vec::len)), (&serde_json::json!(2), Some(2)), "input 2 is heard and has its meter");
+    post(serde_json::json!({"ch": 2, "second": {"flow": ""}}));
 }

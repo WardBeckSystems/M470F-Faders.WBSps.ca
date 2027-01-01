@@ -161,6 +161,12 @@
 .sg-auxm .sg-auxtape { grid-column: 1 / span 2; grid-row: 3; width: 100%; height: 32px; min-height: 0; margin: 0; }
 .sg-auxms { gap: 4px; padding-bottom: 4px; }
 .sg-auxm { gap: 1px 6px; }
+/* the printed name of an AUX master is the key of its PRE rule (XTM #433): it looks printed, and a rule other than
+   that of the start shows a mark beside the name (down: cut when the fader is closed; up: cut when it is open) */
+.sg-auxm button.sg-prerule { all: unset; cursor: pointer; font: inherit; color: inherit; white-space: nowrap; }
+.sg-auxm button.sg-prerule:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+.sg-auxm .sg-prerule[data-rule="cut_when_closed"]::after { content: ' \25BE'; }
+.sg-auxm .sg-prerule[data-rule="cut_when_open"]::after { content: ' \25B4'; }
 /* CH ON and SOLO side by side over the knobs; the fader larger (user, 2026-12-09: "make fader larger") */
 .mf-on-solo { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .mf-on-solo .mf-key { width: 30px; height: 24px; }
@@ -394,6 +400,9 @@ html body .sg-mod .sg-fm > .mf-automation { left: auto; right: 30px; top: 34%; w
 .mf-send[data-on="true"][data-tap="pre"] .mf-send-push { background: #38bdf8; border-color: #38bdf8; }
 .mf-send[data-on="true"][data-tap="post"] .mf-send-push { background: #f59e0b; border-color: #f59e0b; }
 .mf-send[data-on="false"] .mf-send-push { border: 2px solid #ef4444; }
+/* a PRE send that the PRE rule of its AUX master cuts now (XTM #433): the blue light becomes a ring; it is no fault */
+.mf-send[data-on="true"][data-tap="pre"][data-cut="true"] .mf-send-push { background: #17191c; border: 2px solid #38bdf8; }
+.mf-send[data-on="true"][data-tap="pre"][data-cut="true"] .mf-send-pre { opacity: 0.3; }
 .mf-aux.mf-send-row { display: flex; align-items: center; justify-content: center; gap: 6px; }
 .mf-route .mf-aux.mf-send-row { display: flex; padding: 0; }
 .sg-auxes .mf-aux.mf-send-row { display: flex; gap: 0; }
@@ -473,3 +482,90 @@ html body .sg-mod .sg-fm > .mf-automation { left: auto; right: 30px; top: 34%; w
 .mf-auxpan button:focus-visible { outline: 2px solid var(--focus-ring, #38bdf8); }
 /* paired with the router rack (rack-pair.ts): neither half turns over to the other's face */
 .mf-paired [data-mf-key="page"] { opacity: 0.3; pointer-events: none; }
+
+/* The key IN 1 / IN 2 of a strip (second-input.ts, XTM #429): which of its two inputs is heard. On the M470F it stands
+   at the top left of the fader, across from the listen keys; on the M470R above SENS, under the source window. */
+.mf-input-key { all: unset; box-sizing: border-box; position: absolute; top: 0; left: 0; z-index: 2; min-width: 26px; padding: 2px 3px; border: 1px solid #000; border-radius: 3px;
+  background: linear-gradient(180deg, #3a3f44, #24282c); color: #e6eaee; font: 800 0.5rem/1 'Helvetica Neue', Helvetica, Arial, sans-serif; letter-spacing: 0.06em; text-align: center; white-space: nowrap; cursor: pointer; }
+.mf-input-key:focus-visible { outline: 2px solid #38bdf8; outline-offset: 1px; }
+.mf-input-key:active { transform: translateY(1px); }
+/* Input 2 is heard: lit green, as a key that is in. */
+.mf-input-key[data-input="2"] { background: linear-gradient(180deg, #4ade80, #16a34a); color: #05230f; }
+/* No second source: dim. A press opens the board, where INPUT 2 gets its source. */
+.mf-input-key[data-second="none"] { opacity: 0.45; }
+/* Fallen back to input 2: the watch sign, amber. */
+.mf-input-key[data-state="watch"] { background: linear-gradient(180deg, #fbbf24, #d97706); color: #231a05; }
+.mf-input-key[data-state="watch"]::after { content: ' \26A0'; }
+.mf-input-key[aria-disabled="true"] { opacity: 0.3; cursor: default; }
+.mf-sens-row { position: relative; }
+.mf-sens-row > .mf-input-key { top: -3px; }
+
+/* INPUT 2 on the circuit board of a strip (second-input-board.ts). */
+.si-board { display: grid; gap: 6px; margin: 0 0 10px; padding: 8px 10px; border: 1px solid currentColor; border-radius: 4px; font: 600 0.75rem/1.2 'Helvetica Neue', Helvetica, Arial, sans-serif; }
+.si-title { margin: 0; font: 800 0.75rem/1 'Helvetica Neue', Helvetica, Arial, sans-serif; letter-spacing: 0.1em; }
+.si-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.si-row > span { flex: none; width: 4.5em; letter-spacing: 0.08em; }
+.si-row > select, .si-row > input[type="range"] { flex: 1 1 8em; min-width: 0; }
+.si-row > output { font-variant-numeric: tabular-nums; }
+.si-key.lit { background: #16a34a; color: #fff; }
+.si-row > select + .dm-name { flex: 1 1 8em; min-width: 8em; }
+
+/* A strip on playback (REPLAY, XTM #430): a steady striped edge, so nobody takes it for a live microphone. Not
+   inverted and not blinking: it is no fault. The edge is drawn over the module, so nothing moves. The class is set by
+   M470F.ts (faderModuleHtml), not found with :has(), which the console counts (tools/check-themes.mjs). */
+.mf-mod.mf-playback { position: relative; }
+.mf-mod.mf-playback::after { content: ''; position: absolute; inset: 0; z-index: 5; pointer-events: none; border: 4px solid transparent;
+  border-image: repeating-linear-gradient(45deg, #f5c518 0 8px, #15181b 8px 16px) 4; }
+
+/* GCA (Group Control Amplifier) hold and signs (XTM #440). A strip on a shut group is held: its cap is dim (the range is
+   read only, not disabled). The sign stands in a corner of the GCA key and of the strip's number on the M470G: a bar
+   while held, a triangle up or down while the sum of fader and master is past an end of the range. Steady and not
+   inverted: this is no fault. The colour is the group function's (#428), amber until that is there. */
+.pgf[data-group-held] .pgf-cap { opacity: 0.42; filter: saturate(0.4); }
+.pgf[data-group-held] .pgf-range { cursor: not-allowed; }
+[data-group-mark] { position: relative; }
+[data-group-mark]::after { position: absolute; top: -3px; right: -2px; min-width: 0.9em; padding: 0 1px; border-radius: 2px; background: #14171a; color: var(--function-group, #f59e0b); font: 900 0.5rem/1.1 'Helvetica Neue', Helvetica, Arial, sans-serif; text-align: center; pointer-events: none; }
+[data-group-mark="held"]::after { content: '\2014'; }
+[data-group-mark="above"]::after { content: '\25B2'; }
+[data-group-mark="below"]::after { content: '\25BC'; }
+
+/* A pinned strip (PINS bucket, XTM #441): the normal M470F; its two turn keys are its home bank and UNPIN. */
+.mf-foot-pinned .mf-home { background: linear-gradient(180deg, #38bdf8, #0e7fb8); color: #06131c; }
+.mf-foot-pinned .mf-turn { padding: 3px 3px; letter-spacing: 0.02em; white-space: nowrap; }
+.mf-banks [data-pin-menu][aria-pressed="true"], .mf-banks [data-pin-menu].on { box-shadow: 0 0 0 1px var(--function-pinned, #38bdf8) inset; }
+
+/* The AUX SENDS bucket (auxiliary-sends.ts; XTM #431): M470S strips whose only fader is a send to the picked auxiliary
+   bus, and the M479S. The mode is read from across the room: a broad band in the auxiliary colour over the top and down
+   both sides of each strip, every cap in that colour with A3 on it, a screen AUX 3, and a scale of its own (.send-scale:
+   true decibels, 0 three quarters up) that no look hides. */
+.sends-mod, .sends-m479s { --sends-colour: var(--function-auxiliary, #b9a3ff); position: relative; }
+.sends-mod::before { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; border: solid var(--sends-colour); border-width: 7px 5px 0; border-radius: inherit; }
+.sends-mod[data-mf-shell]::before { content: none; }
+.sends-page { width: 100%; padding: 4px 7px 0; box-sizing: border-box; }
+.sends-screen { width: 100%; box-sizing: border-box; padding: 4px 2px; border-radius: 3px; background: #0b0d10; box-shadow: inset 0 0 0 1px #000; text-align: center; color: var(--sends-colour); display: flex; flex-direction: column; gap: 2px; }
+.sends-screen > b { font: 900 1.15rem/1 'Helvetica Neue', Helvetica, Arial, sans-serif; letter-spacing: 0.03em; white-space: nowrap; }
+.sends-screen > span { min-height: 0.62rem; font: 700 0.6rem/1 'Helvetica Neue', Helvetica, Arial, sans-serif; letter-spacing: 0.04em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sends-keys { display: flex; justify-content: center; gap: 8px; width: 100%; }
+.sends-keys .mf-wink.mf-wink-key { width: 44px; height: 24px; }
+.sends-why { min-height: 0.75rem; font: 900 0.68rem/1 'Helvetica Neue', Helvetica, Arial, sans-serif; letter-spacing: 0.05em; color: #ffb43a; text-align: center; }
+.sends-why[data-sends-why=""] { visibility: hidden; }
+.wbs-mod.mf-mod .pgf.sends-pg { --slot-x: 50%; --cap-fill: var(--sends-colour); --cap-col: var(--sends-colour); --cap-line: #0f0f0f; --cap-line-edge: #fff; --cap-grime: none; }
+.send-scale { position: absolute; top: calc(var(--cap-h) / 2); bottom: calc(var(--cap-h) / 2); left: 0; width: calc(var(--slot-x) - var(--cap-w) / 2 - 4px); pointer-events: none; }
+.send-scale > b { position: absolute; right: 0; top: calc((1 - var(--at)) * 100%); transform: translateY(-50%); font: 700 15px/1 'DIN Condensed', 'Arial Narrow', 'Roboto Condensed', 'Helvetica Neue', sans-serif; color: var(--sends-colour); }
+.send-scale > b.send-scale-off { font-family: Arial, 'Helvetica Neue', sans-serif; }
+.send-scale-right { left: calc(var(--slot-x) + var(--cap-w) / 2 + 4px); }
+.send-scale-right > b { right: auto; left: 0; }
+/* the looks that draw FULL and REF beside a channel fader draw nothing beside a send: its own numbers stay */
+body .pgf.sends-pg.sends-pg::before, body .pgf.sends-pg.sends-pg::after { content: none; }
+.sends-cap-mark { position: absolute; left: var(--slot-x); top: calc(var(--cap-h) / 2 + (1 - var(--pos)) * (100% - var(--cap-h))); transform: translate(-50%, -135%); pointer-events: none; font: 900 14px/1 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #14171a; }
+/* the kept level of a send that is off: a thin mark across the slot */
+.sends-kept { position: absolute; left: var(--slot-x); top: calc(var(--cap-h) / 2 + (1 - var(--kept)) * (100% - var(--cap-h))); width: calc(var(--cap-w) + 10px); height: 2px; transform: translate(-50%, -50%); background: var(--sends-colour); opacity: 0.8; pointer-events: none; }
+.sends-master-page { width: 100%; padding: 0 4px; box-sizing: border-box; justify-content: space-between; }
+.sends-picks { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; width: 100%; }
+.sends-pick { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 30px; padding: 2px 1px; overflow: hidden; }
+.sends-pick > b { font: 800 0.6rem/1 'Helvetica Neue', Helvetica, Arial, sans-serif; white-space: nowrap; }
+.sends-pick > span { max-width: 100%; font: 600 0.46rem/1 'Helvetica Neue', Helvetica, Arial, sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sends-pick.lit { background: var(--sends-colour); color: #14171a; }
+.sends-pick:disabled { opacity: 0.35; }
+.sends-master { width: 100%; }
+[data-auxiliary-open] { cursor: pointer; }

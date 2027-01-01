@@ -32,6 +32,8 @@ export interface Faders {
   tracks: Track[];
   /** The eight direct track feeds (the strips of the M460 rack). */
   track_feeds: TrackFeed[];
+  /** REPLAY: on or off, the set, and the strips of the set that stay live. */
+  replay: ReplayReply;
 }
 
 /** One M470F channel. Why: the M470F draws itself from it. */
@@ -110,6 +112,27 @@ export interface FaderCh {
   tracks: number[];
   /** PAN TO TRACK: the channel PAN shares the signal between the odd and the even tracks. */
   track_pan: boolean;
+  /** The fader with its GCA is open (open from −75 decibels, closed below −78): the PRE rule of an M479 reads it. */
+  fader_open: boolean;
+  /** The input that is picked: 1 or 2. */
+  input: number;
+  /** The input that is heard: 2 when it is picked, or when the strip fell back to it. */
+  input_in_use: number;
+  second: SecondInputReply;
+  /** The face moves both SENSITIVITY trims together. */
+  trims_linked: boolean;
+  /** FALL BACK: input 2 is heard while input 1 is silent. */
+  fall_back: boolean;
+  /** The peak of each channel of input 1 and of input 2 after its SENSITIVITY, dBFS (empty lists without a second input). */
+  input_dbfs: number[][];
+  /** Input 1 and input 2 on air: true only for the input in use of a strip that is on air. */
+  inputs_on_air: boolean[];
+  /** The channel is in the set that REPLAY flips. */
+  replay_set: boolean;
+  /** The channel is on playback now: its source is `replay_flow`, not an input. */
+  replay: boolean;
+  /** The playback flow while `replay` ("" while live). */
+  replay_flow: string;
 }
 
 /** One auxiliary send of a strip or a sub-group. Why: the auxiliary keys and knobs of the M470A and the M473 draw from it. */
@@ -124,6 +147,16 @@ export interface Aux {
   pan?: number | null;
   /** In a 5.1 bus: 0 front … 1 surrounds. */
   rear: number;
+}
+
+/** Input 2 of a channel in the GET reply. */
+export interface SecondInputReply {
+  /** The MXL (Media eXchange Layer) flow of input 2 ("" for none). */
+  flow: string;
+  /** The last known name of that flow. */
+  label: string;
+  /** The SENSITIVITY trim of input 2, decibels. */
+  sens_db: number;
 }
 
 /** One M473 sub-group: a flow of any width, its level and ON onto M1 / M2 (folded to stereo) and the four auxiliary sends. Why: the SUMMING tab draws it. */
@@ -159,6 +192,8 @@ export interface Group {
   aux: Aux[];
   /** The peak of each channel, dBFS. */
   dbfs: number[];
+  /** The LEVEL is open (open from −75 decibels, closed below −78): the PRE rule of an M479 reads it. */
+  fader_open: boolean;
 }
 
 /** An auxiliary master (M479). Why: the M479 face draws from it. */
@@ -170,7 +205,12 @@ export interface AuxMaster {
   talk: boolean;
   /** The width of the bus now: 2 (stereo) or 6 (5.1). */
   channels: number;
+  /** The PRE rule, when the PRE-FADER sends into this bus are cut: "channel_on" (CHANNEL ON alone), "cut_when_closed" (also while the fader is closed) or "cut_when_open" (also while the fader is open). */
+  pre_rule: BeforeFaderRule;
 }
+
+/** When the PRE-FADER sends into one auxiliary bus are cut. */
+export type BeforeFaderRule = "channel_on" | "cut_when_closed" | "cut_when_open";
 
 /** A GCA master (M470G): one fader over every strip assigned to it. Why: the GCA rack of the SUMMING tab draws from it. */
 export interface Gca {
@@ -254,8 +294,26 @@ export interface TrackFeed {
   tracks: number[];
 }
 
+/** REPLAY of the console in the GET reply: `replay`. */
+export interface ReplayReply {
+  /** REPLAY is on: the strips of the set are on playback, or named in `live`. */
+  on: boolean;
+  /** The channels of the set, 1 … 128. */
+  strips: number[];
+  /** The channels of the set that stay live while REPLAY is on, each with its cause. */
+  live: LiveStrip[];
+}
+
+/** A strip of the set that stays live, with the cause. */
+export interface LiveStrip {
+  /** The channel number, 1 … 128. */
+  strip: number;
+  /** Why it is not on playback, in words for the operator. */
+  cause: string;
+}
+
 /** The POST /api/faders body: one strip, one send of a strip, one sub-group, one send of a sub-group or one auxiliary master. Why: `post` applies exactly one of them; `group` wins over `aux_master`, and that over `ch`. */
-export type FadersPost = ChSet | ChAuxSet | GroupSet | GroupAuxSet | AuxMasterSet | GcaSet | ListenPointSet | SoloModeSet | ListenClearSet | TrackSet | TrackFeedSet;
+export type FadersPost = ChSet | ChAuxSet | GroupSet | GroupAuxSet | AuxMasterSet | GcaSet | ListenPointSet | SoloModeSet | ListenClearSet | TrackSet | TrackFeedSet | ReplaySet;
 
 /** A change to one M470F strip: `ch` and the keys that change. Why: the M470F keys, knobs and fader send it. */
 export interface ChSet {
@@ -307,10 +365,28 @@ export interface ChSet {
   tracks?: Record<string, boolean>;
   /** PAN TO TRACK. */
   track_pan?: boolean;
+  /** The channel is in the set that REPLAY flips (replay.rs). */
+  replay_set?: boolean;
+  /** Input 2: its flow and its SENSITIVITY. */
+  second?: SecondInputSet;
+  /** The input to hear: 1 or 2. Input 2 with no source is an error, and changes nothing. */
+  input?: number;
+  /** The face moves both SENSITIVITY trims together. */
+  trims_linked?: boolean;
+  /** FALL BACK: input 2 is heard while input 1 is silent. */
+  fall_back?: boolean;
 }
 
 /** The SUB assigns of a strip in a POST. Why: the face sends all eight; the parameter registry sets one at a time. */
 export type SubsSet = boolean[] | Record<string, boolean>;
+
+/** The second input in a POST: `{"ch": 3, "second": {"flow": "wbs-mic-b", "sens_db": -4}}`. */
+export interface SecondInputSet {
+  /** The MXL (Media eXchange Layer) flow of input 2 ("" for none). It cannot be an output of the rack. */
+  flow?: string;
+  /** The SENSITIVITY trim of input 2, decibels (−20 … +20). */
+  sens_db?: number;
+}
 
 /** A change to one auxiliary send of a strip: `ch`, `aux` and the keys that change. Why: the M470A of the strip sends it. */
 export interface ChAuxSet {
@@ -378,6 +454,8 @@ export interface AuxMasterSet {
   /** The level, decibels (−60 = OFF … +10). */
   level_db?: number;
   on?: boolean;
+  /** The PRE rule: when the PRE-FADER sends into this bus are cut. */
+  pre_rule?: BeforeFaderRule;
 }
 
 /** A change to one GCA master (M470G): `gca` 1 … 8 and the keys that change. Why: the GCA rack sends it. */
@@ -423,4 +501,10 @@ export interface TrackFeedSet {
   flow?: string;
   /** Track assigns to change: {"n": true or false}, n 1 … 32. */
   tracks?: Record<string, boolean>;
+}
+
+/** The REPLAY switch in a POST: `{"replay": true}`. Why: the REPLAY key, the parameter `faders/replay` and LOGIC send it. */
+export interface ReplaySet {
+  /** true: the strips of the set go to playback. false: every strip goes back to its inputs. */
+  replay: boolean;
 }

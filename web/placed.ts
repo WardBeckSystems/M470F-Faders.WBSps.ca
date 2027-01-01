@@ -9,7 +9,7 @@
 
 import { placement, placementLive } from '../../src/modules/venue/current';
 import { channelOffset } from '../../src/core/shows';
-import { PLACED, FADER_OFF, FADER_MAXIMUM, type FaderCh } from './faders';
+import { faders, PLACED, FADER_OFF, FADER_MAXIMUM, type FaderCh } from './faders';
 
 /** Gives the live placement if channel n is one of its channels (25 … 48 are the user's own, never placed: user,
  *  2026-12-12). Why: a placed channel follows its position on the map. */
@@ -65,7 +65,8 @@ export function followTap(channel: FaderCh): void {
  *  top of the fader is +15), else the level of the channel (user, 2026-12-09: "these channels should reflect the
  *  placement names", "and the levels"). */
 export function levelOf(channel: FaderCh): number {
-  const placement = (movingAtTap(channel.ch) ? null : placedLive(channel.ch));
+  // a held strip (its GCA (Group Control Amplifier) master is shut, XTM (Ward-Beck XTM console) #440) shows the Tap's level: the map cannot move it either
+  const placement = (movingAtTap(channel.ch) || faders.held(channel) ? null : placedLive(channel.ch));
   if (!placement) return channel.level_db;
   const level = placement.level(positionOf(channel.ch));
   return level <= -60 ? FADER_OFF : Math.min(FADER_MAXIMUM, level);

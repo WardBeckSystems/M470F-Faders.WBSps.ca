@@ -133,6 +133,14 @@ pub struct FaderChannel {
     pub tracks: Vec<usize>,
     /// PAN TO TRACK: the channel PAN shares the signal between the odd and the even tracks.
     pub track_pan: bool,
+    /// The fader with its GCA is open (open from −75 decibels, closed below −78): the PRE rule of an M479 reads it.
+    pub fader_open: bool,
+    /// The two inputs: `input`, `input_in_use`, `second`, `trims_linked`, `fall_back`, `input_dbfs`, `inputs_on_air`.
+    #[serde(flatten)]
+    pub inputs: crate::second_input::InputsReply,
+    /// REPLAY of the channel: `replay_set`, `replay`, `replay_flow`.
+    #[serde(flatten)]
+    pub playback: crate::replay::PlaybackReply,
 }
 
 /// One M473 sub-group: a flow of any width, its level and ON onto M1 / M2 (folded to stereo) and the four auxiliary sends. Why:
@@ -182,6 +190,8 @@ pub struct Group {
     pub auxiliary_sends: Vec<Auxiliary>,
     /// The peak of each channel, dBFS.
     pub dbfs: Vec<f64>,
+    /// The LEVEL is open (open from −75 decibels, closed below −78): the PRE rule of an M479 reads it.
+    pub fader_open: bool,
 }
 
 /// An auxiliary master (M479). Why: the M479 face draws from it.
@@ -196,6 +206,10 @@ pub struct AuxiliaryMaster {
     pub talk: bool,
     /// The width of the bus now: 2 (stereo) or 6 (5.1).
     pub channels: usize,
+    /// The PRE rule, when the PRE-FADER sends into this bus are cut: "channel_on" (CHANNEL ON alone), "cut_when_closed"
+    /// (also while the fader is closed) or "cut_when_open" (also while the fader is open).
+    #[serde(rename = "pre_rule")]
+    pub before_fader_rule: crate::before_fader_rule::BeforeFaderRule,
 }
 
 /// One transmitter of the rack and its levels. Why: the bus meters read it.
@@ -289,6 +303,8 @@ pub struct Faders {
     pub tracks: Vec<Track>,
     /// The eight direct track feeds (the strips of the M460 rack).
     pub track_feeds: Vec<TrackFeed>,
+    /// REPLAY: on or off, the set, and the strips of the set that stay live.
+    pub replay: crate::replay::ReplayReply,
 }
 
 /// The triggers of the listen buses: a solo input is the sound of a bus and a control signal that says "this bus is

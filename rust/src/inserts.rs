@@ -89,7 +89,7 @@ impl Slot {
     /// is something assigned").
     pub(crate) fn wired(self, state: &Rack, slot: usize) -> bool {
         self.on(state, slot) && match self {
-            Slot::Strip(k) => !state.strips[k].flow.is_empty(),
+            Slot::Strip(k) => state.strips[k].has_source(),
             Slot::Group(_) => true,
         }
     }

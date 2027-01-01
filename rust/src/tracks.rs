@@ -139,7 +139,7 @@ pub(crate) struct TrackDesk {
 }
 
 /// The level and ON of a new track output: 0 decibels, ON.
-const TRACK_START: AuxiliaryMaster = AuxiliaryMaster { level_decibels: 0.0, on: true };
+const TRACK_START: AuxiliaryMaster = AuxiliaryMaster { level_decibels: 0.0, on: true, before_fader_rule: crate::BeforeFaderRule::ChannelOn };
 
 impl TrackDesk {
     pub(crate) fn new() -> TrackDesk {

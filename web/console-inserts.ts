@@ -27,6 +27,7 @@ import { SummingView, m473Html } from './summing';
 import { maskingTape, tapeStore, type TapeStore } from '../../src/modules/masking-tape';
 import { channelsHtml, channelsClick, consoleViews, bankOf, banksPerRow } from '../../src/modules/channels-bank';
 import { bankInUse, SHOWS_EVENT } from '../../src/core/shows';
+import './pin-menu';
 
 /** The names of the sub-groups: the tapes on the M473s (summing.ts uses the same store, xtm.summing). */
 const subGroupTapes = tapeStore('xtm.summing');

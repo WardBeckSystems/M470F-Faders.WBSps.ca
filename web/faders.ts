@@ -34,6 +34,8 @@ const DAEMON = tapBase();
  */
 export type { Aux, FaderCh, Group, AuxMaster, Gca, Bus, Buses, SumOut, OutBus, Faders, FadersPost } from './api-types';
 import type { Aux, Bus, FaderCh, Faders, FadersPost, Gca, Group } from './api-types';
+import { groupIsShut, groupMark, groupSum } from './group-state';
+import { taperDecibels, taperPosition } from './send-taper';
 /** An INSERT return: the ROUTER destination `INS CH n` / `INS SG n` (apps/router of the TAP, out 13 … 44). `inputs`: what
  *  is routed there. `channels` > 0 while its flow runs (no flow while nothing is routed). */
 export interface InsertReturn { flow: string; label: string; inputs: string[]; channels: number }
@@ -93,32 +95,28 @@ export const FADER_TAPER: [number, number][] = [
 export const faderMark = (decibels: number): string => (decibels <= FADER_OFF ? 'OFF' : decibels === 0 ? '−15 dB (unity)' : decibels >= FADER_MAXIMUM ? '0 dB (full)' : `−${(FADER_MAXIMUM - decibels).toFixed(1)} dB`);
 /** Gives the position of the cap for a level in decibels: 0 bottom … 1 top. Why: the faders draw the cap from the level. */
 export function faderPosition(decibels: number): number {
-  const clamped = Math.max(FADER_OFF, Math.min(FADER_MAXIMUM, decibels));
-  for (let taperIndex = 1; taperIndex < FADER_TAPER.length; taperIndex++) {
-    const [decibelsBelow, positionBelow] = FADER_TAPER[taperIndex - 1], [decibelsAbove, positionAbove] = FADER_TAPER[taperIndex];
-    if (clamped >= decibelsAbove) return positionAbove + ((clamped - decibelsAbove) / (decibelsBelow - decibelsAbove)) * (positionBelow - positionAbove);
-  }
-  return 0;
+  return taperPosition(FADER_TAPER, decibels);
 }
 /** Gives the level in decibels for a position of the cap, to 0.5 decibels (the bottom is off). Why: a drag sets the level. */
 export function faderDecibels(position: number): number {
-  const clamped = Math.max(0, Math.min(1, position));
-  for (let taperIndex = 1; taperIndex < FADER_TAPER.length; taperIndex++) {
-    const [decibelsBelow, positionBelow] = FADER_TAPER[taperIndex - 1], [decibelsAbove, positionAbove] = FADER_TAPER[taperIndex];
-    if (clamped >= positionAbove) return Math.round((decibelsAbove + ((clamped - positionAbove) / (positionBelow - positionAbove)) * (decibelsBelow - decibelsAbove)) * 2) / 2;
-  }
-  return FADER_OFF;
+  return taperDecibels(FADER_TAPER, position);
 }
 /** The transmitters of the rack. Why: a channel must not take them (a loop). */
 export const OWN = ['wbs-faders-master', 'wbs-faders-sub', 'wbs-faders-aux'];
 
-/** Gives channel `ch` with the defaults of the TAP. Why: the face draws the rack before the first poll. */
+/**
+ * Gives channel `ch` with the defaults of the TAP. Why: the face draws the rack before the first poll.
+ * It has no `second`, as the reply of a TAP from before the second input: the key IN 1 / IN 2 is made when a TAP
+ * answers with one, so the launch of the console builds no control that nobody can use yet (second-input.ts).
+ */
 const freshChannel = (channel: number): FaderCh => ({
   ch: channel, stereo: false, flow: '', label: '', sens_db: 0, filt: true, comp: false, filt_module: '', comp_module: '', ins: false, ins_send: '', ins_ret: '', ins_label: '',
   ins_pre_eq: false, ins_pre_eq_send: '', ins_pre_eq_ret: '', ins_pre_eq_label: '', ins_post: false, ins_post_send: '', ins_post_ret: '', ins_post_label: '',
   level_db: 0, pan: 0, push: 0, pull: 0, on: true, solo: false, solo_safe: false, pfl: false, afl: false, m1: true, m2: true, tracks: [], track_pan: false,
-  subs: Array(SUBS).fill(false), gca: 0, aux: Array.from({ length: 8 }, () => 0).map(() => ({ level_db: AUXILIARY_OFF, pre: false, on: true, pan: null, rear: 0 })), dbfs: [],
-});
+  subs: Array(SUBS).fill(false), gca: 0, aux: Array.from({ length: 8 }, () => 0).map(() => ({ level_db: AUXILIARY_OFF, pre: false, on: true, pan: null, rear: 0 })), dbfs: [], fader_open: true,
+  input: 1, input_in_use: 1, trims_linked: false, fall_back: false, input_dbfs: [[], []], inputs_on_air: [false, false],
+  replay_set: false, replay: false, replay_flow: '',
+} as Omit<FaderCh, 'second'> as FaderCh);
 /** Puts the track and SUB assigns of a POST on a channel as the TAP will: a TAP without the track busses has no list. */
 function applyAssigns(channel: FaderCh, tracks?: Record<string, boolean>, subs?: boolean[] | Record<string, boolean>): void {
   if (Array.isArray(subs)) channel.subs = subs;
@@ -130,11 +128,11 @@ const freshBus = (flow: string): Bus => ({ flow, dbfs: [] });
 /** Gives sub-group `group` with the defaults of the TAP. */
 const freshGroup = (group: number): Group => ({
   group, sub: group, flow: '', label: '', channels: 0, filt: true, comp: true, filt_module: '', comp_module: '', ins: false, ins_send: '', ins_ret: '', ins_label: '',
-  level_db: 0, on: true, m1: true, m2: true, aux: Array.from({ length: 8 }, () => 0).map(() => ({ level_db: AUXILIARY_OFF, pre: false, on: true, pan: null, rear: 0 })), dbfs: [],
+  level_db: 0, on: true, m1: true, m2: true, aux: Array.from({ length: 8 }, () => 0).map(() => ({ level_db: AUXILIARY_OFF, pre: false, on: true, pan: null, rear: 0 })), dbfs: [], fader_open: true,
 });
 
 /** The reply as a TAP gives it: one from before the SOLO mode and the PFL point has neither. */
-type Reply = Omit<Faders, 'solo_in_place' | 'pfl_point' | 'listen_clear' | 'listen'> & Partial<Pick<Faders, 'solo_in_place' | 'pfl_point' | 'listen_clear' | 'listen'>>;
+type Reply = Omit<Faders, 'solo_in_place' | 'pfl_point' | 'listen_clear' | 'listen' | 'replay'> & Partial<Pick<Faders, 'solo_in_place' | 'pfl_point' | 'listen_clear' | 'listen' | 'replay'>>;
 
 /** The state of the console, its poll and its changes. Why: one client for all the racks of the console. */
 class FadersClient {
@@ -204,7 +202,7 @@ class FadersClient {
     this.busy = true;
     try {
       const reply: Partial<Faders> = await (await fetch(`${DAEMON}/api/faders`, { cache: 'no-store' })).json();
-      this.s = { solo_in_place: reply.solo_in_place, pfl_point: reply.pfl_point, listen_clear: reply.listen_clear, listen: reply.listen, channels: reply.channels ?? [], groups: reply.groups ?? [], aux_masters: reply.aux_masters ?? [], gcas: reply.gcas ?? [], buses: reply.buses ?? this.s.buses, outs: reply.outs ?? [], error: reply.error ?? '', tracks: reply.tracks ?? [], track_feeds: reply.track_feeds ?? [] };
+      this.s = { solo_in_place: reply.solo_in_place, pfl_point: reply.pfl_point, listen_clear: reply.listen_clear, listen: reply.listen, channels: reply.channels ?? [], groups: reply.groups ?? [], aux_masters: reply.aux_masters ?? [], gcas: reply.gcas ?? [], buses: reply.buses ?? this.s.buses, outs: reply.outs ?? [], error: reply.error ?? '', tracks: reply.tracks ?? [], track_feeds: reply.track_feeds ?? [], replay: reply.replay };
       this.online = true;
       this.stamp++;
     } catch {
@@ -216,8 +214,10 @@ class FadersClient {
     }
     if (this.polls++ % 4 === 0) await this.pollReturns();
     // Draw again only when a value other than the meters (and the fader in the hand) changed.
-    const shape = JSON.stringify([Object.values(this.ret).map((returns) => returns.map((insertReturn) => [insertReturn.inputs, insertReturn.channels > 0])),this.s.channels.map((channel) => [channel.flow, channel.label, channel.on, channel.solo, channel.solo_safe, channel.pfl, channel.afl, channel.filt, channel.comp, channel.ins, channel.ins_label, channel.ins_pre_eq, channel.ins_pre_eq_label, channel.ins_post, channel.ins_post_label, channel.m1, channel.m2, channel.subs, channel.gca, channel.aux.map((send) => [send.pre, send.on])]),
-      this.s.groups.map((group) => [group.flow, group.label, group.channels, group.ins, group.ins_label, group.on, group.m1, group.m2, group.aux.map((send) => [send.pre, send.on])]), this.s.aux_masters.map((master) => master.on), this.s.error, this.s.solo_in_place, !!this.s.buses.pfl, !!this.s.buses.afl]);
+    const shape = JSON.stringify([Object.values(this.ret).map((returns) => returns.map((insertReturn) => [insertReturn.inputs, insertReturn.channels > 0])),this.s.channels.map((channel) => [channel.flow, channel.label, channel.on, channel.solo, channel.solo_safe, channel.pfl, channel.afl, channel.filt, channel.comp, channel.ins, channel.ins_label, channel.ins_pre_eq, channel.ins_pre_eq_label, channel.ins_post, channel.ins_post_label, channel.m1, channel.m2, channel.subs, channel.gca, channel.fader_open, channel.input, channel.input_in_use, channel.second?.flow, channel.second?.label, channel.trims_linked, channel.fall_back, channel.replay, channel.replay_flow, channel.aux.map((send) => [send.pre, send.on])]),
+      this.s.groups.map((group) => [group.flow, group.label, group.channels, group.ins, group.ins_label, group.on, group.m1, group.m2, group.fader_open, group.aux.map((send) => [send.pre, send.on])]), this.s.aux_masters.map((master) => [master.on, master.pre_rule]), this.s.error, this.s.solo_in_place, !!this.s.buses.pfl, !!this.s.buses.afl,
+      // the GCA masters (XTM #440): ON, shut or open, and the sign of each strip on one, with its sum while it carries a sign
+      this.s.gcas.map((amplifier) => [amplifier.on, groupIsShut(amplifier)]), this.s.channels.filter((channel) => channel.gca).map((channel) => this.groupShape(channel))]);
     if (shape !== this.shape) { this.shape = shape; this.emit(); }
   }
 
@@ -255,6 +255,23 @@ class FadersClient {
   /** Gives GCA (Group Control Amplifier) master `n` (M470G), or its defaults (0 decibels, ON, no strips) before the first poll or on an older TAP. */
   gca(amplifierNumber: number): Gca {
     return this.s.gcas.find((amplifier) => amplifier.gca === amplifierNumber) ?? { gca: amplifierNumber, level_db: 0, on: true, strips: [] };
+  }
+
+  /** Gives the GCA master of a strip, or null when the strip is on none. Why: the hold and the signs ask it (group-state.ts). */
+  masterOf(channel: Pick<FaderCh, 'gca'>): Gca | null {
+    return channel.gca ? this.gca(channel.gca) : null;
+  }
+
+  /** Says whether a strip is held: it is on a GCA that is shut (XTM #440). On an older TAP without the masters: never. */
+  held(channel: Pick<FaderCh, 'gca'>): boolean {
+    const master = this.masterOf(channel);
+    return !!master && groupIsShut(master);
+  }
+
+  /** Gives what the redraw test keeps of a strip on a GCA: its sign, and its sum while it carries one (the title names it). */
+  private groupShape(channel: FaderCh): [string, number] {
+    const master = this.masterOf(channel), mark = groupMark(channel, master);
+    return [mark, master && (mark === 'above' || mark === 'below') ? groupSum(channel, master) : 0];
   }
 
   /** Gives sub-group `n`, or its defaults before the first poll. */
@@ -310,7 +327,7 @@ class FadersClient {
       post();
       return;
     }
-    const owner: { aux: Aux[] } | undefined = 'group' in body ? this.s.groups.find((group) => group.group === body.group) : this.s.channels.find((channel) => channel.ch === body.ch);
+    const owner: { aux: Aux[] } | undefined = 'group' in body ? this.s.groups.find((group) => group.group === body.group) : 'ch' in body ? this.s.channels.find((channel) => channel.ch === body.ch) : undefined;
     // Send only what this TAP has. An older TAP (12 channels, no sub-groups) answers 500 to the rest, and a drag sends one each frame.
     if (!owner) return;
     if ('aux' in body) {
@@ -321,8 +338,12 @@ class FadersClient {
       if ((keys as { follow?: boolean }).follow) owner.aux[auxiliary - 1].pan = null;
     } else {
       // the assigns come as {n: true or false}: the rack keeps lists
-      const { tracks, subs, ...keys } = body as typeof body & { tracks?: Record<string, boolean>; subs?: boolean[] | Record<string, boolean> };
+      const { tracks, subs, second, ...keys } = body as typeof body & { tracks?: Record<string, boolean>; subs?: boolean[] | Record<string, boolean>; second?: Partial<FaderCh['second']>; input?: number };
       Object.assign(owner, keys);
+      // The second input (second-input.ts): its keys go into `second`, and a pick is heard at once. A TAP from before it has none.
+      const channel = owner as Partial<FaderCh>;
+      if (second && channel.second) Object.assign(channel.second, second);
+      if (keys.input && channel.second) channel.input_in_use = keys.input;
       applyAssigns(owner as FaderCh, tracks, subs);
     }
     this.stamp++;
