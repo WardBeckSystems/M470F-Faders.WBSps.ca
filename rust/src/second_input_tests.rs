@@ -276,8 +276,9 @@ fn the_parameters_of_the_two_inputs() {
         assert!(read_only.set.is_none() && !read_only.on_air, "{} is read only", read_only.path);
     }
     let all = crate::plugin::params();
-    // Only the parameters of REPLAY (replay.rs) are newer, and come after these.
-    let newer = crate::replay::parameters().len();
+    // Only the parameters of REPLAY (replay.rs) and the four triggers of the listen buses (faders/listen/…) are newer,
+    // and come after these.
+    let newer = crate::replay::parameters().len() + 4;
     assert_eq!(all[all.len() - newer - parameters.len()].path, "faders/1/second/input", "after every older parameter");
     assert_eq!(all[all.len() - newer].path, "faders/replay", "REPLAY comes after the second inputs");
 }
