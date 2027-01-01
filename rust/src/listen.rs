@@ -13,9 +13,14 @@
 //! SOLO goes onto AFL too while the console is not in the solo in place mode (`solo_in_place` off).
 //!
 //! Neither changes MASTER, SUB or AUXILIARY. Each bus is its own flow, written all the time (silence while no key is in).
-//! `listening_flow` names the bus that the monitor controller should play now. The monitor controller is a process of
-//! its own when the Tap runs split, so `publish` writes that name into `LISTEN_FILE`, in the folder of the MXL (Media
-//! eXchange Layer) rings, which every process of the Tap has.
+//! `active_buses` names each bus that has a key in now. The monitor controller is a process of its own when the Tap
+//! runs split, so `publish` writes those names into `LISTEN_FILE`, in the folder of the MXL (Media eXchange Layer)
+//! rings, which every process of the Tap has: one line for each active bus, PFL first (crate wbs-rackio, listen.rs).
+//!
+//! Each bus is also a trigger (XTM (Ward-Beck XTM console) issue 452): GET /api/faders gives `listen`: {`pfl`, `afl`,
+//! `active`, `solo_in_place`}, and the read-only parameters `faders/listen/...` carry them to LOGIC, IS-07 and the
+//! control protocols. A key changes by a POST, and the registry reads again at once after each POST, so a trigger
+//! moves with its key.
 //!
 //! Why a separate file: the listen buses are one job, apart from the mix that goes to air.
 
@@ -23,6 +28,7 @@ use crate::{pan_law, Strip, BEFORE_FADER_ORDER};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::sync::atomic::{AtomicU8, Ordering};
+use wbs_rackio::listen::ActiveBuses;
 
 /// The place of the strip that PFL takes, one choice for the console. In the order of the signal.
 #[derive(Serialize, JsonSchema, Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -75,8 +81,8 @@ impl ListenPoint {
 
 /// The two listen transmitters: flow id, label, channels. Why: the worker writes them, and GET and the devices list them.
 pub const LISTEN_OUTPUTS: [(&str, &str, usize); 2] = [("wbs-faders-pfl", "FADERS PFL", 2), ("wbs-faders-afl", "FADERS AFL", 2)];
-/// The file that names the listen bus to play ("" for none). The M475A (crate wbs-headphones) reads the same name.
-pub(crate) const LISTEN_FILE: &str = "wbs-console-listen";
+/// The file that names each listen bus that has a key in (empty for none). The monitor modules read the same name.
+pub(crate) const LISTEN_FILE: &str = wbs_rackio::listen::LISTEN_FILE;
 /// The place of the PFL bus in `LISTEN_OUTPUTS`.
 pub(crate) const BEFORE_FADER: usize = 0;
 /// The place of the AFL bus in `LISTEN_OUTPUTS`.
@@ -85,42 +91,67 @@ pub(crate) const AFTER_FADER: usize = 1;
 /// The gains of one strip onto the listen buses: PFL (both sides), AFL left, AFL right.
 pub(crate) type ListenGains = [f64; 3];
 
-/// The bus that has a key in now, as the worker last mixed it: its place in `LISTEN_OUTPUTS` plus 1 (0: none).
+/// The bit of PFL in `LISTENING`.
+const BEFORE_FADER_BIT: u8 = 1;
+/// The bit of AFL in `LISTENING`.
+const AFTER_FADER_BIT: u8 = 2;
+
+/// The buses that have a key in now, as the worker last mixed them: `BEFORE_FADER_BIT` and `AFTER_FADER_BIT`.
 static LISTENING: AtomicU8 = AtomicU8::new(0);
 
-/// Gives the flow that the monitor controller should play now, or None. PFL wins over AFL, as on most consoles.
+/// Gives the buses that have a key in, as the worker last mixed them.
 ///
-/// Why: the monitor controller (M475A) puts this bus in front of its programme while a PFL or AFL key is in.
+/// Why: a monitor module plays a bus only while the console writes it.
+pub fn active_buses() -> ActiveBuses {
+    let bits = LISTENING.load(Ordering::Relaxed);
+    ActiveBuses { before_fader: bits & BEFORE_FADER_BIT != 0, after_fader: bits & AFTER_FADER_BIT != 0 }
+}
+
+/// Gives the flow that a monitor controller plays when it follows by itself, or None. PFL wins over AFL, as on most
+/// consoles.
+///
+/// Why: the hops of the signal path name the bus that the M475A hears.
 pub fn listening_flow() -> Option<&'static str> {
-    let place = usize::from(LISTENING.load(Ordering::Relaxed)).checked_sub(1)?;
-    Some(LISTEN_OUTPUTS[place].0)
+    active_buses().first().map(|bus| bus.flow())
 }
 
-/// Notes which bus has a key in. Why: the worker calls it for each block, so `listening_flow` names only a bus that is
-/// written now.
-pub(crate) fn note_listening(strips: &[Strip], solo_in_place: bool) -> bool {
-    let value = if strips.iter().any(|strip| strip.before_fader_listen) {
-        BEFORE_FADER + 1
-    } else if strips.iter().any(|strip| on_after_fader_bus(strip, solo_in_place)) {
-        AFTER_FADER + 1
-    } else {
-        0
-    };
-    LISTENING.swap(value as u8, Ordering::Relaxed) != value as u8
-}
-
-/// Writes the name of the listen bus into `LISTEN_FILE`, when it is not what the file says. Why: the opener thread calls
-/// it (it opens a file, which the worker must not).
-pub(crate) fn publish() {
-    let path = std::path::Path::new(&wbs_mxl::engine().shared_memory_base_folder()).join(LISTEN_FILE);
-    let name = listening_flow().unwrap_or_default();
-    if std::fs::read_to_string(&path).is_ok_and(|written| written == name) {
-        return;
+/// Gives the buses that have a key in on `strips`.
+///
+/// Why: the worker, the triggers of GET /api/faders and the tests use the same rule.
+pub(crate) fn buses_of(strips: &[Strip], solo_in_place: bool) -> ActiveBuses {
+    ActiveBuses {
+        before_fader: strips.iter().any(|strip| strip.before_fader_listen),
+        after_fader: strips.iter().any(|strip| on_after_fader_bus(strip, solo_in_place)),
     }
-    // A reader never sees half a name: the file is made beside it, then renamed onto it.
-    let next = path.with_extension("next");
-    if let Err(error) = std::fs::write(&next, name).and_then(|()| std::fs::rename(&next, &path)) {
-        wbs_log::warn("faders", &format!("could not write {}: {error}", path.display()));
+}
+
+/// Gives the triggers of the listen buses for GET /api/faders.
+///
+/// Why: LOGIC, IS-07 and the control protocols see that a bus is active, with no page open.
+pub(crate) fn triggers(strips: &[Strip], solo_in_place: bool) -> crate::types::ListenTriggers {
+    let active = buses_of(strips, solo_in_place);
+    crate::types::ListenTriggers {
+        before_fader: active.before_fader,
+        after_fader: active.after_fader,
+        active: active.any(),
+        solo_in_place: solo_in_place && strips.iter().any(|strip| strip.solo),
+    }
+}
+
+/// Notes which buses have a key in. Gives true at a change. Why: the worker calls it for each block, so `active_buses`
+/// names only a bus that is written now.
+pub(crate) fn note_listening(strips: &[Strip], solo_in_place: bool) -> bool {
+    let active = buses_of(strips, solo_in_place);
+    let bits = u8::from(active.before_fader) * BEFORE_FADER_BIT + u8::from(active.after_fader) * AFTER_FADER_BIT;
+    LISTENING.swap(bits, Ordering::Relaxed) != bits
+}
+
+/// Writes the name of each active listen bus into `LISTEN_FILE`, when it is not what the file says. Why: the opener
+/// thread calls it (it opens a file, which the worker must not).
+pub(crate) fn publish() {
+    let folder = wbs_mxl::engine().shared_memory_base_folder();
+    if let Err(error) = wbs_rackio::listen::write_control(std::path::Path::new(&folder), LISTEN_FILE, &active_buses().text()) {
+        wbs_log::warn("faders", &format!("could not write {LISTEN_FILE} in {folder}: {error}"));
     }
 }
 

@@ -449,6 +449,10 @@ pub fn params() -> Vec<wbs_plugin::params::Parameter> {
     parameters.push(Parameter::boolean(MODULE, "faders/solo_in_place", "FADERS · SOLO IN PLACE").read(API_PATH, "/solo_in_place").write(API_PATH, r#"{"solo_in_place": $v}"#).on_air().without_undo());
     let listen_points: Vec<&str> = crate::ListenPoint::ALL.iter().map(|point| point.name()).collect();
     parameters.push(Parameter::options(MODULE, "faders/pfl_point", "FADERS · PFL POINT", &listen_points).read(API_PATH, "/pfl_point").write(API_PATH, r#"{"pfl_point": $v}"#));
+    // The triggers of the listen buses (XTM issue 452): read-only, so LOGIC, IS-07 and the control protocols see them.
+    for (key, label) in [("pfl", "PFL ACTIVE"), ("afl", "AFL ACTIVE"), ("active", "SOLO INPUT ACTIVE"), ("solo_in_place", "SOLO IN PLACE ACTIVE")] {
+        parameters.push(Parameter::boolean(MODULE, format!("faders/listen/{key}"), format!("FADERS · {label}")).read(API_PATH, format!("/listen/{key}")));
+    }
     parameters
 }
 
@@ -470,12 +474,14 @@ mod tests {
                 wbs_plugin::params::Kind::Enum(options) => serde_json::json!(options[0]),
                 _ => serde_json::json!(0),
             };
-            parameter.body(&probe).unwrap_or_else(|error| panic!("{error}"));
+            if parameter.set.is_some() {
+                parameter.body(&probe).unwrap_or_else(|error| panic!("{error}"));
+            }
         }
     }
 
     /// The listen keys, SOLO CLEAR and the mode of SOLO are not in the change log; the mode is marked on air; the two
-    /// console settings are the last parameters of the list.
+    /// console settings and then the four triggers are the last parameters of the list.
     #[test]
     fn the_listen_keys_and_the_solo_mode_are_without_undo_and_the_new_parameters_are_last() {
         let parameters = super::params();
@@ -487,8 +493,11 @@ mod tests {
             assert!(!of(path).without_undo, "{path} is a setting: an undo may set it back");
         }
         assert!(of("faders/solo_in_place").on_air && of("faders/3/solo").on_air && !of("faders/3/pfl").on_air && !of("faders/pfl_point").on_air);
-        let last_two: Vec<&str> = parameters[parameters.len() - 2..].iter().map(|parameter| parameter.path.as_str()).collect();
-        assert_eq!(last_two, ["faders/solo_in_place", "faders/pfl_point"]);
+        let last_six: Vec<&str> = parameters[parameters.len() - 6..].iter().map(|parameter| parameter.path.as_str()).collect();
+        assert_eq!(last_six, ["faders/solo_in_place", "faders/pfl_point", "faders/listen/pfl", "faders/listen/afl", "faders/listen/active", "faders/listen/solo_in_place"]);
+        for path in &last_six[2..] {
+            assert!(of(path).set.is_none() && !of(path).on_air, "{path} is a trigger: read-only");
+        }
         assert_eq!(of("faders/pfl_point").kind, wbs_plugin::params::Kind::Enum(vec!["input".into(), "pre_eq".into(), "post_eq".into(), "pre_fader".into()]));
         let (_, body) = of("faders/pfl_point").body(&serde_json::json!("post_eq")).unwrap();
         assert_eq!(body, serde_json::json!({"pfl_point": "post_eq"}));

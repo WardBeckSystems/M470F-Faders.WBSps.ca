@@ -670,6 +670,7 @@ GET  /api/faders   {channels: [...] ×128, groups: [...] ×8, aux_masters: [...]
 POST /api/faders   {"listen_clear": true}   SOLO CLEAR: every SOLO, PFL and AFL key out
 POST /api/faders   {"solo_in_place": true | false}   the mode of SOLO; a change puts every SOLO key out
 POST /api/faders   {"pfl_point": "input" | "pre_eq" | "post_eq" | "pre_fader"}   where PFL takes each strip
+GET  /api/faders   "listen": {"pfl", "afl", "active", "solo_in_place"}   the triggers of the listen buses (read-only)
 POST /api/faders   {"ch": 1…128, "flow"?, "sens_db"?, "filt"?, "comp"?, "ins"?, "level_db"?, "pan"?, "push"?, "pull"?, "on"?, "solo"?, "solo_safe"?, "pfl"?, "afl"?, "m1"?, "m2"?, "subs"?, "gca"?: 0…8}
 POST /api/faders   {"ch": 1…128, "aux": 1…8, "level_db"?, "pre"?, "on"?}
 POST /api/faders   {"group": 1…8, "flow"?, "filt"?, "comp"?, "ins"?, "level_db"?, "on"?, "m1"?, "m2"?}
@@ -744,6 +745,10 @@ The listen keys and the console's listen settings are parameters too:
 | `faders/listen_clear` | bool | SOLO CLEAR. Reads true while a SOLO, PFL or AFL key is in. Not in the change log and in no snapshot. |
 | `faders/solo_in_place` | bool | The mode of SOLO. Marked on air: solo in place changes the programme. Not in the change log and in no snapshot. |
 | `faders/pfl_point` | enum | `input`, `pre_eq`, `post_eq`, `pre_fader`. In no snapshot. |
+| `faders/listen/pfl` | bool, read-only | The trigger of the PFL bus: a PFL key is in. |
+| `faders/listen/afl` | bool, read-only | The trigger of the AFL bus: an AFL key is in, or a SOLO while solo in place is off. |
+| `faders/listen/active` | bool, read-only | Either of the two buses is active. |
+| `faders/listen/solo_in_place` | bool, read-only | A SOLO is lit in the solo in place mode. It moves no monitor. |
 
 A new parameter goes at the end of the list in `rust/src/plugin.rs`: NMOS IS-12 numbers the parameters in that order.
 
