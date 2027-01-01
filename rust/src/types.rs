@@ -133,6 +133,14 @@ pub struct FaderChannel {
     pub tracks: Vec<usize>,
     /// PAN TO TRACK: the channel PAN shares the signal between the odd and the even tracks.
     pub track_pan: bool,
+    /// The fader with its GCA is open (open from −75 decibels, closed below −78): the PRE rule of an M479 reads it.
+    pub fader_open: bool,
+    /// The two inputs: `input`, `input_in_use`, `second`, `trims_linked`, `fall_back`, `input_dbfs`, `inputs_on_air`.
+    #[serde(flatten)]
+    pub inputs: crate::second_input::InputsReply,
+    /// REPLAY of the channel: `replay_set`, `replay`, `replay_flow`.
+    #[serde(flatten)]
+    pub playback: crate::replay::PlaybackReply,
     /// On air: the channel has a source and its gain reaches MASTER, straight or through a sub-group (on_air.rs).
     pub on_air: bool,
     /// Line-up tone is upstream of the strip (tone.rs, XTM issue 403).
@@ -188,6 +196,8 @@ pub struct Group {
     pub auxiliary_sends: Vec<Auxiliary>,
     /// The peak of each channel, dBFS.
     pub dbfs: Vec<f64>,
+    /// The LEVEL is open (open from −75 decibels, closed below −78): the PRE rule of an M479 reads it.
+    pub fader_open: bool,
     /// On air: its signal reaches MASTER (on_air.rs).
     pub on_air: bool,
     /// Line-up tone is on the flow of its own or on its INSERT return (tone.rs).
@@ -208,6 +218,10 @@ pub struct AuxiliaryMaster {
     pub talk: bool,
     /// The width of the bus now: 2 (stereo) or 6 (5.1).
     pub channels: usize,
+    /// The PRE rule, when the PRE-FADER sends into this bus are cut: "channel_on" (CHANNEL ON alone), "cut_when_closed"
+    /// (also while the fader is closed) or "cut_when_open" (also while the fader is open).
+    #[serde(rename = "pre_rule")]
+    pub before_fader_rule: crate::before_fader_rule::BeforeFaderRule,
 }
 
 /// One transmitter of the rack and its levels. Why: the bus meters read it.
@@ -299,6 +313,8 @@ pub struct Faders {
     pub tracks: Vec<Track>,
     /// The eight direct track feeds (the strips of the M460 rack).
     pub track_feeds: Vec<TrackFeed>,
+    /// REPLAY: on or off, the set, and the strips of the set that stay live.
+    pub replay: crate::replay::ReplayReply,
     /// Any channel or sub-group is on air (on_air.rs).
     pub on_air: bool,
     /// A press of TONE OFF would change something, or tone is left on an INTERCOM talk (tone.rs).

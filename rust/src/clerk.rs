@@ -20,7 +20,9 @@ pub(crate) const TALKS: usize = 4;
 pub(crate) const FIRST_RETURN: usize = INPUTS;
 pub(crate) const FIRST_TALK: usize = FIRST_RETURN + RETURNS;
 pub(crate) const FIRST_FEED: usize = FIRST_TALK + TALKS;
-pub(crate) const PLACES: usize = FIRST_FEED + crate::tracks::FEEDS;
+/// The second inputs of the strips come after every older place.
+pub(crate) const FIRST_SECOND: usize = FIRST_FEED + crate::tracks::FEEDS;
+pub(crate) const PLACES: usize = FIRST_SECOND + STRIPS;
 
 /// Puts the name `now` of the flow `source_flow` in `label`, when the strip or sub-group still has that flow. A flow with no name
 /// of its own gives its id, and that is no name. Gives true when the name changed.
@@ -44,6 +46,11 @@ impl Clerk for FadersClerk {
         let mut named = false;
         for entry in tried.iter_mut().filter(|entry| entry.is_new) {
             match entry.place {
+                FIRST_SECOND.. => {
+                    let (problem, new_name) = crate::second_input::settle(entry);
+                    entry.problem = problem.unwrap_or_default();
+                    named |= new_name;
+                }
                 FIRST_TALK.. => {} // the talk and the direct track feeds
                 FIRST_RETURN.. => entry.problem = settle_return(entry).unwrap_or_default(),
                 _ => {
@@ -53,14 +60,16 @@ impl Clerk for FadersClerk {
                 }
             }
         }
-        let (inputs, returns): (Vec<&Tried>, Vec<&Tried>) = tried.iter().filter(|entry| entry.place < FIRST_TALK).partition(|entry| entry.place < FIRST_RETURN);
+        // The talk and the direct track feeds have no error text; the second inputs of the strips do.
+        let has_text = |entry: &&Tried| entry.place < FIRST_TALK || entry.place >= FIRST_SECOND;
+        let (returns, inputs): (Vec<&Tried>, Vec<&Tried>) = tried.iter().filter(has_text).partition(|entry| (FIRST_RETURN..FIRST_TALK).contains(&entry.place));
         let problems: Vec<&str> = returns.iter().chain(&inputs).map(|entry| entry.problem.as_str()).filter(|problem| !problem.is_empty()).collect();
-        let any_missing = tried.iter().any(|entry| entry.place < FIRST_TALK);
+        let any_missing = tried.iter().any(|entry| has_text(&entry));
         {
             let mut state = lock(rack());
             let state = &mut *state;
             make_room_for_meters(state);
-            let any_flow = state.strips.iter().map(|strip| &strip.flow).chain(state.groups.iter().map(|group| &group.flow)).any(|flow| !flow.is_empty());
+            let any_flow = state.strips.iter().flat_map(|strip| [&strip.flow, &strip.inputs.second.flow]).chain(state.groups.iter().map(|group| &group.flow)).any(|flow| !flow.is_empty());
             if any_missing {
                 state.error = problems.join("; ");
             } else if !any_flow || !state.error.contains("Hz") {
@@ -124,6 +133,7 @@ fn settle_input(entry: &mut Tried) -> (Option<String>, bool) {
 fn make_room_for_meters(state: &mut Rack) {
     let make_room = |peak: &mut Vec<f32>, width: usize| peak.reserve(width.saturating_sub(peak.len()));
     state.strips.iter_mut().for_each(|strip| make_room(&mut strip.peak, 2));
+    state.strips.iter_mut().flat_map(|strip| strip.inputs.peaks.iter_mut()).for_each(|peak| make_room(peak, 2));
     state.groups.iter_mut().for_each(|group| make_room(&mut group.peak, group.channels.max(1)));
 }
 

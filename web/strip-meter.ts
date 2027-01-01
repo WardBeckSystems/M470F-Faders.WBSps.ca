@@ -125,6 +125,7 @@ export class StripMeters {
       mark.className = 'tone-mark';
       mark.textContent = 'TONE';
       mark.setAttribute('role', 'status');
+      strip.host.classList.add('tone-host');
       strip.host.append(mark);
     }
     mark.classList.toggle('tone-mark-off', !tone.on);

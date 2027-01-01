@@ -33,6 +33,31 @@ use std::sync::{Mutex, OnceLock};
 pub const OPEN_DECIBELS: f64 = -75.0;
 /// A path under this gain is closed, decibels. Between the two the state stays as it was.
 pub const CLOSE_DECIBELS: f64 = -78.0;
+/// The same two levels under the names of the PRE rule of the auxiliary masters (before_fader_rule.rs, XTM issue 433).
+pub const OPEN_FROM_DECIBELS: f64 = OPEN_DECIBELS;
+pub const CLOSED_BELOW_DECIBELS: f64 = CLOSE_DECIBELS;
+
+/// Tells if a fader at `level_decibels` is open: open from −75 decibels, closed below −78 decibels, and between the two
+/// it stays as it was (`was_open`).
+///
+/// Why: a fader that rests near one level must not open and close with each small move.
+pub fn stays_open(was_open: bool, level_decibels: f64) -> bool {
+    if level_decibels >= OPEN_DECIBELS {
+        true
+    } else if level_decibels < CLOSE_DECIBELS {
+        false
+    } else {
+        was_open
+    }
+}
+
+/// Tells if a strip is on air in the simple form, from the strip alone (the whole rule is `update`): it has a source that is heard, CHANNEL
+/// ON is in, its fader with its GCA (Group Control Amplifier) is open, and it is assigned to a master or a SUB.
+///
+/// Why: the tally of each of the two inputs of a strip follows it (second_input.rs, XTM #429).
+pub fn strip_is_on_air(strip: &crate::Strip) -> bool {
+    !strip.source().is_empty() && strip.on && strip.fader_is_open && (strip.master_1 || strip.master_2 || strip.subs.contains(&true))
+}
 
 /// What is on air now: each strip, each sub-group, and any of them.
 #[derive(Clone, Debug, PartialEq)]

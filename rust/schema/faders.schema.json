@@ -14,6 +14,7 @@
     "on_air",
     "outs",
     "pfl_point",
+    "replay",
     "solo_in_place",
     "tone",
     "track_feeds",
@@ -91,13 +92,13 @@
         "$ref": "#/definitions/TrackFeed"
       }
     },
-    "on_air": {
-      "description": "Any channel or sub-group is on air (on_air.rs).",
-      "type": "boolean"
-    },
-    "tone": {
-      "description": "A press of TONE OFF would change something, or tone is left on an INTERCOM talk (tone.rs).",
-      "type": "boolean"
+    "replay": {
+      "description": "REPLAY: on or off, the set, and the strips of the set that stay live.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/ReplayReply"
+        }
+      ]
     }
   },
   "definitions": {
@@ -111,10 +112,16 @@
         "comp",
         "comp_module",
         "dbfs",
+        "fader_open",
+        "fall_back",
         "filt",
         "filt_module",
         "flow",
         "gca",
+        "input",
+        "input_dbfs",
+        "input_in_use",
+        "inputs_on_air",
         "ins",
         "ins_label",
         "ins_post",
@@ -137,6 +144,10 @@
         "pfl",
         "pull",
         "push",
+        "replay",
+        "replay_flow",
+        "replay_set",
+        "second",
         "sens_db",
         "solo",
         "solo_safe",
@@ -145,7 +156,8 @@
         "tone",
         "tone_from",
         "track_pan",
-        "tracks"
+        "tracks",
+        "trims_linked"
       ],
       "properties": {
         "ch": {
@@ -322,16 +334,61 @@
           "description": "PAN TO TRACK: the channel PAN shares the signal between the odd and the even tracks.",
           "type": "boolean"
         },
-        "on_air": {
-          "description": "On air: the channel has a source and its gain reaches MASTER, straight or through a sub-group (on_air.rs).",
+        "fader_open": {
+          "description": "The fader with its GCA is open (open from −75 decibels, closed below −78): the PRE rule of an M479 reads it.",
           "type": "boolean"
         },
-        "tone": {
-          "description": "Line-up tone is upstream of the strip (tone.rs, XTM issue 403).",
+        "input": {
+          "description": "The input that is picked: 1 or 2.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        },
+        "input_in_use": {
+          "description": "The input that is heard: 2 when it is picked, or when the strip fell back to it.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        },
+        "second": {
+          "$ref": "#/definitions/SecondInputReply"
+        },
+        "trims_linked": {
+          "description": "The face moves both SENSITIVITY trims together.",
           "type": "boolean"
         },
-        "tone_from": {
-          "description": "The generator of that tone (\"\": none).",
+        "fall_back": {
+          "description": "FALL BACK: input 2 is heard while input 1 is silent.",
+          "type": "boolean"
+        },
+        "input_dbfs": {
+          "description": "The peak of each channel of input 1 and of input 2 after its SENSITIVITY, dBFS (empty lists without a second input).",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          }
+        },
+        "inputs_on_air": {
+          "description": "Input 1 and input 2 on air: true only for the input in use of a strip that is on air.",
+          "type": "array",
+          "items": {
+            "type": "boolean"
+          }
+        },
+        "replay_set": {
+          "description": "The channel is in the set that REPLAY flips.",
+          "type": "boolean"
+        },
+        "replay": {
+          "description": "The channel is on playback now: its source is `replay_flow`, not an input.",
+          "type": "boolean"
+        },
+        "replay_flow": {
+          "description": "The playback flow while `replay` (\"\" while live).",
           "type": "string"
         }
       }
@@ -374,6 +431,30 @@
         }
       }
     },
+    "SecondInputReply": {
+      "description": "Input 2 of a channel in the GET reply.",
+      "type": "object",
+      "required": [
+        "flow",
+        "label",
+        "sens_db"
+      ],
+      "properties": {
+        "flow": {
+          "description": "The MXL (Media eXchange Layer) flow of input 2 (\"\" for none).",
+          "type": "string"
+        },
+        "label": {
+          "description": "The last known name of that flow.",
+          "type": "string"
+        },
+        "sens_db": {
+          "description": "The SENSITIVITY trim of input 2, decibels.",
+          "type": "number",
+          "format": "double"
+        }
+      }
+    },
     "Group": {
       "description": "One M473 sub-group: a flow of any width, its level and ON onto M1 / M2 (folded to stereo) and the four auxiliary sends. Why: the SUMMING tab draws it.",
       "type": "object",
@@ -383,6 +464,7 @@
         "comp",
         "comp_module",
         "dbfs",
+        "fader_open",
         "filt",
         "filt_module",
         "flow",
@@ -485,17 +567,9 @@
             "format": "double"
           }
         },
-        "on_air": {
-          "description": "On air: its signal reaches MASTER (on_air.rs).",
+        "fader_open": {
+          "description": "The LEVEL is open (open from −75 decibels, closed below −78): the PRE rule of an M479 reads it.",
           "type": "boolean"
-        },
-        "tone": {
-          "description": "Line-up tone is on the flow of its own or on its INSERT return (tone.rs).",
-          "type": "boolean"
-        },
-        "tone_from": {
-          "description": "The generator of that tone (\"\": none).",
-          "type": "string"
         }
       }
     },
@@ -506,6 +580,7 @@
         "channels",
         "level_db",
         "on",
+        "pre_rule",
         "talk"
       ],
       "properties": {
@@ -526,8 +601,42 @@
           "type": "integer",
           "format": "uint",
           "minimum": 0.0
+        },
+        "pre_rule": {
+          "description": "The PRE rule, when the PRE-FADER sends into this bus are cut: \"channel_on\" (CHANNEL ON alone), \"cut_when_closed\" (also while the fader is closed) or \"cut_when_open\" (also while the fader is open).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/BeforeFaderRule"
+            }
+          ]
         }
       }
+    },
+    "BeforeFaderRule": {
+      "description": "When the PRE-FADER sends into one auxiliary bus are cut.",
+      "oneOf": [
+        {
+          "description": "CHANNEL ON alone decides (as before the rule existed).",
+          "type": "string",
+          "enum": [
+            "channel_on"
+          ]
+        },
+        {
+          "description": "Also cut while the fader is closed: a foldback that stops with the fader.",
+          "type": "string",
+          "enum": [
+            "cut_when_closed"
+          ]
+        },
+        {
+          "description": "Also cut while the fader is open: a cue feed that stops on air.",
+          "type": "string",
+          "enum": [
+            "cut_when_open"
+          ]
+        }
+      ]
     },
     "Gca": {
       "description": "A GCA master (M470G): one fader over every strip assigned to it. Why: the GCA rack of the SUMMING tab draws from it.",
@@ -778,6 +887,57 @@
             "format": "uint",
             "minimum": 0.0
           }
+        }
+      }
+    },
+    "ReplayReply": {
+      "description": "REPLAY of the console in the GET reply: `replay`.",
+      "type": "object",
+      "required": [
+        "live",
+        "on",
+        "strips"
+      ],
+      "properties": {
+        "on": {
+          "description": "REPLAY is on: the strips of the set are on playback, or named in `live`.",
+          "type": "boolean"
+        },
+        "strips": {
+          "description": "The channels of the set, 1 … 128.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint",
+            "minimum": 0.0
+          }
+        },
+        "live": {
+          "description": "The channels of the set that stay live while REPLAY is on, each with its cause.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/LiveStrip"
+          }
+        }
+      }
+    },
+    "LiveStrip": {
+      "description": "A strip of the set that stays live, with the cause.",
+      "type": "object",
+      "required": [
+        "cause",
+        "strip"
+      ],
+      "properties": {
+        "strip": {
+          "description": "The channel number, 1 … 128.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0.0
+        },
+        "cause": {
+          "description": "Why it is not on playback, in words for the operator.",
+          "type": "string"
         }
       }
     }

@@ -246,3 +246,13 @@ fn the_thread_sets_each_tally_in_the_order_of_the_changes() {
     }
     assert_eq!(*SEEN.lock().unwrap(), [("thread-test/1/on_air".to_string(), true), ("thread-test/on_air".to_string(), true), ("thread-test/1/on_air".to_string(), false)]);
 }
+
+/// Checks the two levels, and that a fader between them stays as it was.
+#[test]
+fn a_fader_between_the_levels_stays_as_it_was() {
+    assert!(stays_open(false, 0.0) && stays_open(false, OPEN_DECIBELS));
+    assert!(!stays_open(true, -80.0) && !stays_open(true, -78.1));
+    assert!(stays_open(true, -76.0) && !stays_open(false, -76.0));
+    assert!(stays_open(true, CLOSE_DECIBELS), "at the closing level it is not yet below it");
+    assert!(!stays_open(true, f64::NEG_INFINITY), "no gain at all is closed");
+}
