@@ -3,7 +3,7 @@
 //!
 //! Why a separate file: the plugin and its tests together were longer than the limit of a file (800 lines).
 
-/// Each parameter reads a value from the status, and each write body is valid JSON.
+/// Each parameter reads a value from the status, and each write body is valid JSON (JavaScript Object Notation).
 #[test]
 fn every_parameter_reads_a_value_and_its_body_parses() {
     let status = crate::status();
@@ -32,7 +32,7 @@ fn every_parameter_reads_a_value_and_its_body_parses() {
 }
 
 /// One message turns solo in place on: the mark of two presses is for the pages, and the Tap asks nothing
-/// (XTM issue 400: LOGIC and the control protocols act at once).
+/// (XTM (Ward-Beck XTM console) issue 400: LOGIC and the control protocols act at once).
 #[test]
 fn one_message_sets_the_parameter_that_is_marked_for_two_presses() {
     let parameters = super::params();
