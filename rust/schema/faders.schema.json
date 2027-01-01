@@ -10,6 +10,7 @@
     "error",
     "gcas",
     "groups",
+    "listen",
     "listen_clear",
     "outs",
     "pfl_point",
@@ -74,6 +75,14 @@
     "listen_clear": {
       "description": "A SOLO, PFL or AFL key is in on some channel: the lamp of SOLO CLEAR.",
       "type": "boolean"
+    },
+    "listen": {
+      "description": "The triggers of the listen buses.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/ListenTriggers"
+        }
+      ]
     },
     "tracks": {
       "description": "The 32 track busses (multitrack outputs).",
@@ -669,6 +678,34 @@
           ]
         }
       ]
+    },
+    "ListenTriggers": {
+      "description": "The triggers of the listen buses: a solo input is the sound of a bus and a control signal that says \"this bus is active\" (XTM issue 452). Why: the monitor modules, LOGIC and the control protocols act on them.",
+      "type": "object",
+      "required": [
+        "active",
+        "afl",
+        "pfl",
+        "solo_in_place"
+      ],
+      "properties": {
+        "pfl": {
+          "description": "A PFL (pre-fader listen) key is in.",
+          "type": "boolean"
+        },
+        "afl": {
+          "description": "An AFL (after-fader listen) key is in, or a SOLO key while SOLO only feeds the monitor.",
+          "type": "boolean"
+        },
+        "active": {
+          "description": "Either bus has a key in.",
+          "type": "boolean"
+        },
+        "solo_in_place": {
+          "description": "A SOLO key is in while the console is in the solo in place mode. It moves no monitor.",
+          "type": "boolean"
+        }
+      }
     },
     "Track": {
       "description": "One track bus (multitrack out). Why: the track keys and the track output controls draw from it.",
