@@ -24,15 +24,15 @@ import { M462B, M462A, M462, M466, makeCompressorMeterFace, inRowHeight } from '
 import { equaliserId as equaliserId, faders, CHANNELS } from './faders';
 import { names as channelTapes, chName } from './M470F';
 import { SummingView, m473Html } from './summing';
-import { maskingTape, tapeStore, type TapeStore } from '../../src/modules/masking-tape';
+import { subGroupFallback, subGroupNames as subGroupTapes } from './bus-names';
+import { maskingTape, type TapeStore } from '../../src/modules/masking-tape';
 import { channelsHtml, channelsClick, consoleViews, bankOf, banksPerRow } from '../../src/modules/channels-bank';
 import { bankInUse, SHOWS_EVENT } from '../../src/core/shows';
 import './pin-menu';
 
 /** The names of the sub-groups: the tapes on the M473s (summing.ts uses the same store, xtm.summing). */
-const subGroupTapes = tapeStore('xtm.summing');
 /** Gives the name of sub-group `g`: its flow label, or GROUP g. Why: the tape shows it until the user writes a name. */
-const subGroupName = (groupNumber: number) => { const label = faders.group(groupNumber).label; return label ? label.toUpperCase().slice(0, 12) : `GROUP ${groupNumber}`; };
+const subGroupName = (groupNumber: number) => subGroupFallback(faders.group(groupNumber));
 
 /**
  * Gives an equaliser face with a piece of masking tape in the gap above its equaliser IN row. On a channel equaliser (`ch` > 0), it also

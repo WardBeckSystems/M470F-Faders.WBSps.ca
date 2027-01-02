@@ -29,7 +29,7 @@ import { squareVuSvg, moveDial, SQVU_DEFINITIONS } from '../../src/modules/squar
 import { racks } from '../../src/audio/engine/racks';
 import { flowOptions } from '../../src/modules/flow-options';
 import { shownFrames, drawWhenShown } from '../../src/modules/visible-loop';
-import { maskingTape, tapeStore, editTape, tapeBusy } from '../../src/modules/masking-tape';
+import { maskingTape, editTape, tapeBusy } from '../../src/modules/masking-tape';
 import { placement } from '../../src/modules/venue/current';
 import { onState } from '../../src/state/statebase';
 import { faders, GROUPS, FADER_OFF, AUXILIARY_OFF, AUXILIARY_MAXIMUM, faderDecibels, faderPosition, faderMark, type Group, type AuxMaster } from './faders';
@@ -39,11 +39,8 @@ import { escapeMarkup } from '../../src/core/escape-markup';
 import { openBeforeFaderRule } from './before-fader-rule';
 import { announce } from '../../src/app/announce';
 import { nameGroupControls, nameMasterControls } from './parameter-names';
+import { auxiliaryNames, subGroupFallback, subGroupNames as names } from './bus-names';
 
-/** The names of the sub-groups on their tapes, kept in this browser. */
-const names = tapeStore('xtm.summing');
-/** The auxiliary tapes of the M479 (user, 2026-12-10: `"masking tape below the aux silk"`). */
-export const auxiliaryNames = tapeStore('xtm.summing.aux');
 
 /** Tells if `id` is an output of the rack. Why: the selector never offers one (a loop; SUB n is already wired in directly). */
 
@@ -90,7 +87,7 @@ export function m473Html(groupNumber: number): string {
         ${automationKeys(groupIdentifier(groupNumber))}
       </div>
     </div>
-    ${maskingTape(names, String(groupNumber), group.label ? group.label.toUpperCase().slice(0, 12) : `GROUP ${groupNumber}`, { className: 'mf-name', attributes: ` data-sg-name="${groupNumber}"` })}
+    ${maskingTape(names, String(groupNumber), subGroupFallback(group), { className: 'mf-name', attributes: ` data-sg-name="${groupNumber}"` })}
     <div class="wbs-mod-does">SUB GROUP</div>
     ${insertReturn.html}
   </section>`, groupNumber);
