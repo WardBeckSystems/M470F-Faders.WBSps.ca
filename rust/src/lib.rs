@@ -127,7 +127,7 @@
 //! - GET  /api/faders:
 //!   `{channels: [{ch, stereo, flow, label, sens_db, filt, comp, filt_module, comp_module, ins,`
 //!   `ins_send, ins_ret, ins_label, level_db, pan, on, solo, solo_safe, pfl, afl, m1, m2, subs: [8], aux: [{level_db, pre, on}] ×8, dbfs}] ×128,`
-//!   `groups, aux_masters, buses: {master|sub|aux: {flow, dbfs}}, outs: [{flow, label, bus: "sub"|"aux", n}], error}`
+//!   `groups, aux_masters, buses: {master|sub|aux: {flow, dbfs}} (the auxiliaries also have `channel_dbfs: [[left, right]] ×8`), outs: [{flow, label, bus: "sub"|"aux", n}], error}`
 //!   (`ins_label` is the label of the return, "" while nothing comes back; `outs` are the summing outputs now)
 //! - … `groups: [{group, flow, label, channels, filt, comp, filt_module, comp_module, ins, ins_send, ins_ret,`
 //!   `ins_label, level_db, on, m1, m2, aux: [{level_db, pre, on}] ×8, dbfs: [channels]}] ×8`
@@ -644,6 +644,8 @@ struct Rack {
     strips: Vec<Strip>,
     groups: Vec<Group>,
     bus_peak: [Vec<f32>; 3],
+    /// The levels of each channel of AUXILIARY 1 … 8 after its master: two channels, or six. `bus_peak` has their mono fold.
+    auxiliary_peak: [Vec<f32>; AUXILIARIES],
     outputs: [Option<Arc<MxlFlow>>; 3],
     /// REPLAY is on (replay.rs). Never saved: after a restart every strip is live.
     replay_on: bool,
@@ -676,7 +678,7 @@ impl Rack {
     ///
     /// Why: `rack` starts with it, and the tests of the reply build their own rack with it.
     fn new() -> Rack {
-        Rack { auxiliary_masters: [AUXILIARY_MASTER_START; AUXILIARIES], group_control_amplifiers: [GROUP_CONTROL_AMPLIFIER_START; GROUP_CONTROL_AMPLIFIERS], auxiliary_gains: [1.0; AUXILIARIES], strips: (0..STRIPS).map(|_| Strip::new()).collect(), groups: (0..GROUPS).map(|_| Group::new()).collect(), bus_peak: Default::default(), outputs: Default::default(), replay_on: false, solo_in_place: SOLO_IN_PLACE_AT_START, listen_point: Default::default(), listen_outputs: Default::default(), listen_peak: Default::default(), summing_outputs: Default::default(), sends: (0..STRIPS + GROUPS).map(|_| Default::default()).collect(), tracks: tracks::TrackDesk::new(), on_air: on_air::OnAir::new(STRIPS), error: String::new() }
+        Rack { auxiliary_masters: [AUXILIARY_MASTER_START; AUXILIARIES], group_control_amplifiers: [GROUP_CONTROL_AMPLIFIER_START; GROUP_CONTROL_AMPLIFIERS], auxiliary_gains: [1.0; AUXILIARIES], strips: (0..STRIPS).map(|_| Strip::new()).collect(), groups: (0..GROUPS).map(|_| Group::new()).collect(), bus_peak: Default::default(), auxiliary_peak: Default::default(), outputs: Default::default(), replay_on: false, solo_in_place: SOLO_IN_PLACE_AT_START, listen_point: Default::default(), listen_outputs: Default::default(), listen_peak: Default::default(), summing_outputs: Default::default(), sends: (0..STRIPS + GROUPS).map(|_| Default::default()).collect(), tracks: tracks::TrackDesk::new(), on_air: on_air::OnAir::new(STRIPS), error: String::new() }
     }
 }
 
@@ -735,14 +737,14 @@ fn reply_with(state: &Rack, marks: &tone::Found) -> types::Faders {
     let bus = |bus_index: usize| {
         let mut levels = peaks_in_decibels(&state.bus_peak[bus_index]);
         levels.resize(OUTPUTS[bus_index].2, -120.0);
-        types::Bus { flow: OUTPUTS[bus_index].0.to_string(), dbfs: levels }
+        types::Bus { flow: OUTPUTS[bus_index].0.to_string(), dbfs: levels, channel_dbfs: None }
     };
     // A listen bus is in the reply only while its flow is there: the face lights no key for a bus that is not.
     let listen_bus = |place: usize| {
         state.listen_outputs[place].as_ref().map(|_| {
             let mut levels = peaks_in_decibels(&state.listen_peak[place]);
             levels.resize(LISTEN_OUTPUTS[place].2, -120.0);
-            types::Bus { flow: LISTEN_OUTPUTS[place].0.to_string(), dbfs: levels }
+            types::Bus { flow: LISTEN_OUTPUTS[place].0.to_string(), dbfs: levels, channel_dbfs: None }
         })
     };
     let summing_outputs = (0..SUMMING_OUTPUTS)
@@ -768,9 +770,15 @@ fn reply_with(state: &Rack, marks: &tone::Found) -> types::Faders {
         })
         .collect();
     let widths = auxiliary_widths(&state.groups);
+    let auxiliary_channels = state.auxiliary_peak.iter().zip(widths).map(|(peak, width)| {
+        let mut levels = peaks_in_decibels(peak);
+        levels.resize(width, -120.0);
+        levels
+    });
+    let auxiliary_bus = types::Bus { channel_dbfs: Some(auxiliary_channels.collect()), ..bus(2) };
     let auxiliary_masters = state.auxiliary_masters.iter().zip(&TALK).zip(widths).map(|((master, talk), channels)| types::AuxiliaryMaster { level_decibels: master.level_decibels, on: master.on, talk: talk.load(Ordering::Relaxed), channels, before_fader_rule: master.before_fader_rule }).collect();
     let group_control_amplifiers = state.group_control_amplifiers.iter().enumerate().map(|(amplifier_index, amplifier)| types::Gca { gca: amplifier_index + 1, level_decibels: amplifier.level_decibels, on: amplifier.on, strips: state.strips.iter().enumerate().filter(|(_, strip)| strip.group_control_amplifier == amplifier_index + 1).map(|(strip_index, _)| strip_index + 1).collect() }).collect();
-    types::Faders { channels, groups, auxiliary_masters, group_control_amplifiers, buses: types::Buses { master: bus(0), sub: bus(1), auxiliary: bus(2), before_fader_listen: listen_bus(listen::BEFORE_FADER), after_fader_listen: listen_bus(listen::AFTER_FADER) }, summing_outputs, error: state.error.clone(), listen_point: state.listen_point, solo_in_place: state.solo_in_place, listen_clear: any_listen_key(&state.strips), listen: listen::triggers(&state.strips, state.solo_in_place), tracks: tracks::replies(state), track_feeds: tracks::feed_replies(state), replay: replay::status(state.replay_on, &state.strips), on_air: state.on_air.any, tone: tone::on_console(&tone::to_close(state, marks)) }
+    types::Faders { channels, groups, auxiliary_masters, group_control_amplifiers, buses: types::Buses { master: bus(0), sub: bus(1), auxiliary: auxiliary_bus, before_fader_listen: listen_bus(listen::BEFORE_FADER), after_fader_listen: listen_bus(listen::AFTER_FADER) }, summing_outputs, error: state.error.clone(), listen_point: state.listen_point, solo_in_place: state.solo_in_place, listen_clear: any_listen_key(&state.strips), listen: listen::triggers(&state.strips, state.solo_in_place), tracks: tracks::replies(state), track_feeds: tracks::feed_replies(state), replay: replay::status(state.replay_on, &state.strips), on_air: state.on_air.any, tone: tone::on_console(&tone::to_close(state, marks)) }
 }
 
 /// Gives the devices of the rack (GET /api/plugins): the 128 M470F channels, the eight M473 sub-groups, then the

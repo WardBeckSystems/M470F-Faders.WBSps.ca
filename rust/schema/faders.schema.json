@@ -789,6 +789,20 @@
             "type": "number",
             "format": "double"
           }
+        },
+        "channel_dbfs": {
+          "description": "Of the auxiliaries alone: the peaks of the channels of each bus, dBFS. Two levels (left, right), or six (5.1). `dbfs` has one level for each bus, of its mono fold.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          }
         }
       }
     },

@@ -230,6 +230,10 @@ pub struct Bus {
     pub flow: String,
     /// The peak of each channel, dBFS.
     pub dbfs: Vec<f64>,
+    /// Of the auxiliaries alone: the peaks of the channels of each bus, dBFS. Two levels (left, right), or six (5.1).
+    /// `dbfs` has one level for each bus, of its mono fold.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub channel_dbfs: Option<Vec<Vec<f64>>>,
 }
 
 /// The three transmitters of the rack. Why: GET gives MASTER, SUB and auxiliary by name.

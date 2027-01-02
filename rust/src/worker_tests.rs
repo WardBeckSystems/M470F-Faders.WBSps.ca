@@ -142,6 +142,7 @@ fn after_tone_off_the_master_the_sub_and_the_auxiliary_are_silent() {
         strip.auxiliary_sends[0].on = true;
         strip.auxiliary_sends[0].before_fader = true;
         strip.auxiliary_sends[0].level_decibels = 0.0;
+        strip.auxiliary_sends[0].pan = Some(-1.0);
         // The voice: on MASTER 1 only.
         let strip = &mut state.strips[1];
         strip.flow = voice.flow_id.clone();
@@ -161,6 +162,10 @@ fn after_tone_off_the_master_the_sub_and_the_auxiliary_are_silent() {
     largest_written(&mut worker, &sources, 10);
     let [master, sub, auxiliary] = largest_written(&mut worker, &sources, 5);
     assert!(master[0] > 0.01 && master[1] > 0.01 && sub[2] > 0.01 && auxiliary[0] > 0.01, "before: MASTER {master:?} SUB {sub:?} AUX {auxiliary:?}");
+
+    // The send has its pan at the left: the meter of the left channel shows it, and that of the right shows nothing.
+    let levels = lock(rack()).auxiliary_peak[0].clone();
+    assert!(levels.len() == 2 && levels[0] > 0.01 && levels[1] < 1e-4, "the meters of AUX 1: {levels:?}");
 
     let marks = crate::tone::Found { strips: vec!["POD-33 REF 1".into()], looked: true, ..Default::default() };
     let (closed, _) = crate::tone::close(&mut lock(rack()), &marks);

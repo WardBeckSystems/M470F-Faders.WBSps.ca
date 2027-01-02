@@ -5,6 +5,7 @@
 //! Why a separate file: worker.rs is the audio loop, which opens no file and allocates nothing
 //! (WardBeckSystems/WBSps.ca-Site-building-tools#64).
 
+use crate::auxiliary::WIDEST;
 use crate::inserts::{set_insert_label, Slot};
 use crate::{auxiliary_widths, FIRST_ROUTER_POINT, rack, summing_output, summing_outputs_wanted, Rack, GROUPS, INSERT_NAME, INSERT_SLOTS, RATE, STRIPS, SUBS, SUMMING_OUTPUTS};
 use std::sync::Arc;
@@ -135,6 +136,7 @@ fn make_room_for_meters(state: &mut Rack) {
     state.strips.iter_mut().for_each(|strip| make_room(&mut strip.peak, 2));
     state.strips.iter_mut().flat_map(|strip| strip.inputs.peaks.iter_mut()).for_each(|peak| make_room(peak, 2));
     state.groups.iter_mut().for_each(|group| make_room(&mut group.peak, group.channels.max(1)));
+    state.auxiliary_peak.iter_mut().for_each(|peak| make_room(peak, WIDEST));
 }
 
 /// Tells if each summing output that has a signal routed to it is there at its width, and no other. It allocates nothing.

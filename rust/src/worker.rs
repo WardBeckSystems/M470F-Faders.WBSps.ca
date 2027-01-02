@@ -360,6 +360,9 @@ impl Worker {
         for (bus, mono) in self.auxiliaries.iter().zip(&mut self.buses[2]) {
             mono_fold(bus.channels(), mono);
         }
+        for (bus, held) in self.auxiliaries.iter().zip(&mut state.auxiliary_peak) {
+            held_peaks(held, bus.channels(), 1.0);
+        }
         for (bus, held) in self.buses.iter().zip(&mut state.bus_peak) {
             held_peaks(held, bus, 1.0);
         }

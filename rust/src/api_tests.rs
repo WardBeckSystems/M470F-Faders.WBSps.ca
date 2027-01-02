@@ -48,6 +48,9 @@ fn json_before(state: &Rack) -> Value {
         levels.resize(OUTPUTS[bus_index].2, -120.0);
         json!({"flow": OUTPUTS[bus_index].0, "dbfs": levels})
     };
+    let mut auxiliary_bus = bus(2);
+    // The level of each channel of each auxiliary: two channels in a rack with no 5.1 source.
+    auxiliary_bus["channel_dbfs"] = state.auxiliary_peak.iter().map(|peak| { let mut levels = peaks_in_decibels(peak); levels.resize(2, -120.0); json!(levels) }).collect();
     let summing_outputs: Vec<Value> = (0..SUMMING_OUTPUTS)
         .filter(|output_index| state.summing_outputs[*output_index].is_some())
         .map(|output_index| {
@@ -68,7 +71,7 @@ fn json_before(state: &Rack) -> Value {
         .collect();
     let auxiliary_masters: Vec<Value> = state.auxiliary_masters.iter().zip(&TALK).map(|(master, talk)| json!({"level_db": master.level_decibels, "on": master.on, "talk": talk.load(Ordering::Relaxed), "channels": 2, "pre_rule": master.before_fader_rule.word()})).collect();
     let group_control_amplifiers: Vec<Value> = state.group_control_amplifiers.iter().enumerate().map(|(amplifier_index, amplifier)| json!({"gca": amplifier_index + 1, "level_db": amplifier.level_decibels, "on": amplifier.on, "strips": state.strips.iter().enumerate().filter(|(_, strip)| strip.group_control_amplifier == amplifier_index + 1).map(|(strip_index, _)| strip_index + 1).collect::<Vec<_>>()})).collect();
-    json!({"channels": channels, "groups": groups, "aux_masters": auxiliary_masters, "gcas": group_control_amplifiers, "buses": {"master": bus(0), "sub": bus(1), "aux": bus(2)}, "outs": summing_outputs, "error": state.error, "pfl_point": state.listen_point.name(), "solo_in_place": state.solo_in_place, "listen_clear": state.strips.iter().any(|strip| strip.solo || strip.before_fader_listen || strip.after_fader_listen), "listen": crate::listen::triggers(&state.strips, state.solo_in_place), "tracks": crate::tracks::replies(state), "track_feeds": crate::tracks::feed_replies(state), "replay": {"on": state.replay_on, "strips": state.strips.iter().enumerate().filter(|(_, strip)| strip.playback.in_set).map(|(strip_index, _)| strip_index + 1).collect::<Vec<_>>(), "live": []}, "on_air": false, "tone": false})
+    json!({"channels": channels, "groups": groups, "aux_masters": auxiliary_masters, "gcas": group_control_amplifiers, "buses": {"master": bus(0), "sub": bus(1), "aux": auxiliary_bus}, "outs": summing_outputs, "error": state.error, "pfl_point": state.listen_point.name(), "solo_in_place": state.solo_in_place, "listen_clear": state.strips.iter().any(|strip| strip.solo || strip.before_fader_listen || strip.after_fader_listen), "listen": crate::listen::triggers(&state.strips, state.solo_in_place), "tracks": crate::tracks::replies(state), "track_feeds": crate::tracks::feed_replies(state), "replay": {"on": state.replay_on, "strips": state.strips.iter().enumerate().filter(|(_, strip)| strip.playback.in_set).map(|(strip_index, _)| strip_index + 1).collect::<Vec<_>>(), "live": []}, "on_air": false, "tone": false})
 }
 
 /// Checks that the typed reply is the same JSON text (keys, order, numbers) as before, for a new rack and a changed one.
@@ -97,6 +100,7 @@ fn same_json_as_before() {
     (inputs.pick, inputs.trims_linked, inputs.fall_back, inputs.peaks) = (2, true, true, [vec![0.5], vec![0.25]]);
     state.strips[4].playback.in_set = true;
     state.bus_peak[0] = vec![1.0, 0.1];
+    state.auxiliary_peak[1] = vec![0.5, 0.25];
     state.error = "an error".into();
     let (now, before) = text(&state);
     assert_eq!(now, before);
