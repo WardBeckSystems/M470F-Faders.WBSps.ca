@@ -311,10 +311,12 @@ html body .mf-fm > .mf-automation button.mf-automation-key:disabled:not(#wf):not
   font: 800 6px/9px 'Helvetica Neue', Helvetica, Arial, sans-serif; width: 30px; text-align: center; }
 /* The themes stand the meter at the foot of the strip: SOLO goes to the top of that column, the four keys under it
  * (user, 2026-12-25: "the solo button should move up"). */
+/* SOLO (SIP) with PFL, AFL and S SAFE stands to the left of the automation keys, their tops level (user, 2027-01-02: "sip
+ * should be to the left of the automation"). */
 /* At the right edge of the strip, clear of the fader's right-hand scale (user, 2026-12-25: "touch and all the automation
  * should be move right"). */
-html body[class*="theme-"] .mf-fm > .mf-solo { top: 0; bottom: auto; left: auto; right: -4px; }
-html body[class*="theme-"] .mf-fm > .mf-automation { left: auto; right: -4px; top: 36px; width: 30px; }
+html body[class*="theme-"] .mf-fm > .mf-solo { top: 0; bottom: auto; left: auto; right: 29px; }
+html body[class*="theme-"] .mf-fm > .mf-automation { left: auto; right: -4px; top: 0; width: 30px; }
 /* Small (user, 2026-12-25: "much smaller"). The three identifiers that match nothing outrank the key styles of every
  * theme, WIREFRAME's too, which otherwise made large grey blocks with no lettering. */
 html body .mf-fm > .mf-automation { align-items: center; gap: 1px; }
